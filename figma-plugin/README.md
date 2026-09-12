@@ -1,6 +1,6 @@
 # Hertls Design Import
 
-A local Figma plugin that writes the studio's export — variables *and* right-panel styles — into a Figma file. It exists because
+A local Figma plugin that writes the studio's export — variables, right-panel styles and components — into a Figma file. It exists because
 there is no other way in: Figma's REST Variables write endpoint is Enterprise-only, so the Plugin API
 is the path available to everyone else.
 
@@ -14,7 +14,7 @@ The plugin now lives under `Plugins → Development → Hertls Design Import` in
 ## Import
 
 1. In the studio (`npm run dev`), open **4. Import / Export** and press **Download Figma import bundle**.
-   You get `manifest.json`, one file per collection/mode, and `styles.json` — keep them together.
+   You get `manifest.json`, one file per collection/mode, `styles.json` and `components.json` — keep them together.
 2. Open the target Figma file, run the plugin, and drop all of those files onto the drop zone
    (or use `choose files` and multi-select them). `manifest.json` must be among them: it is what
    declares the collections, their modes, and which file feeds which mode.
@@ -43,6 +43,21 @@ Right-panel styles, from `styles.json`:
 
 Styles can also be imported on their own: drop just `styles.json` and the bindings resolve against the
 variables already in the file.
+
+Components, from `components.json`, onto a page named **Components** (created if absent — the Cover page
+is never touched):
+
+- One component set per spec, with the variant matrix already expanded: Button 36, Input 12, Card 4
+- Variant axes are the props Ant Design Vue actually exposes — `type`, `size`, `disabled`, `status`
+- Per-instance content is a component property instead of a variant, so a label or an icon toggle does
+  not multiply the matrix: Button carries `Label` (text) and `Icon` (boolean)
+- Hover and pressed are deliberately not variant axes. They are interaction states, not props, and the
+  Spec Gate's review checklist rejects modelling them as variants
+- Every fill, stroke, radius, padding, gap, height and font size binds a Component-tier variable — the
+  components carry no hardcoded colour or measurement
+
+**Regenerating replaces a set, and replacing a component set in Figma detaches its instances.** So an
+existing set is left alone and reported, unless you tick *Replace existing component sets*.
 
 ### What styles cannot carry
 

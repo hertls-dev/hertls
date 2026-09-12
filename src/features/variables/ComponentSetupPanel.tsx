@@ -37,6 +37,26 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
   { name: 'button/base/font-size', description: 'Button label size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
   { name: 'button/base/border-width-focus', description: 'Button focus ring thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/focus' },
 
+  // Button types antd exposes that the base set did not cover: a bordered default, a text
+  // button and a link button. Dashed reuses the default tokens and changes only the dash.
+  { name: 'button/secondary/border', description: 'Default button border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/default' },
+  { name: 'button/text/bg', description: 'Text button background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/ghost/bg' },
+  { name: 'button/text/fg', description: 'Text button label.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/ghost/fg' },
+  { name: 'button/link/fg', description: 'Link button label.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/link' },
+  { name: 'button/base/fg-disabled', description: 'Disabled button label, on every type.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'button/base/border-disabled', description: 'Disabled button border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/disabled' },
+  { name: 'button/base/icon-size', description: 'Button icon box at the default size.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/md' },
+
+  // The size axis. button/base/* is the middle size, so only large and small need their own.
+  { name: 'button/size-lg/height', description: 'Large button height.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/lg' },
+  { name: 'button/size-lg/padding-x', description: 'Large button horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-lg' },
+  { name: 'button/size-lg/font-size', description: 'Large button label size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/lg' },
+  { name: 'button/size-lg/icon-size', description: 'Large button icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/lg' },
+  { name: 'button/size-sm/height', description: 'Small button height.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/sm' },
+  { name: 'button/size-sm/padding-x', description: 'Small button horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-sm' },
+  { name: 'button/size-sm/font-size', description: 'Small button label size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+  { name: 'button/size-sm/icon-size', description: 'Small button icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+
   // Input
   { name: 'input/base/bg', description: 'Input background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/input/bg' },
   { name: 'input/base/fg', description: 'Input value text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/input/fg' },
@@ -52,6 +72,18 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
   { name: 'input/base/font-size', description: 'Input value size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
   { name: 'input/base/border-width', description: 'Input border thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
 
+  // The size axis, same shape as the button's.
+  { name: 'input/base/gap', description: 'Gap between an input affix and its value.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-xs' },
+  { name: 'input/base/icon-size', description: 'Input affix icon box at the default size.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/md' },
+  { name: 'input/size-lg/height', description: 'Large input height.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/lg' },
+  { name: 'input/size-lg/padding-x', description: 'Large input horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'input/size-lg/font-size', description: 'Large input value size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/lg' },
+  { name: 'input/size-lg/icon-size', description: 'Large input affix icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/lg' },
+  { name: 'input/size-sm/height', description: 'Small input height.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/sm' },
+  { name: 'input/size-sm/padding-x', description: 'Small input horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-xs' },
+  { name: 'input/size-sm/font-size', description: 'Small input value size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+  { name: 'input/size-sm/icon-size', description: 'Small input affix icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+
   // Card
   { name: 'card/base/bg', description: 'Card background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/raised' },
   { name: 'card/base/fg', description: 'Card body text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
@@ -60,7 +92,14 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
   { name: 'card/base/padding', description: 'Card padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
   { name: 'card/base/gap', description: 'Gap between card blocks.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md' },
   { name: 'card/base/border-width', description: 'Card border thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
-  { name: 'card/base/elevation', description: 'Card elevation level.', scopes: ['EFFECT_FLOAT'], source: 'Semantic', target: 'elevation/surface/raised' }
+  { name: 'card/base/elevation', description: 'Card elevation level.', scopes: ['EFFECT_FLOAT'], source: 'Semantic', target: 'elevation/surface/raised' },
+
+  { name: 'card/base/fg-title', description: 'Card title text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'card/base/fg-body', description: 'Card supporting text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'card/base/font-size-title', description: 'Card title size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/heading/sm' },
+  { name: 'card/base/font-size-body', description: 'Card body size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+  { name: 'card/size-sm/padding', description: 'Small card padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-sm' },
+  { name: 'card/size-sm/gap', description: 'Small card gap.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm' }
 ];
 
 const COMPONENT_MODE = { id: 'default', name: 'Default' };

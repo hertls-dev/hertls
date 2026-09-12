@@ -119,7 +119,8 @@
   <body>
     <h1>Hertls Design Import</h1>
     <p>
-      Drop the whole export folder — <code>manifest.json</code>, every collection file, and <code>styles.json</code>.
+      Drop the whole export folder — <code>manifest.json</code>, every collection file, <code>styles.json</code> and
+      <code>components.json</code>.
       Re-running updates what is already there instead of duplicating it. Styles alone is a valid run: they bind against
       the variables already in the file.
     </p>
@@ -138,6 +139,11 @@
     </details>
 
     <div id="files"></div>
+
+    <label class="row" style="gap: 6px; color: #5f5f6b">
+      <input id="replace" type="checkbox" />
+      Replace existing component sets (detaches their instances)
+    </label>
 
     <div class="row">
       <button id="run" disabled>Import</button>
@@ -180,7 +186,8 @@
         }
         // Variables need a manifest to say which file feeds which mode; styles.json stands alone.
         const canImportVariables = Boolean(bundle.manifest) && names.length > 0;
-        runButton.disabled = !canImportVariables && !bundle.files['styles.json'];
+        const hasOwnFile = bundle.files['styles.json'] || bundle.files['components.json'];
+        runButton.disabled = !canImportVariables && !hasOwnFile;
       }
 
       function addFile(name, text) {
@@ -240,7 +247,11 @@
         runButton.disabled = true;
         status.innerHTML = '';
         say('Importing…');
-        parent.postMessage({ pluginMessage: { type: 'import', bundle: bundle } }, '*');
+        const replaceComponents = document.getElementById('replace').checked;
+        parent.postMessage(
+          { pluginMessage: { type: 'import', bundle: Object.assign({}, bundle, { replaceComponents: replaceComponents }) } },
+          '*'
+        );
       });
 
       document.getElementById('close').addEventListener('click', () => {

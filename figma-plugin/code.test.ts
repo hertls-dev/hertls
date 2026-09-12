@@ -6,6 +6,7 @@ import { sampleLibrary } from '../src/domain/sampleLibrary';
 import { buildSyncedLibrary } from '../src/lib/syncedLibrary';
 import { createFigmaExportFiles } from '../src/lib/figmaDtcg';
 import { createStylesExportFile } from '../src/lib/figmaStyles';
+import { createComponentsExportFile } from '../src/lib/figmaComponents';
 import type { TokenLibrary } from '../src/domain/types';
 
 /**
@@ -90,6 +91,42 @@ interface StubStyle {
   setBoundVariable(field: string, variable: StubVariable): void;
 }
 
+interface StubNode {
+  id: string;
+  type: 'FRAME' | 'TEXT' | 'COMPONENT' | 'COMPONENT_SET' | 'PAGE';
+  name: string;
+  description?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible: boolean;
+  parent: StubNode | null;
+  children: StubNode[];
+  layoutMode: string;
+  primaryAxisAlignItems: string;
+  counterAxisAlignItems: string;
+  clipsContent: boolean;
+  layoutSizingHorizontal?: string;
+  layoutSizingVertical?: string;
+  fills: StubPaint[];
+  strokes: StubPaint[];
+  strokeWeight: number;
+  dashPattern: number[];
+  characters?: string;
+  fontName?: { family: string; style: string };
+  componentPropertyReferences?: Record<string, string>;
+  componentProperties?: Record<string, { type: string; defaultValue: string | boolean }>;
+  boundFields: Record<string, string>;
+  appendChild(child: StubNode): void;
+  remove(): void;
+  resize(width: number, height: number): void;
+  setBoundVariable(field: string, variable: StubVariable): void;
+  addComponentProperty(name: string, type: string, defaultValue: string | boolean): string;
+  findChildren(predicate: (node: StubNode) => boolean): StubNode[];
+  loadAsync(): Promise<void>;
+}
+
 interface PluginMessage {
   type: 'progress' | 'done' | 'error';
   message?: string;
@@ -112,7 +149,11 @@ function asAlias(value: unknown): StubAlias | null {
 function buildBundle(library = LIBRARY) {
   const files: Record<string, unknown> = {};
   let manifest: unknown = null;
-  for (const file of [...createFigmaExportFiles(library), createStylesExportFile(library)]) {
+  for (const file of [
+    ...createFigmaExportFiles(library),
+    createStylesExportFile(library),
+    createComponentsExportFile(library)
+  ]) {
     if (file.filename === 'manifest.json') manifest = file.data;
     else files[file.filename] = file.data;
   }
@@ -132,6 +173,112 @@ function createStub({
   /** Figma refuses to touch text in a font that has not been loaded; the stub refuses too. */
   const loadedFonts = new Set<string>();
   const fontKey = (font: { family: string; style: string }) => `${font.family}/${font.style}`;
+  const pages: StubNode[] = [];
+
+  /**
+   * Node stub strict about the ordering Figma actually enforces: a frame has to be in auto layout
+   * before its sizing can be set, text needs its font loaded before characters, and only the four
+   * corner fields accept a radius binding.
+   */
+  const BINDABLE = [
+    'width',
+    'height',
+    'itemSpacing',
+    'paddingLeft',
+    'paddingRight',
+    'paddingTop',
+    'paddingBottom',
+    'topLeftRadius',
+    'topRightRadius',
+    'bottomLeftRadius',
+    'bottomRightRadius',
+    'strokeWeight',
+    'fontSize',
+    'visible',
+    'characters'
+  ];
+
+  function createNode(type: StubNode['type'], name = ''): StubNode {
+    const node: StubNode = {
+      id: `n${(uid += 1)}`,
+      type,
+      name,
+      x: 0,
+      y: 0,
+      width: type === 'TEXT' ? 40 : 100,
+      height: type === 'TEXT' ? 16 : 32,
+      visible: true,
+      parent: null,
+      children: [],
+      layoutMode: 'NONE',
+      primaryAxisAlignItems: 'MIN',
+      counterAxisAlignItems: 'MIN',
+      clipsContent: true,
+      fills: [],
+      strokes: [],
+      strokeWeight: 1,
+      dashPattern: [],
+      boundFields: {},
+      appendChild(child: StubNode) {
+        if (child.parent) child.parent.children = child.parent.children.filter((candidate) => candidate !== child);
+        child.parent = this;
+        this.children.push(child);
+      },
+      remove() {
+        if (this.parent) this.parent.children = this.parent.children.filter((candidate) => candidate !== this);
+        this.parent = null;
+      },
+      resize(width: number, height: number) {
+        this.width = width;
+        this.height = height;
+      },
+      setBoundVariable(field: string, variable: StubVariable) {
+        if (!BINDABLE.includes(field)) throw new Error(`${field} is not a bindable node field`);
+        if ((field === 'width' || field === 'height') && this.layoutSizingHorizontal === undefined && this.layoutMode === 'NONE') {
+          throw new Error(`cannot bind ${field} outside auto layout`);
+        }
+        this.boundFields[field] = variable.name;
+      },
+      addComponentProperty(propertyName: string, propertyType: string, defaultValue: string | boolean) {
+        if (this.type !== 'COMPONENT_SET') throw new Error('component properties belong on the set');
+        this.componentProperties = { ...this.componentProperties, [propertyName]: { type: propertyType, defaultValue } };
+        return `${propertyName}#${(uid += 1)}:0`;
+      },
+      findChildren(predicate: (candidate: StubNode) => boolean) {
+        return this.children.filter(predicate);
+      },
+      async loadAsync() {}
+    };
+
+    Object.defineProperty(node, 'layoutSizingHorizontal', {
+      configurable: true,
+      get: () => (node as unknown as { _h?: string })._h,
+      set(value: string) {
+        if (node.type !== 'TEXT' && node.layoutMode === 'NONE') throw new Error('sizing needs auto layout');
+        (node as unknown as { _h?: string })._h = value;
+      }
+    });
+    Object.defineProperty(node, 'layoutSizingVertical', {
+      configurable: true,
+      get: () => (node as unknown as { _v?: string })._v,
+      set(value: string) {
+        if (node.type !== 'TEXT' && node.layoutMode === 'NONE') throw new Error('sizing needs auto layout');
+        (node as unknown as { _v?: string })._v = value;
+      }
+    });
+    Object.defineProperty(node, 'characters', {
+      configurable: true,
+      get: () => (node as unknown as { _c?: string })._c,
+      set(value: string) {
+        if (node.type === 'TEXT' && node.fontName && !loadedFonts.has(fontKey(node.fontName))) {
+          throw new Error(`unloaded font "${node.fontName.family} ${node.fontName.style}"`);
+        }
+        (node as unknown as { _c?: string })._c = value;
+      }
+    });
+
+    return node;
+  }
 
   function createStyle(kind: StubStyle['kind']): StubStyle {
     const style: StubStyle = {
@@ -172,6 +319,24 @@ function createStub({
     showUI() {},
     notify() {},
     closePlugin() {},
+    createFrame: () => createNode('FRAME'),
+    createText: () => createNode('TEXT'),
+    createComponent: () => createNode('COMPONENT'),
+    createPage: () => {
+      const page = createNode('PAGE');
+      pages.push(page);
+      return page;
+    },
+    get root() {
+      return { children: pages };
+    },
+    combineAsVariants(components: StubNode[], parent: StubNode) {
+      const set = createNode('COMPONENT_SET');
+      parent.appendChild(set);
+      for (const component of components) set.appendChild(component);
+      set.height = components.length * 40;
+      return set;
+    },
     createPaintStyle: () => createStyle('PAINT'),
     createTextStyle: () => createStyle('TEXT'),
     createEffectStyle: () => createStyle('EFFECT'),
@@ -270,6 +435,7 @@ function createStub({
     styles,
     messages,
     loadedFonts,
+    pages,
     async run(bundle: unknown) {
       messages.length = 0;
       await figma.ui.onmessage!({ type: 'import', bundle });
@@ -506,6 +672,117 @@ describe('figma-plugin/code.js', () => {
     const text = stub.styles.find((candidate) => candidate.kind === 'TEXT')!;
     expect(text.fontName).toBeUndefined();
     expect(text.fontSize).toBeGreaterThan(0);
+  });
+
+  it('builds a component set per spec, with every variant', async () => {
+    const stub = createStub();
+    const { error, done } = await stub.run(buildBundle());
+
+    expect(error).toBeUndefined();
+    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    expect(page).toBeDefined();
+
+    const sets = page.children.filter((child) => child.type === 'COMPONENT_SET');
+    expect(sets.map((set) => set.name)).toEqual(['Button', 'Input', 'Card']);
+    expect(sets[0].children).toHaveLength(36);
+    expect(sets[1].children).toHaveLength(12);
+    expect(sets[2].children).toHaveLength(4);
+    expect(done.log.join(' ')).toContain('Built 3 component sets');
+  });
+
+  it('names each variant the way Figma parses axes', () => {
+    // Guard the naming contract itself: Figma derives the property panel from these names.
+    const stub = createStub();
+    return stub.run(buildBundle()).then(() => {
+      const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+      const button = page.children.find((child) => child.name === 'Button')!;
+      expect(button.children.map((child) => child.name)).toContain('Type=Primary, Size=Large, Disabled=False');
+      for (const variant of button.children) {
+        expect(variant.name).toMatch(/^Type=\w+, Size=\w+, Disabled=(True|False)$/);
+      }
+    });
+  });
+
+  it('binds the component geometry to Component-tier variables, not to numbers', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    const button = page.children.find((child) => child.name === 'Button')!;
+    const large = button.children.find((child) => child.name === 'Type=Primary, Size=Large, Disabled=False')!;
+
+    expect(large.boundFields.height).toBe('button/size-lg/height');
+    expect(large.boundFields.paddingLeft).toBe('button/size-lg/padding-x');
+    expect(large.boundFields.topLeftRadius).toBe('button/base/radius');
+    expect(large.boundFields.bottomRightRadius).toBe('button/base/radius');
+
+    const label = large.children.find((child) => child.name === 'Label')!;
+    expect(label.boundFields.fontSize).toBe('button/size-lg/font-size');
+    expect(label.characters).toBe('Button');
+  });
+
+  it('binds every fill and stroke to a variable rather than baking a colour in', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    const button = page.children.find((child) => child.name === 'Button')!;
+    const primary = button.children.find((child) => child.name === 'Type=Primary, Size=Middle, Disabled=False')!;
+    const bg = stub.variables.find((candidate) => candidate.name === 'button/primary/bg')!;
+
+    expect(primary.fills[0].boundVariables!.color).toEqual({ type: 'VARIABLE_ALIAS', id: bg.id });
+
+    const dashed = button.children.find((child) => child.name === 'Type=Dashed, Size=Middle, Disabled=False')!;
+    expect(dashed.dashPattern).toEqual([4, 4]);
+    expect(dashed.strokes).toHaveLength(1);
+
+    const link = button.children.find((child) => child.name === 'Type=Link, Size=Middle, Disabled=False')!;
+    expect(link.fills).toEqual([]);
+    expect(link.strokes).toEqual([]);
+  });
+
+  it('adds the text and boolean properties to the set, attached to real layers', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    const button = page.children.find((child) => child.name === 'Button')!;
+    expect(Object.keys(button.componentProperties!)).toEqual(['Label', 'Icon']);
+    expect(button.componentProperties!.Icon.defaultValue).toBe(false);
+
+    const variant = button.children[0];
+    const label = variant.children.find((child) => child.name === 'Label')!;
+    const icon = variant.children.find((child) => child.name === 'Icon')!;
+    expect(label.componentPropertyReferences!.characters).toMatch(/^Label#/);
+    expect(icon.componentPropertyReferences!.visible).toMatch(/^Icon#/);
+    // The icon ships hidden; the boolean property is what reveals it.
+    expect(icon.visible).toBe(false);
+  });
+
+  it('leaves an existing component set alone unless the run asks to replace it', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    const before = page.children.filter((child) => child.type === 'COMPONENT_SET').length;
+
+    const second = await stub.run(buildBundle());
+    expect(second.done.warnings.join(' ')).toContain('already on the Components page');
+    expect(page.children.filter((child) => child.type === 'COMPONENT_SET')).toHaveLength(before);
+    expect(second.done.log.join(' ')).toContain('Built 0 component sets');
+  });
+
+  it('replaces the set when the run asks, without leaving the old one behind', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+
+    const bundle = buildBundle() as Record<string, unknown>;
+    bundle.replaceComponents = true;
+    const { done } = await stub.run(bundle);
+
+    expect(done.log.join(' ')).toContain('Built 3 component sets');
+    const sets = page.children.filter((child) => child.type === 'COMPONENT_SET');
+    expect(sets.map((set) => set.name).sort()).toEqual(['Button', 'Card', 'Input']);
   });
 
   it('reports a mode limit as a plan limit rather than failing silently', async () => {

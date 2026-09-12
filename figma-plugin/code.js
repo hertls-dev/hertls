@@ -389,8 +389,22 @@ async function preloadFonts(bundle, warn, post) {
     explicit.push({ family: definition.fontFamily, style: definition.fontStyle || 'Regular' });
   }
 
+  const componentsFile = files[COMPONENTS_FILENAME];
+  for (const set of (componentsFile && componentsFile.sets) || []) {
+    for (const variant of set.variants || []) {
+      const walk = (node) => {
+        if (node.type === 'TEXT' && node.fontFamily) {
+          families.add(node.fontFamily);
+          explicit.push({ family: node.fontFamily, style: node.fontStyle || 'Regular' });
+        }
+        for (const child of node.children || []) walk(child);
+      };
+      walk(variant.node);
+    }
+  }
+
   for (const filename of Object.keys(files)) {
-    if (filename === STYLES_FILENAME) continue;
+    if (filename === STYLES_FILENAME || filename === COMPONENTS_FILENAME) continue;
     for (const item of collectLeaves(files[filename], [], [])) {
       const leaf = item.leaf;
       if (leaf.$type !== 'string' || isAlias(leaf.$value)) continue;
@@ -438,6 +452,254 @@ async function preloadFonts(bundle, warn, post) {
   post('Loaded ' + loaded + ' font ' + (loaded === 1 ? 'style' : 'styles') + ' for ' + [...families].join(', '));
 }
 
+
+/** The one file that describes components rather than tokens. */
+const COMPONENTS_FILENAME = 'components.json';
+
+const ALIGN = { MIN: 'MIN', CENTER: 'CENTER', MAX: 'MAX', SPACE_BETWEEN: 'SPACE_BETWEEN' };
+
+/** Figma has no bindable `cornerRadius`; the four corners bind individually. */
+const CORNER_FIELDS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'];
+
+function bindField(node, field, variable, label, warn) {
+  try {
+    node.setBoundVariable(field, variable);
+    return true;
+  } catch (error) {
+    warn('Could not bind ' + field + ' on ' + label + ': ' + (error && error.message ? error.message : String(error)));
+    return false;
+  }
+}
+
+/**
+ * A paint bound to a variable still needs a literal underneath — the binding replaces what is
+ * displayed, not what is stored — so every fill starts as a mid grey and is then bound.
+ */
+function boundPaint(variable, label, warn) {
+  const paint = { type: 'SOLID', color: { r: 0.5, g: 0.5, b: 0.5 }, opacity: 1 };
+  try {
+    return figma.variables.setBoundVariableForPaint(paint, 'color', variable);
+  } catch (error) {
+    warn('Could not bind the colour on ' + label + ': ' + (error && error.message ? error.message : String(error)));
+    return paint;
+  }
+}
+
+/**
+ * Builds one node of a variant, depth first. The spec arrives fully resolved — the studio expanded
+ * the variant matrix — so there is no conditional logic here beyond what Figma's own API requires
+ * about ordering: layout mode before sizing, sizing before resize, font loaded before characters.
+ */
+async function renderNode(spec, resolveVariable, warn, propertyNodes) {
+  let node;
+
+  if (spec.type === 'TEXT') {
+    node = figma.createText();
+    const fontName = { family: spec.fontFamily, style: spec.fontStyle || 'Regular' };
+    try {
+      await figma.loadFontAsync(fontName);
+      node.fontName = fontName;
+    } catch (error) {
+      warn('Font "' + fontName.family + ' ' + fontName.style + '" is unavailable, so "' + spec.name + '" kept the default face.');
+    }
+    node.characters = spec.characters || '';
+  } else {
+    node = figma.createFrame();
+    if (spec.layout) {
+      node.layoutMode = spec.layout.direction;
+      node.primaryAxisAlignItems = ALIGN[spec.layout.justify] || 'MIN';
+      node.counterAxisAlignItems = ALIGN[spec.layout.align] || 'MIN';
+      node.clipsContent = false;
+    }
+  }
+
+  node.name = spec.name;
+
+  for (const child of spec.children || []) {
+    node.appendChild(await renderNode(child, resolveVariable, warn, propertyNodes));
+  }
+
+  // Sizing after the children, so a HUG frame measures something.
+  if (spec.layout) {
+    try {
+      node.layoutSizingHorizontal = spec.layout.horizontalSizing;
+      node.layoutSizingVertical = spec.layout.verticalSizing;
+    } catch (error) {
+      warn('Could not set sizing on ' + spec.name + ': ' + (error && error.message ? error.message : String(error)));
+    }
+  }
+  if (spec.width !== undefined || spec.height !== undefined) {
+    node.resize(spec.width === undefined ? node.width : spec.width, spec.height === undefined ? node.height : spec.height);
+  }
+
+  const fills = [];
+  for (const paint of spec.fills || []) {
+    const variable = paint.variable && resolveVariable(paint.variable);
+    if (!variable) {
+      if (paint.variable) warn('Component variable "' + paint.variable + '" does not exist; ' + spec.name + ' has no fill.');
+      continue;
+    }
+    fills.push(boundPaint(variable, spec.name, warn));
+  }
+  node.fills = fills;
+
+  const strokes = [];
+  for (const paint of spec.strokes || []) {
+    const variable = paint.variable && resolveVariable(paint.variable);
+    if (!variable) {
+      if (paint.variable) warn('Component variable "' + paint.variable + '" does not exist; ' + spec.name + ' has no stroke.');
+      continue;
+    }
+    strokes.push(boundPaint(variable, spec.name, warn));
+  }
+  node.strokes = strokes;
+  if (strokes.length > 0 && spec.fixed && spec.fixed.strokeWeight !== undefined) node.strokeWeight = spec.fixed.strokeWeight;
+  if (spec.dashPattern) node.dashPattern = spec.dashPattern;
+
+  for (const field of Object.keys(spec.bind || {})) {
+    const variableName = spec.bind[field];
+    if (!variableName) continue;
+    const variable = resolveVariable(variableName);
+    if (!variable) {
+      warn('Component variable "' + variableName + '" does not exist, so ' + spec.name + '.' + field + ' is unbound.');
+      continue;
+    }
+    if (field === 'cornerRadius') {
+      for (const corner of CORNER_FIELDS) bindField(node, corner, variable, spec.name, warn);
+    } else {
+      bindField(node, field, variable, spec.name, warn);
+    }
+  }
+
+  if (spec.visible === false) node.visible = false;
+  if (spec.componentProperty) {
+    propertyNodes.push({ node: node, property: spec.componentProperty });
+  }
+
+  return node;
+}
+
+function variantName(variant, axes) {
+  return axes.map((axis) => axis.name + '=' + variant[axis.name]).join(', ');
+}
+
+async function findOrCreatePage(name) {
+  for (const page of figma.root.children) {
+    if (page.name === name) {
+      await page.loadAsync();
+      return page;
+    }
+  }
+  const page = figma.createPage();
+  page.name = name;
+  return page;
+}
+
+/**
+ * Component sets, built after the variables and styles they bind to.
+ *
+ * Regenerating replaces a set, and replacing a component set in Figma detaches its instances — so
+ * an existing set is left alone unless the run explicitly asks to replace it.
+ */
+async function importComponents(file, resolveVariable, warn, post, replaceExisting) {
+  const page = await findOrCreatePage(file.page || 'Components');
+  const existingSets = page.findChildren
+    ? page.findChildren((child) => child.type === 'COMPONENT_SET')
+    : [];
+
+  let created = 0;
+  let skipped = 0;
+  let cursorY = 0;
+
+  for (const set of file.sets || []) {
+    const already = existingSets.find((candidate) => candidate.name === set.name);
+    if (already && !replaceExisting) {
+      warn('"' + set.name + '" is already on the ' + page.name + ' page and was left alone. Tick "replace existing components" to regenerate it.');
+      skipped += 1;
+      cursorY = Math.max(cursorY, already.y + already.height + 120);
+      continue;
+    }
+
+    post('Building ' + set.name + ' — ' + set.variants.length + ' variants');
+    const propertyNodes = [];
+    const components = [];
+
+    for (const variant of set.variants) {
+      const component = figma.createComponent();
+      component.name = variantName(variant.variant, set.axes);
+      const root = await renderNode(variant.node, resolveVariable, warn, propertyNodes);
+
+      // The component itself is the frame: copy the rendered root onto it, then drop the stand-in.
+      component.layoutMode = root.layoutMode === 'NONE' ? 'HORIZONTAL' : root.layoutMode;
+      component.primaryAxisAlignItems = root.primaryAxisAlignItems;
+      component.counterAxisAlignItems = root.counterAxisAlignItems;
+      component.clipsContent = false;
+      while (root.children.length > 0) component.appendChild(root.children[0]);
+      component.fills = root.fills;
+      component.strokes = root.strokes;
+      if (root.dashPattern && root.dashPattern.length > 0) component.dashPattern = root.dashPattern;
+      component.strokeWeight = root.strokeWeight;
+
+      // Re-apply what lived on the stand-in frame: sizing, then bindings.
+      if (variant.node.layout) {
+        try {
+          component.layoutSizingHorizontal = variant.node.layout.horizontalSizing;
+          component.layoutSizingVertical = variant.node.layout.verticalSizing;
+        } catch (error) {
+          warn('Could not set sizing on ' + component.name + ': ' + (error && error.message ? error.message : String(error)));
+        }
+      }
+      if (variant.node.width !== undefined) component.resize(variant.node.width, component.height);
+
+      for (const field of Object.keys(variant.node.bind || {})) {
+        const variableName = variant.node.bind[field];
+        if (!variableName) continue;
+        const variable = resolveVariable(variableName);
+        if (!variable) continue;
+        if (field === 'cornerRadius') {
+          for (const corner of CORNER_FIELDS) bindField(component, corner, variable, component.name, warn);
+        } else {
+          bindField(component, field, variable, component.name, warn);
+        }
+      }
+      root.remove();
+      components.push(component);
+    }
+
+    for (const component of components) page.appendChild(component);
+    const componentSet = figma.combineAsVariants(components, page);
+    componentSet.name = set.name;
+    if (set.description) componentSet.description = set.description;
+    componentSet.x = 0;
+    componentSet.y = cursorY;
+    cursorY += componentSet.height + 120;
+
+    for (const property of set.properties || []) {
+      let propertyId;
+      try {
+        propertyId = componentSet.addComponentProperty(property.name, property.type, property.defaultValue);
+      } catch (error) {
+        warn('Could not add the "' + property.name + '" property to ' + set.name + ': ' + (error && error.message ? error.message : String(error)));
+        continue;
+      }
+      const field = property.type === 'TEXT' ? 'characters' : 'visible';
+      for (const entry of propertyNodes) {
+        if (entry.property.name !== property.name) continue;
+        try {
+          entry.node.componentPropertyReferences = { [field]: propertyId };
+        } catch (error) {
+          warn('Could not attach "' + property.name + '" to a ' + set.name + ' layer: ' + (error && error.message ? error.message : String(error)));
+        }
+      }
+    }
+
+    if (already) already.remove();
+    created += 1;
+  }
+
+  return { created: created, skipped: skipped, page: page.name };
+}
+
 async function importBundle(bundle) {
   const log = [];
   const warnings = [];
@@ -448,10 +710,11 @@ async function importBundle(bundle) {
 
   const manifest = bundle.manifest;
   const stylesFile = (bundle.files || {})[STYLES_FILENAME];
+  const componentsFile = (bundle.files || {})[COMPONENTS_FILENAME];
   // Styles alone is a legitimate run: re-importing them binds against variables already in the
   // file, so a styles-only bundle should not be rejected for lacking a manifest.
-  if ((!manifest || !manifest.collections) && !stylesFile) {
-    throw new Error('manifest.json is missing or has no "collections" key, and there is no ' + STYLES_FILENAME + ' either.');
+  if ((!manifest || !manifest.collections) && !stylesFile && !componentsFile) {
+    throw new Error('The bundle has no manifest.json, no ' + STYLES_FILENAME + ' and no ' + COMPONENTS_FILENAME + '.');
   }
 
   // Before any write: a font family variable cannot be set while its font is unloaded.
@@ -561,13 +824,29 @@ async function importBundle(bundle) {
     log.push('Resolved ' + aliased + ' aliases.');
   }
 
+  const resolveVariable = (collectionName, variableName) =>
+    byCollectionAndName.get(keyFor(collectionName, variableName)) || byName.get(variableName);
+
   // ---- pass 3: styles, bound to the variables the passes above created ----
   if (stylesFile) {
-    const resolveVariable = (collectionName, variableName) =>
-      byCollectionAndName.get(keyFor(collectionName, variableName)) || byName.get(variableName);
     const styles = await importStyles(stylesFile, resolveVariable, warn, post);
     log.push('Created ' + styles.created + ' styles, updated ' + styles.updated + ' in place.');
     log.push('Bound ' + styles.bound + ' style properties to variables.');
+  }
+
+  // ---- pass 4: components, which bind the Component-tier variables from pass 1 ----
+  if (componentsFile) {
+    const components = await importComponents(
+      componentsFile,
+      (name) => byName.get(name),
+      warn,
+      post,
+      bundle.replaceComponents === true
+    );
+    log.push(
+      'Built ' + components.created + ' component ' + (components.created === 1 ? 'set' : 'sets') +
+      ' on the "' + components.page + '" page' + (components.skipped > 0 ? ', left ' + components.skipped + ' alone' : '') + '.'
+    );
   }
 
   return { log: log, warnings: warnings };
