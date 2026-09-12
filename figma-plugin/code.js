@@ -554,6 +554,9 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes) {
   }
   node.strokes = strokes;
   if (strokes.length > 0 && spec.fixed && spec.fixed.strokeWeight !== undefined) node.strokeWeight = spec.fixed.strokeWeight;
+  // Glyph geometry — a tick, a bar, a radio dot — is drawn, not spaced, so it carries a
+  // literal radius no token would ever describe.
+  if (spec.fixed && spec.fixed.cornerRadius !== undefined) node.cornerRadius = spec.fixed.cornerRadius;
   if (spec.dashPattern) node.dashPattern = spec.dashPattern;
 
   for (const field of Object.keys(spec.bind || {})) {

@@ -174,6 +174,62 @@ const SPACING_DEFINITIONS: SpacingTokenDefinition[] = [
     comfortable: 26
   },
   {
+    name: 'size/toggle/track-md',
+    description: 'Track width of a default switch.',
+    scopes: ['WIDTH_HEIGHT'],
+    primitive: 'size/toggle-track-md',
+    compact: 40,
+    comfortable: 48
+  },
+  {
+    name: 'size/toggle/track-sm',
+    description: 'Track width of a small switch.',
+    scopes: ['WIDTH_HEIGHT'],
+    primitive: 'size/toggle-track-sm',
+    compact: 28,
+    comfortable: 36
+  },
+  {
+    name: 'size/toggle/height-md',
+    description: 'Track height of a default switch.',
+    scopes: ['WIDTH_HEIGHT'],
+    primitive: 'size/toggle-height-md',
+    compact: 22,
+    comfortable: 28
+  },
+  {
+    name: 'size/toggle/height-sm',
+    description: 'Track height of a small switch.',
+    scopes: ['WIDTH_HEIGHT'],
+    primitive: 'size/toggle-height-sm',
+    compact: 14,
+    comfortable: 20
+  },
+  {
+    name: 'size/toggle/thumb-md',
+    description: 'Thumb diameter of a default switch.',
+    scopes: ['WIDTH_HEIGHT'],
+    primitive: 'size/toggle-thumb-md',
+    compact: 18,
+    comfortable: 24
+  },
+  {
+    name: 'size/toggle/thumb-sm',
+    description: 'Thumb diameter of a small switch.',
+    scopes: ['WIDTH_HEIGHT'],
+    primitive: 'size/toggle-thumb-sm',
+    compact: 10,
+    comfortable: 16
+  },
+  {
+    name: 'size/toggle/inset',
+    description: 'Inset between a switch track and its thumb.',
+    scopes: ['GAP'],
+    primitive: 'size/toggle-inset',
+    compact: 2,
+    comfortable: 2
+  },
+  {
     name: 'border-width/component/divider',
     description: 'Hairline dividers and table rules.',
     scopes: ['STROKE_FLOAT'],

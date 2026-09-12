@@ -20,8 +20,17 @@ function walk(node: RenderNode, visit: (node: RenderNode) => void): void {
 }
 
 describe('component specs', () => {
-  it('covers the three components the token layer supports', () => {
-    expect(spec.sets.map((set) => set.name)).toEqual(['Button', 'Input', 'Card']);
+  it('covers the eight components the token layer supports', () => {
+    expect(spec.sets.map((set) => set.name)).toEqual([
+      'Button',
+      'Input',
+      'Card',
+      'Tag',
+      'Switch',
+      'Checkbox',
+      'Radio',
+      'Alert'
+    ]);
     expect(spec.page).toBe('Components');
   });
 
@@ -38,11 +47,26 @@ describe('component specs', () => {
     }
   });
 
-  it('gives Button the antd prop axes and 36 variants', () => {
+  it('gives Button the antd prop axes and 60 variants', () => {
+    // `danger` is a boolean beside `type` in antd, not one of its values, so it gets an axis
+    // of its own rather than a `Type=Danger` with nothing to map to in code.
     const button = setNamed('Button');
-    expect(button.axes.map((axis) => axis.name)).toEqual(['Type', 'Size', 'Disabled']);
-    expect(button.axes[0].values).toEqual(['Primary', 'Default', 'Dashed', 'Text', 'Link', 'Danger']);
-    expect(button.variants).toHaveLength(36);
+    expect(button.axes.map((axis) => axis.name)).toEqual(['Type', 'Danger', 'Size', 'Disabled']);
+    expect(button.axes[0].values).toEqual(['Primary', 'Default', 'Dashed', 'Text', 'Link']);
+    expect(button.variants).toHaveLength(60);
+  });
+
+  it('recolours a danger button instead of giving it a type of its own', () => {
+    const button = setNamed('Button');
+    const label = (combo: Record<string, string>) =>
+      button.variants.find((variant) => Object.entries(combo).every(([key, value]) => variant.variant[key] === value))!
+        .node.children!.find((child) => child.name === 'Label')!.fills![0].variable;
+
+    const base = { Size: 'Middle', Disabled: 'False' };
+    expect(label({ ...base, Type: 'Primary', Danger: 'True' })).toBe('button/danger/fg');
+    expect(label({ ...base, Type: 'Default', Danger: 'True' })).toBe('button/danger/fg-subtle');
+    expect(label({ ...base, Type: 'Link', Danger: 'True' })).toBe('button/danger/fg-subtle');
+    expect(label({ ...base, Type: 'Link', Danger: 'False' })).toBe('button/link/fg');
   });
 
   it('keeps hover and pressed out of the variant axes', () => {
@@ -67,9 +91,30 @@ describe('component specs', () => {
         walk(variant.node, (node) => {
           if (node.componentProperty) attached.add(node.componentProperty.name);
         });
-        expect([...attached].sort(), `${set.name} ${JSON.stringify(variant.variant)}`).toEqual(
-          set.properties.map((property) => property.name).sort()
-        );
+        const label = `${set.name} ${JSON.stringify(variant.variant)}`;
+        const required = set.properties.filter((property) => !property.optional).map((property) => property.name);
+        const declared = new Set(set.properties.map((property) => property.name));
+
+        for (const name of required) expect(attached.has(name), `${label} / ${name}`).toBe(true);
+        expect([...attached].filter((name) => !declared.has(name)), label).toEqual([]);
+      }
+    }
+  });
+
+  it('attaches an optional property on the rows its axis actually shows', () => {
+    // The escape hatch exists for Alert's description and nothing else, so it has to be
+    // earned: an optional property that never appears is still a dead control.
+    for (const set of spec.sets) {
+      for (const property of set.properties.filter((candidate) => candidate.optional)) {
+        const rows = set.variants.filter((variant) => {
+          let found = false;
+          walk(variant.node, (node) => {
+            if (node.componentProperty?.name === property.name) found = true;
+          });
+          return found;
+        });
+        expect(rows.length, `${set.name}/${property.name}`).toBeGreaterThan(0);
+        expect(rows.length, `${set.name}/${property.name}`).toBeLessThan(set.variants.length);
       }
     }
   });

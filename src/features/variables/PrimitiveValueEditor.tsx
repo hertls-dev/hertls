@@ -28,7 +28,16 @@ export const PRIMITIVE_GROUPS = [
       ['size/icon-lg', 24],
       ['size/control-sm', 32],
       ['size/control-md', 40],
-      ['size/control-lg', 48]
+      ['size/control-lg', 48],
+      // A switch is the one control whose track, height and thumb are three separate numbers
+      // rather than one control height, so the geometry needs primitives of its own.
+      ['size/toggle-track-md', 44],
+      ['size/toggle-track-sm', 32],
+      ['size/toggle-height-md', 24],
+      ['size/toggle-height-sm', 16],
+      ['size/toggle-thumb-md', 20],
+      ['size/toggle-thumb-sm', 12],
+      ['size/toggle-inset', 2]
     ]
   },
   {

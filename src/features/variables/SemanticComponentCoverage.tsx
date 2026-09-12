@@ -170,6 +170,15 @@ export const COMPONENT_COVERAGE_GROUPS: CoverageGroup[] = [
         'size/control/sm',
         'size/control/md',
         'size/control/lg',
+        // A switch is the one data-entry control sized by its own track geometry rather than
+        // by a control height.
+        'size/toggle/track-md',
+        'size/toggle/track-sm',
+        'size/toggle/height-md',
+        'size/toggle/height-sm',
+        'size/toggle/thumb-md',
+        'size/toggle/thumb-sm',
+        'size/toggle/inset',
         'border-width/component/default',
         'border-width/component/focus',
         'opacity/state/disabled'

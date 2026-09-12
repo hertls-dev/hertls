@@ -683,11 +683,9 @@ describe('figma-plugin/code.js', () => {
     expect(page).toBeDefined();
 
     const sets = page.children.filter((child) => child.type === 'COMPONENT_SET');
-    expect(sets.map((set) => set.name)).toEqual(['Button', 'Input', 'Card']);
-    expect(sets[0].children).toHaveLength(36);
-    expect(sets[1].children).toHaveLength(12);
-    expect(sets[2].children).toHaveLength(4);
-    expect(done.log.join(' ')).toContain('Built 3 component sets');
+    expect(sets.map((set) => set.name)).toEqual(['Button', 'Input', 'Card', 'Tag', 'Switch', 'Checkbox', 'Radio', 'Alert']);
+    expect(sets.map((set) => set.children.length)).toEqual([60, 12, 4, 24, 8, 6, 4, 16]);
+    expect(done.log.join(' ')).toContain('Built 8 component sets');
   });
 
   it('names each variant the way Figma parses axes', () => {
@@ -696,9 +694,9 @@ describe('figma-plugin/code.js', () => {
     return stub.run(buildBundle()).then(() => {
       const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
       const button = page.children.find((child) => child.name === 'Button')!;
-      expect(button.children.map((child) => child.name)).toContain('Type=Primary, Size=Large, Disabled=False');
+      expect(button.children.map((child) => child.name)).toContain('Type=Primary, Danger=False, Size=Large, Disabled=False');
       for (const variant of button.children) {
-        expect(variant.name).toMatch(/^Type=\w+, Size=\w+, Disabled=(True|False)$/);
+        expect(variant.name).toMatch(/^Type=\w+, Danger=(True|False), Size=\w+, Disabled=(True|False)$/);
       }
     });
   });
@@ -709,7 +707,7 @@ describe('figma-plugin/code.js', () => {
 
     const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
     const button = page.children.find((child) => child.name === 'Button')!;
-    const large = button.children.find((child) => child.name === 'Type=Primary, Size=Large, Disabled=False')!;
+    const large = button.children.find((child) => child.name === 'Type=Primary, Danger=False, Size=Large, Disabled=False')!;
 
     expect(large.boundFields.height).toBe('button/size-lg/height');
     expect(large.boundFields.paddingLeft).toBe('button/size-lg/padding-x');
@@ -727,16 +725,16 @@ describe('figma-plugin/code.js', () => {
 
     const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
     const button = page.children.find((child) => child.name === 'Button')!;
-    const primary = button.children.find((child) => child.name === 'Type=Primary, Size=Middle, Disabled=False')!;
+    const primary = button.children.find((child) => child.name === 'Type=Primary, Danger=False, Size=Middle, Disabled=False')!;
     const bg = stub.variables.find((candidate) => candidate.name === 'button/primary/bg')!;
 
     expect(primary.fills[0].boundVariables!.color).toEqual({ type: 'VARIABLE_ALIAS', id: bg.id });
 
-    const dashed = button.children.find((child) => child.name === 'Type=Dashed, Size=Middle, Disabled=False')!;
+    const dashed = button.children.find((child) => child.name === 'Type=Dashed, Danger=False, Size=Middle, Disabled=False')!;
     expect(dashed.dashPattern).toEqual([4, 4]);
     expect(dashed.strokes).toHaveLength(1);
 
-    const link = button.children.find((child) => child.name === 'Type=Link, Size=Middle, Disabled=False')!;
+    const link = button.children.find((child) => child.name === 'Type=Link, Danger=False, Size=Middle, Disabled=False')!;
     expect(link.fills).toEqual([]);
     expect(link.strokes).toEqual([]);
   });
@@ -780,9 +778,9 @@ describe('figma-plugin/code.js', () => {
     bundle.replaceComponents = true;
     const { done } = await stub.run(bundle);
 
-    expect(done.log.join(' ')).toContain('Built 3 component sets');
+    expect(done.log.join(' ')).toContain('Built 8 component sets');
     const sets = page.children.filter((child) => child.type === 'COMPONENT_SET');
-    expect(sets.map((set) => set.name).sort()).toEqual(['Button', 'Card', 'Input']);
+    expect(sets.map((set) => set.name).sort()).toEqual(['Alert', 'Button', 'Card', 'Checkbox', 'Input', 'Radio', 'Switch', 'Tag']);
   });
 
   it('reports a mode limit as a plan limit rather than failing silently', async () => {
