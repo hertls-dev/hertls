@@ -1,0 +1,13 @@
+{
+  "name": "Hertls Variable Import",
+  "id": "hertls-variable-import",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"],
+    "reasoning": "The bundle is read from local files the user picks; the plugin never calls out."
+  }
+}

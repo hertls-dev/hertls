@@ -16,8 +16,7 @@ body {
   min-height: 100vh;
 }
 
-button,
-.file-button {
+button {
   border: 0;
   border-radius: 999px;
   background: #381e72;
@@ -30,14 +29,9 @@ button,
   box-shadow: 0 10px 24px rgba(56, 30, 114, 0.18);
 }
 
-button:hover,
-.file-button:hover {
+button:hover {
   transform: translateY(-1px);
   background: #211050;
-}
-
-.file-button input {
-  display: none;
 }
 
 .app-shell {

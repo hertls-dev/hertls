@@ -38,7 +38,7 @@ type DtcgNode = DtcgLeaf | { [segment: string]: DtcgNode };
 
 export interface FigmaImportManifest {
   name: string;
-  collections: Record<string, { modes: Record<string, string[]> }>;
+  collections: Record<string, { modes: Record<string, string[]>; hiddenFromPublishing: boolean }>;
 }
 
 function toDtcgType(resolvedType: DesignVariable['resolvedType']): DtcgType {
@@ -141,7 +141,13 @@ export function buildImportManifest(library: TokenLibrary): FigmaImportManifest 
 
   for (const collection of [...library.variables.collections].sort((a, b) => a.sortOrder - b.sortOrder)) {
     collections[collection.name] = {
-      modes: Object.fromEntries(collection.modes.map((mode) => [mode.name, [toExportFilename(collection, mode)]]))
+      modes: Object.fromEntries(collection.modes.map((mode) => [mode.name, [toExportFilename(collection, mode)]])),
+      // Primitives are an implementation tier: consumers alias Semantic and Component, so the
+      // spec keeps Theme and Scale out of the published library. Third-party importers ignore
+      // the extra key; the bundled plugin reads it.
+      hiddenFromPublishing:
+        library.variables.creationPolicy.primitivesHiddenFromPublishing &&
+        (collection.role === 'THEME' || collection.role === 'SCALE')
     };
   }
 

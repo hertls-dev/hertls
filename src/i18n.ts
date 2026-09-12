@@ -250,17 +250,10 @@ export const translations = {
     },
     importExport: {
       title: '4. Import / Export',
-      description: 'Exports are split into Variables, Styles and Bindings payloads so the two Figma concepts do not collapse together.',
-      invalidJson: 'Invalid token library JSON. Expected meta, variables, styles and bindings.',
+      description:
+        'Download the Figma variable import JSON files, then run the bundled Hertls Variable Import plugin in Figma and drop all of them in. Styles are separate right-panel resources and are not included in this bundle.',
       actions: {
-        variables: 'Export Variables payload',
-        styles: 'Export Styles payload',
-        bindings: 'Export Bindings payload',
-        createAll: 'Export Create All payload',
-        restDraft: 'Export REST Variables draft',
-        portableTokens: 'Export portable tokens',
-        figmaDtcg: 'Export Figma import bundle (manifest + variables)',
-        importLibrary: 'Import token library'
+        figmaDtcg: 'Download Figma variable JSON'
       }
     },
     payloads: {
@@ -547,17 +540,9 @@ export const translations = {
     },
     importExport: {
       title: '4. 导入 / 导出',
-      description: '导出动作拆成 Variables、Styles、Bindings 三种 payload，避免把两个 Figma 概念混在一起。',
-      invalidJson: '无效的 token library JSON。需要包含 meta、variables、styles 和 bindings。',
+      description: '下载变量 JSON 文件，然后在 Figma 里运行仓库自带的 Hertls Variable Import 插件，把这些文件一起拖进去。Styles 是独立的右侧面板资源，暂不包含在这个包里。',
       actions: {
-        variables: '导出 Variables payload',
-        styles: '导出 Styles payload',
-        bindings: '导出 Bindings payload',
-        createAll: '导出 Create All payload',
-        restDraft: '导出 REST Variables 草案',
-        portableTokens: '导出 portable tokens',
-        figmaDtcg: '导出 Figma 导入包（manifest + 变量）',
-        importLibrary: '导入 token library'
+        figmaDtcg: '下载 Figma 变量 JSON'
       }
     },
     payloads: {

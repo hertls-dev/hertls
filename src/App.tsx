@@ -17,16 +17,7 @@ export default function App() {
   // so shipping it as the initial state meant the Spec Gate opened on 41 self-inflicted errors.
   const [library, setLibrary] = useState<TokenLibrary>(() => buildSyncedLibrary(sampleLibrary));
   const [language, setLanguage] = useState<Language>('en');
-  // The setup panels seed their editable state from the library on mount. A sync must not
-  // disturb that state, but an import replaces the library wholesale, so the panels have to
-  // re-seed — remounting them on this counter is the narrowest way to say "only on import".
-  const [importGeneration, setImportGeneration] = useState(0);
   const copy = getCopy(language);
-
-  function handleImport(imported: TokenLibrary): void {
-    setLibrary(imported);
-    setImportGeneration((generation) => generation + 1);
-  }
 
   const stats = useMemo(() => {
     const variableCount = library.variables.collections.reduce(
@@ -70,7 +61,7 @@ export default function App() {
       </div>
 
       <div id="variables">
-        <VariablesManager key={importGeneration} library={library} onLibraryChange={setLibrary} copy={copy} />
+        <VariablesManager library={library} onLibraryChange={setLibrary} copy={copy} />
       </div>
       <div id="styles">
         <StylesManager library={library} copy={copy} />
@@ -79,7 +70,7 @@ export default function App() {
         <BindingsManager library={library} copy={copy} />
       </div>
       <div id="import-export">
-        <ImportExportPanel library={library} onImport={handleImport} copy={copy} />
+        <ImportExportPanel library={library} copy={copy} />
       </div>
       <div id="spec-gate">
         <SpecValidationPanel library={library} language={language} copy={copy} />

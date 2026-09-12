@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 12px;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        color: #1b1b1f;
+      }
+      h1 {
+        font-size: 13px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+        color: #5f5f6b;
+        line-height: 1.5;
+      }
+      #drop {
+        border: 1.5px dashed #c9c9d2;
+        border-radius: 8px;
+        padding: 20px 16px;
+        text-align: center;
+        color: #5f5f6b;
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+      #drop.is-over {
+        border-color: #381e72;
+        background: #f4f0fb;
+      }
+      #drop strong {
+        display: block;
+        color: #1b1b1f;
+        margin-bottom: 4px;
+      }
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        min-height: 72px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        border: 1px solid #d8d8e0;
+        border-radius: 6px;
+        padding: 8px;
+        resize: vertical;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      button {
+        border: 0;
+        border-radius: 6px;
+        background: #381e72;
+        color: white;
+        font: inherit;
+        font-weight: 600;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+      button[disabled] {
+        background: #c9c9d2;
+        cursor: default;
+      }
+      button.ghost {
+        background: transparent;
+        color: #5f5f6b;
+        border: 1px solid #d8d8e0;
+      }
+      #files {
+        font-size: 11px;
+        color: #5f5f6b;
+        max-height: 86px;
+        overflow: auto;
+      }
+      #files code {
+        display: block;
+      }
+      #status {
+        border-top: 1px solid #ececed;
+        padding-top: 10px;
+        font-size: 11px;
+        line-height: 1.6;
+        max-height: 150px;
+        overflow: auto;
+        white-space: pre-wrap;
+      }
+      .warn {
+        color: #8a5300;
+      }
+      .err {
+        color: #b3261e;
+      }
+      .ok {
+        color: #1c6b45;
+      }
+      label.picker {
+        display: inline-block;
+        cursor: pointer;
+        color: #381e72;
+        font-weight: 600;
+        text-decoration: underline;
+      }
+      label.picker input {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Hertls Variable Import</h1>
+    <p>
+      Drop the whole export folder — <code>manifest.json</code> plus every collection file. Re-running updates the
+      existing variables in place instead of duplicating them.
+    </p>
+
+    <div id="drop">
+      <strong>Drop JSON files or a folder here</strong>
+      <label class="picker">
+        choose files
+        <input id="picker" type="file" accept="application/json,.json" multiple />
+      </label>
+    </div>
+
+    <details>
+      <summary style="cursor: pointer; color: #5f5f6b">Or paste the bundle JSON</summary>
+      <textarea id="paste" placeholder='{"manifest": {...}, "files": {"theme.light.json": {...}}}'></textarea>
+    </details>
+
+    <div id="files"></div>
+
+    <div class="row">
+      <button id="run" disabled>Import variables</button>
+      <button id="close" class="ghost" type="button">Close</button>
+    </div>
+
+    <div id="status"></div>
+
+    <script>
+      const dropZone = document.getElementById('drop');
+      const picker = document.getElementById('picker');
+      const paste = document.getElementById('paste');
+      const fileList = document.getElementById('files');
+      const runButton = document.getElementById('run');
+      const status = document.getElementById('status');
+
+      /** { manifest, files: { filename: tree } } — assembled from whatever the user supplied. */
+      let bundle = { manifest: null, files: {} };
+
+      function say(message, className) {
+        const line = document.createElement('div');
+        if (className) line.className = className;
+        line.textContent = message;
+        status.appendChild(line);
+        status.scrollTop = status.scrollHeight;
+      }
+
+      function refresh() {
+        const names = Object.keys(bundle.files);
+        fileList.innerHTML = '';
+        if (bundle.manifest) {
+          const node = document.createElement('code');
+          node.textContent = '✓ manifest.json — ' + Object.keys(bundle.manifest.collections || {}).join(', ');
+          fileList.appendChild(node);
+        }
+        for (const name of names) {
+          const node = document.createElement('code');
+          node.textContent = '✓ ' + name;
+          fileList.appendChild(node);
+        }
+        runButton.disabled = !bundle.manifest || names.length === 0;
+      }
+
+      function addFile(name, text) {
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (error) {
+          say(name + ': not valid JSON — ' + error.message, 'err');
+          return;
+        }
+        // A hand-assembled { manifest, files } bundle is accepted whole, from a file or the textarea.
+        if (parsed && parsed.manifest && parsed.files) {
+          bundle = { manifest: parsed.manifest, files: parsed.files };
+          return;
+        }
+        if (name === 'manifest.json' || (parsed && parsed.collections && parsed.name)) {
+          bundle.manifest = parsed;
+          return;
+        }
+        bundle.files[name] = parsed;
+      }
+
+      async function ingest(fileHandles) {
+        for (const file of fileHandles) {
+          if (!/\.json$/i.test(file.name)) continue;
+          addFile(file.name, await file.text());
+        }
+        refresh();
+      }
+
+      picker.addEventListener('change', (event) => {
+        status.innerHTML = '';
+        void ingest(Array.from(event.target.files || []));
+      });
+
+      dropZone.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        dropZone.classList.add('is-over');
+      });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-over'));
+      dropZone.addEventListener('drop', (event) => {
+        event.preventDefault();
+        dropZone.classList.remove('is-over');
+        status.innerHTML = '';
+        void ingest(Array.from(event.dataTransfer.files || []));
+      });
+
+      paste.addEventListener('input', () => {
+        const text = paste.value.trim();
+        if (!text) return;
+        status.innerHTML = '';
+        addFile('pasted.json', text);
+        refresh();
+      });
+
+      runButton.addEventListener('click', () => {
+        runButton.disabled = true;
+        status.innerHTML = '';
+        say('Importing…');
+        parent.postMessage({ pluginMessage: { type: 'import', bundle: bundle } }, '*');
+      });
+
+      document.getElementById('close').addEventListener('click', () => {
+        parent.postMessage({ pluginMessage: { type: 'cancel' } }, '*');
+      });
+
+      window.onmessage = (event) => {
+        const message = event.data.pluginMessage;
+        if (!message) return;
+        if (message.type === 'progress') say(message.message);
+        if (message.type === 'done') {
+          for (const line of message.log) say(line, 'ok');
+          for (const warning of message.warnings) say('Warning: ' + warning, 'warn');
+          say('Publish the library in Figma to share these variables with other files.');
+          runButton.disabled = false;
+        }
+        if (message.type === 'error') {
+          say(message.message, 'err');
+          runButton.disabled = false;
+        }
+      };
+    </script>
+  </body>
+</html>
