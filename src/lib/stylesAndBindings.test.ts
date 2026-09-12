@@ -63,8 +63,10 @@ describe('bindings resolve', () => {
     const offenders = bindings
       .filter((b) => {
         const variable = findVariable(b.collectionName, b.variableName)!;
-        const wantsColour = /(^|\.)color$/.test(b.property);
-        return wantsColour ? variable.resolvedType !== 'COLOR' : variable.resolvedType !== 'FLOAT';
+        // Three property classes, three variable types: a colour, a typeface name, a number.
+        if (/(^|\.)color$/.test(b.property)) return variable.resolvedType !== 'COLOR';
+        if (b.property === 'fontFamily') return variable.resolvedType !== 'STRING';
+        return variable.resolvedType !== 'FLOAT';
       })
       .map((b) => `${b.styleName}.${b.property}`);
     expect(offenders).toEqual([]);

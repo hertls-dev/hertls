@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleLibrary } from '../domain/sampleLibrary';
 import { SYSTEM_COLOR_ROLES } from '../features/variables/ColorRampGenerator';
-import { SEMANTIC_COLOR_DEFINITIONS } from '../features/variables/SemanticSetupPanel';
+import { SEMANTIC_COLOR_DEFINITIONS, SEMANTIC_TYPEFACE_DEFINITIONS } from '../features/variables/SemanticSetupPanel';
 import { BRAND_DEFINITIONS, createInitialBrands, resolveBrandTarget } from '../features/variables/BrandSetupPanel';
 import { SPACING_DEFINITIONS } from '../features/variables/SpacingSetupPanel';
 import { COMPONENT_DEFINITIONS } from '../features/variables/ComponentSetupPanel';
@@ -126,7 +126,8 @@ describe('semantic layer completeness', () => {
   it('keeps the definition list and the synced collection in step', () => {
     expect(semantic.variables.map((variable) => variable.name)).toEqual([
       ...SEMANTIC_COLOR_DEFINITIONS.map((definition) => definition.name),
-      ...numericRoles
+      ...numericRoles,
+      ...SEMANTIC_TYPEFACE_DEFINITIONS.map((definition) => definition.name)
     ]);
   });
 

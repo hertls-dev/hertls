@@ -5,6 +5,8 @@ import { Disclosure } from '../../shared/ui/Disclosure';
 import { BASE_RAMP_STEP, generateAlphaRamp, generateColorRamp, pickOnColor } from '../../lib/colorRamp';
 import { ColorRampGenerator, deriveSystemColors, type SystemColorInput } from './ColorRampGenerator';
 import { derivePrimitiveGroups, PrimitiveValueEditor, type PrimitiveNumberGroup } from './PrimitiveValueEditor';
+import { createFontFamilyVariable, deriveFontFamily, FontFamilyEditor } from './FontFamilyEditor';
+import { applyGlobalFont } from '../../lib/globalFont';
 
 function toCssVariable(name: string): string {
   return `var(--${name.replace(/\//g, '-')})`;
@@ -175,6 +177,7 @@ export function PrimitiveSetupPanel({
 }) {
   const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
   const [groups, setGroups] = useState<PrimitiveNumberGroup[]>(() => derivePrimitiveGroups(library));
+  const [fontFamily, setFontFamily] = useState<string>(() => deriveFontFamily(library));
   const [synced, setSynced] = useState(false);
 
   // A hex that fails to parse produces no ramp at all. Syncing anyway would delete twelve
@@ -185,10 +188,15 @@ export function PrimitiveSetupPanel({
     if (invalidColors.length > 0) return;
     // Two collections, one button: the colour scales and the numeric scales are authored
     // together but must not share a mode axis.
+    // The typeface is a Scale variable like the numeric scales, but it also has to reach the text
+    // styles — a font token nothing reads is not a global font.
     onLibraryChange(
-      updateScaleCollection(
-        updateThemeCollection(library, createColorVariables(colors)),
-        createNumberVariables(groups)
+      applyGlobalFont(
+        updateScaleCollection(updateThemeCollection(library, createColorVariables(colors)), [
+          ...createNumberVariables(groups),
+          createFontFamilyVariable(fontFamily)
+        ]),
+        fontFamily
       )
     );
     setSynced(true);
@@ -229,6 +237,14 @@ export function PrimitiveSetupPanel({
           <div>
             <h4>{copy.variables.primitives.valueStep}</h4>
             <PrimitiveValueEditor groups={groups} onGroupsChange={setGroups} copy={copy} />
+          </div>
+        </div>
+
+        <div className="primitive-step">
+          <span>3</span>
+          <div>
+            <h4>{copy.variables.primitives.fontStep}</h4>
+            <FontFamilyEditor fontFamily={fontFamily} onFontFamilyChange={setFontFamily} copy={copy} />
           </div>
         </div>
       </Disclosure>

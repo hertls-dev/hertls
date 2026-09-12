@@ -620,18 +620,23 @@ function validateStylesAndBindings(library: TokenLibrary, language: Language, ch
     });
 
     if (!variable) continue;
-    const wantsColor = COLOUR_PROPERTY_PATTERN.test(binding.property);
-    const typeMatches = wantsColor ? variable.resolvedType === 'COLOR' : variable.resolvedType === 'FLOAT';
+    // Three property classes, three variable types: a colour, a typeface name, a number.
+    const expectedType = COLOUR_PROPERTY_PATTERN.test(binding.property)
+      ? 'COLOR'
+      : binding.property === 'fontFamily'
+        ? 'STRING'
+        : 'FLOAT';
+    const typeMatches = variable.resolvedType === expectedType;
     addCheck(checks, language, 'usage', typeMatches ? 'pass' : 'error', true, {
       en: `${binding.styleName}.${binding.property} binding type`,
       zh: `${binding.styleName}.${binding.property} 绑定类型`
     }, {
       en: typeMatches
         ? `${binding.styleName}.${binding.property} binds a ${variable.resolvedType} variable, which the property accepts.`
-        : `${binding.styleName}.${binding.property} expects a ${wantsColor ? 'COLOR' : 'FLOAT'} variable but ${binding.variableName} is ${variable.resolvedType}.`,
+        : `${binding.styleName}.${binding.property} expects a ${expectedType} variable but ${binding.variableName} is ${variable.resolvedType}.`,
       zh: typeMatches
         ? `${binding.styleName}.${binding.property} 绑定的是 ${variable.resolvedType} 变量，与属性类型匹配。`
-        : `${binding.styleName}.${binding.property} 需要 ${wantsColor ? 'COLOR' : 'FLOAT'} 变量，但 ${binding.variableName} 是 ${variable.resolvedType}。`
+        : `${binding.styleName}.${binding.property} 需要 ${expectedType} 变量，但 ${binding.variableName} 是 ${variable.resolvedType}。`
     });
   }
 
@@ -720,6 +725,20 @@ function validateStylesAndBindings(library: TokenLibrary, language: Language, ch
 
   for (const style of library.styles.text) {
     const bound = boundProperties.get(`TEXT:${style.name}`) ?? new Set<string>();
+
+    const familyBound = bound.has('fontFamily');
+    addCheck(checks, language, 'usage', familyBound ? 'pass' : 'error', true, {
+      en: `${style.name} fontFamily binding`,
+      zh: `${style.name} 字体绑定`
+    }, {
+      en: familyBound
+        ? `${style.name} binds its font family to the global typeface.`
+        : `${style.name}: bind fontFamily to the global typeface role, or changing the font means editing every text style by hand.`,
+      zh: familyBound
+        ? `${style.name} 的字体已绑定到全局字体。`
+        : `${style.name}：应将 fontFamily 绑定到全局字体角色，否则换字体就得逐个文本样式手改。`
+    });
+
     for (const property of ['fontSize', 'lineHeight']) {
       const isBound = bound.has(property);
       addCheck(checks, language, 'usage', isBound ? 'pass' : 'error', true, {

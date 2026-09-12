@@ -56,6 +56,16 @@ export const translations = {
       clear: 'all clear'
     },
     variables: {
+      fontFamily: {
+        title: 'Global typeface',
+        label: 'Font',
+        nameLabel: 'Family name',
+        custom: 'Other — type a name',
+        description:
+          'One typeface for the system. The name becomes a Figma STRING variable scoped to FONT_FAMILY, and every text style binds its font family to it — so changing the font is one edit, not six.',
+        preview: 'The quick brown fox jumps over the lazy dog. 0123456789',
+        note: 'Pick a font Figma has, or type the exact family name as Figma spells it.'
+      },
       title: '1. Variables Manager',
       description:
         'The value layer, created as Theme → Scale → Semantic → Brand → Component. One mode axis per layer.',
@@ -126,6 +136,7 @@ export const translations = {
         synced: 'Synced',
         colorStep: 'Color system creation',
         valueStep: 'Number, spacing and type scales',
+        fontStep: 'Typeface',
         valuesTitle: 'Primitive value editor',
         valuesDescription:
           'Edit compact presets for spacing, sizes, radius, border width, typography, opacity and elevation. These become single-mode Value variables.',
@@ -352,6 +363,16 @@ export const translations = {
       clear: '全部通过'
     },
     variables: {
+      fontFamily: {
+        title: '全局字体',
+        label: '字体',
+        nameLabel: '字体名称',
+        custom: '其他 — 手动输入',
+        description:
+          '整套系统用一个字体。这个名称会变成 Figma 里一个 scope 为 FONT_FAMILY 的 STRING 变量，所有文本样式的字体都绑定到它——换字体只改一处，不是六处。',
+        preview: '照照新磨剑 书阁读书学 The quick brown fox 0123456789',
+        note: '选 Figma 自带的字体，或者按 Figma 里的写法精确输入字体名。'
+      },
       title: '1. Variables 管理',
       description: '值层，按 Theme → Scale → Semantic → Brand → Component 创建；每层只有一条模式轴。',
       collectionCount: 'collections',
@@ -419,6 +440,7 @@ export const translations = {
         synced: '已同步',
         colorStep: '颜色体系创建',
         valueStep: '数字、间距、字号等尺度',
+        fontStep: '字体',
         valuesTitle: 'Scale 数值编辑',
         valuesDescription: '编辑间距、尺寸、圆角、描边、字号、行高、透明度、模糊与层级。它们全部进入单模式的 Scale。',
         groups: {

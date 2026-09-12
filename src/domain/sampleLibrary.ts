@@ -396,6 +396,39 @@ export const sampleLibrary: TokenLibrary = {
         fontSize: 40,
         lineHeight: 48,
         letterSpacing: 0
+      },
+      {
+        id: 'text-display-s',
+        kind: 'TEXT',
+        name: 'Typography/Display/S',
+        description: 'Display type, above the heading ramp. Tracking tightens as the type grows.',
+        fontFamily: 'Inter',
+        fontStyle: 'Bold',
+        fontSize: 48,
+        lineHeight: 56,
+        letterSpacing: -0.5
+      },
+      {
+        id: 'text-display-m',
+        kind: 'TEXT',
+        name: 'Typography/Display/M',
+        description: 'Display type for a hero or a landing section.',
+        fontFamily: 'Inter',
+        fontStyle: 'Bold',
+        fontSize: 60,
+        lineHeight: 68,
+        letterSpacing: -1
+      },
+      {
+        id: 'text-display-l',
+        kind: 'TEXT',
+        name: 'Typography/Display/L',
+        description: 'The largest type in the system. One per screen, at most.',
+        fontFamily: 'Inter',
+        fontStyle: 'Bold',
+        fontSize: 72,
+        lineHeight: 80,
+        letterSpacing: -1.5
       }
     ],
     effect: [
@@ -754,6 +787,60 @@ export const sampleLibrary: TokenLibrary = {
       property: 'lineHeight',
       collectionName: 'Semantic',
       variableName: 'line-height/heading/lg',
+      note: 'Line height is paired with the font size of the same role.'
+    },
+    {
+      id: 'bind-text-display-s-size',
+      styleKind: 'TEXT',
+      styleName: 'Typography/Display/S',
+      property: 'fontSize',
+      collectionName: 'Semantic',
+      variableName: 'font-size/display/sm',
+      note: 'Type size follows the density-aware ramp.'
+    },
+    {
+      id: 'bind-text-display-s-line-height',
+      styleKind: 'TEXT',
+      styleName: 'Typography/Display/S',
+      property: 'lineHeight',
+      collectionName: 'Semantic',
+      variableName: 'line-height/display/sm',
+      note: 'Line height is paired with the font size of the same role.'
+    },
+    {
+      id: 'bind-text-display-m-size',
+      styleKind: 'TEXT',
+      styleName: 'Typography/Display/M',
+      property: 'fontSize',
+      collectionName: 'Semantic',
+      variableName: 'font-size/display/md',
+      note: 'Type size follows the density-aware ramp.'
+    },
+    {
+      id: 'bind-text-display-m-line-height',
+      styleKind: 'TEXT',
+      styleName: 'Typography/Display/M',
+      property: 'lineHeight',
+      collectionName: 'Semantic',
+      variableName: 'line-height/display/md',
+      note: 'Line height is paired with the font size of the same role.'
+    },
+    {
+      id: 'bind-text-display-l-size',
+      styleKind: 'TEXT',
+      styleName: 'Typography/Display/L',
+      property: 'fontSize',
+      collectionName: 'Semantic',
+      variableName: 'font-size/display/lg',
+      note: 'Type size follows the density-aware ramp.'
+    },
+    {
+      id: 'bind-text-display-l-line-height',
+      styleKind: 'TEXT',
+      styleName: 'Typography/Display/L',
+      property: 'lineHeight',
+      collectionName: 'Semantic',
+      variableName: 'line-height/display/lg',
       note: 'Line height is paired with the font size of the same role.'
     },
     {

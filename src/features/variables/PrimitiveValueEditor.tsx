@@ -65,7 +65,10 @@ export const PRIMITIVE_GROUPS = [
       ['font-size/lg', 20],
       ['font-size/xl', 24],
       ['font-size/2xl', 32],
-      ['font-size/3xl', 40]
+      ['font-size/3xl', 40],
+      ['font-size/4xl', 48],
+      ['font-size/5xl', 60],
+      ['font-size/display', 72]
     ]
   },
   {
@@ -77,7 +80,10 @@ export const PRIMITIVE_GROUPS = [
       ['line-height/lg', 28, 'font-size/lg'],
       ['line-height/xl', 32, 'font-size/xl'],
       ['line-height/2xl', 40, 'font-size/2xl'],
-      ['line-height/3xl', 48, 'font-size/3xl']
+      ['line-height/3xl', 48, 'font-size/3xl'],
+      ['line-height/4xl', 56, 'font-size/4xl'],
+      ['line-height/5xl', 68, 'font-size/5xl'],
+      ['line-height/display', 80, 'font-size/display']
     ]
   },
   {
@@ -129,6 +135,8 @@ function toCssVariable(name: string): string {
 }
 
 function getLineHeightForFontSize(fontSizeName: string, fontSizeValue: number): number {
+  // Leading tightens as the type grows: 1.5 is comfortable for a paragraph and cavernous on a
+  // 72px display line, where the letterforms already carry the rhythm.
   const ratioBySize: Record<string, number> = {
     xs: 1.33,
     sm: 1.43,
@@ -136,7 +144,10 @@ function getLineHeightForFontSize(fontSizeName: string, fontSizeValue: number): 
     lg: 1.4,
     xl: 1.33,
     '2xl': 1.25,
-    '3xl': 1.2
+    '3xl': 1.2,
+    '4xl': 1.17,
+    '5xl': 1.13,
+    display: 1.11
   };
   const nameParts = fontSizeName.split('/');
   const size = nameParts[nameParts.length - 1] ?? 'md';

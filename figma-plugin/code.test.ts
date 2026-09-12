@@ -16,6 +16,10 @@ import { createStylesExportFile } from '../src/lib/figmaStyles';
 
 const PLUGIN_SOURCE = fileURLToPath(new URL('./code.js', import.meta.url));
 
+/** Expectations derive from the library rather than hardcoded counts, so adding a style or a
+ * binding upstream does not quietly turn these into assertions about nothing. */
+const LIBRARY = buildSyncedLibrary(sampleLibrary);
+
 interface StubMode {
   modeId: string;
   name: string;
@@ -105,7 +109,7 @@ function asAlias(value: unknown): StubAlias | null {
 }
 
 function buildBundle() {
-  const library = buildSyncedLibrary(sampleLibrary);
+  const library = LIBRARY;
   const files: Record<string, unknown> = {};
   let manifest: unknown = null;
   for (const file of [...createFigmaExportFiles(library), createStylesExportFile(library)]) {
@@ -339,10 +343,10 @@ describe('figma-plugin/code.js', () => {
     expect(error).toBeUndefined();
     expect(done.warnings).toEqual([]);
     const countOf = (kind: string) => stub.styles.filter((style) => style.kind === kind).length;
-    expect(countOf('PAINT')).toBe(17);
-    expect(countOf('TEXT')).toBe(6);
-    expect(countOf('EFFECT')).toBe(4);
-    expect(countOf('GRID')).toBe(3);
+    expect(countOf('PAINT')).toBe(LIBRARY.styles.paint.length);
+    expect(countOf('TEXT')).toBe(LIBRARY.styles.text.length);
+    expect(countOf('EFFECT')).toBe(LIBRARY.styles.effect.length);
+    expect(countOf('GRID')).toBe(LIBRARY.styles.grid.length);
     expect(stub.styles.every((style) => style.name !== '')).toBe(true);
   });
 
@@ -365,9 +369,27 @@ describe('figma-plugin/code.js', () => {
     expect(Object.keys(effect.effects![0].boundVariables!).sort()).toEqual(['color', 'radius']);
 
     const text = stub.styles.find((candidate) => candidate.kind === 'TEXT' && candidate.name === 'Typography/Body/S')!;
-    expect(Object.keys(text.boundVariables!).sort()).toEqual(['fontSize', 'lineHeight']);
+    // fontFamily rides along on every text style: that is what makes the typeface global.
+    expect(Object.keys(text.boundVariables!).sort()).toEqual(['fontFamily', 'fontSize', 'lineHeight']);
     expect(text.fontName).toEqual({ family: 'Inter', style: 'Regular' });
     expect(text.lineHeight).toEqual({ value: 20, unit: 'PIXELS' });
+  });
+
+  it('carries the global typeface through as a STRING variable every text style binds', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const primitive = stub.variables.find((candidate) => candidate.name === 'font-family/sans')!;
+    expect(primitive.resolvedType).toBe('STRING');
+    expect(primitive.scopes).toEqual(['FONT_FAMILY']);
+    expect(Object.values(primitive.valuesByMode)).toEqual(['Inter']);
+
+    const role = stub.variables.find((candidate) => candidate.name === 'font-family/default')!;
+    expect(Object.values(role.valuesByMode).every((value) => asAlias(value)?.id === primitive.id)).toBe(true);
+
+    for (const style of stub.styles.filter((candidate) => candidate.kind === 'TEXT')) {
+      expect(style.boundVariables?.fontFamily, style.name).toEqual({ type: 'VARIABLE_ALIAS', id: role.id });
+    }
   });
 
   it('leaves grid styles unbound, because Figma has no binding API for them', async () => {
@@ -400,7 +422,7 @@ describe('figma-plugin/code.js', () => {
     const stylesOnly = { manifest: null, files: { 'styles.json': bundle.files['styles.json'] } };
     const { error, done } = await stub.run(stylesOnly);
     expect(error).toBeUndefined();
-    expect(done.log.join(' ')).toContain('Bound 37 style properties');
+    expect(done.log.join(' ')).toContain(`Bound ${LIBRARY.bindings.length} style properties`);
     // No manifest means no variable pass at all — not a pass that silently created nothing.
     expect(done.log.some((line: string) => line.indexOf('Created') === 0 && line.indexOf('variables') !== -1)).toBe(false);
   });

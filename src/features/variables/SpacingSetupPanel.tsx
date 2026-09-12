@@ -247,11 +247,35 @@ const SPACING_DEFINITIONS: SpacingTokenDefinition[] = [
   },
   {
     name: 'font-size/heading/lg',
-    description: 'Display heading.',
+    description: 'Largest section heading.',
     scopes: ['FONT_SIZE'],
     primitive: 'font-size/3xl',
     compact: 36,
     comfortable: 44
+  },
+  {
+    name: 'font-size/display/sm',
+    description: 'Display type: marketing headers and empty-state titles, above the heading ramp.',
+    scopes: ['FONT_SIZE'],
+    primitive: 'font-size/4xl',
+    compact: 42,
+    comfortable: 54
+  },
+  {
+    name: 'font-size/display/md',
+    description: 'Display type for a hero or a landing section.',
+    scopes: ['FONT_SIZE'],
+    primitive: 'font-size/5xl',
+    compact: 52,
+    comfortable: 68
+  },
+  {
+    name: 'font-size/display/lg',
+    description: 'The largest type in the system. One per screen, at most.',
+    scopes: ['FONT_SIZE'],
+    primitive: 'font-size/display',
+    compact: 60,
+    comfortable: 84
   },
   {
     name: 'line-height/body/sm',
@@ -292,6 +316,30 @@ const SPACING_DEFINITIONS: SpacingTokenDefinition[] = [
     primitive: 'line-height/2xl',
     compact: 36,
     comfortable: 44
+  },
+  {
+    name: 'line-height/display/sm',
+    description: 'Line height paired with font-size/display/sm.',
+    scopes: ['LINE_HEIGHT'],
+    primitive: 'line-height/4xl',
+    compact: 50,
+    comfortable: 62
+  },
+  {
+    name: 'line-height/display/md',
+    description: 'Line height paired with font-size/display/md.',
+    scopes: ['LINE_HEIGHT'],
+    primitive: 'line-height/5xl',
+    compact: 60,
+    comfortable: 76
+  },
+  {
+    name: 'line-height/display/lg',
+    description: 'Line height paired with font-size/display/lg.',
+    scopes: ['LINE_HEIGHT'],
+    primitive: 'line-height/display',
+    compact: 68,
+    comfortable: 92
   },
   {
     name: 'line-height/heading/lg',

@@ -552,6 +552,36 @@ function createAliasValue(collectionName: string, variableName: string): Variabl
   };
 }
 
+/**
+ * The typeface as a designer-facing role. It is not in SPACING_DEFINITIONS because those carry
+ * literal overrides per density, and a font family has no density: the same alias is written to
+ * every mode. It exists at all so text styles have something in the consumable tier to bind to —
+ * styles never bind to a primitive.
+ */
+export const SEMANTIC_TYPEFACE_DEFINITIONS = [
+  {
+    name: 'font-family/default',
+    description: 'The global typeface. Every text style binds its font family here.',
+    scopes: ['FONT_FAMILY'] as FigmaVariableScope[],
+    source: 'Scale',
+    target: 'font-family/sans'
+  }
+];
+
+export function createTypefaceVariables(): DesignVariable[] {
+  return SEMANTIC_TYPEFACE_DEFINITIONS.map((definition) => ({
+    id: toVariableId(definition.name),
+    name: definition.name,
+    resolvedType: 'STRING',
+    description: definition.description,
+    scopes: definition.scopes,
+    codeSyntax: [{ platform: 'WEB', value: toCssVariable(definition.name) }],
+    valuesByMode: Object.fromEntries(
+      SEMANTIC_MODES.map((mode) => [mode.id, createAliasValue(definition.source, definition.target)])
+    )
+  }));
+}
+
 export function createSemanticVariables(aliasMap: SemanticAliasMap): DesignVariable[] {
   return SEMANTIC_COLOR_DEFINITIONS.map((definition) => {
     const source = definition.source ?? DEFAULT_SEMANTIC_SOURCE;
