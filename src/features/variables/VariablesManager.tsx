@@ -1,0 +1,113 @@
+import type { TokenLibrary, VariableCollection } from '../../domain/types';
+import type { AppCopy } from '../../i18n';
+import { formatVariableValue, isRgbaColor, rgbaToHex } from '../../lib/color';
+import { SectionCard } from '../../shared/ui/SectionCard';
+import { BrandSetupPanel } from './BrandSetupPanel';
+import { ComponentSetupPanel } from './ComponentSetupPanel';
+import { PrimitiveSetupPanel } from './PrimitiveSetupPanel';
+import { SemanticComponentCoverage } from './SemanticComponentCoverage';
+import { SemanticSetupPanel } from './SemanticSetupPanel';
+import { SpacingSetupPanel } from './SpacingSetupPanel';
+
+function getCollectionSummary(collection: VariableCollection): string {
+  return `${collection.variables.length} variables · ${collection.modes.map((mode) => mode.name).join(' / ')}`;
+}
+
+function formatCodeSyntax(collection: VariableCollection, variableName: string): string {
+  const variable = collection.variables.find((item) => item.name === variableName);
+  const web = variable?.codeSyntax?.find((item) => item.platform === 'WEB');
+  return web?.value ?? '—';
+}
+
+export function VariablesManager({
+  library,
+  onLibraryChange,
+  copy
+}: {
+  library: TokenLibrary;
+  onLibraryChange: (library: TokenLibrary) => void;
+  copy: AppCopy;
+}) {
+  return (
+    <SectionCard
+      title={copy.variables.title}
+      description={copy.variables.description}
+      aside={
+        <span className="count-pill">
+          {library.variables.collections.length} {copy.variables.collectionCount}
+        </span>
+      }
+    >
+      <div className="policy-strip">
+        <span>
+          {copy.variables.policy.sourceOfTruth}: {library.variables.creationPolicy.sourceOfTruth}
+        </span>
+        <span>
+          {copy.variables.policy.primitiveMode}: {library.variables.creationPolicy.primitiveModeNames.join(' / ')}
+        </span>
+        <span>
+          {copy.variables.policy.semanticModes}: {library.variables.creationPolicy.semanticModeName}
+        </span>
+        <span>{copy.variables.policy.scopesRequired}</span>
+        <span>{copy.variables.policy.codeSyntaxRequired}</span>
+      </div>
+
+      <PrimitiveSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
+      <SemanticSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
+      <SpacingSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
+      <BrandSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
+      <ComponentSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
+      <SemanticComponentCoverage library={library} copy={copy} />
+
+      <div className="collection-list">
+        {[...library.variables.collections]
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((collection) => (
+            <article key={collection.id} className="collection-card">
+              <div className="collection-card__title">
+                <div>
+                  <h3>{collection.name}</h3>
+                  <span>{getCollectionSummary(collection)}</span>
+                  <div className="meta-line">
+                    <span>{collection.role}</span>
+                    <span>{collection.hiddenFromPublishing ? copy.variables.table.hidden : copy.variables.table.publishable}</span>
+                    <span>{collection.allowedConsumer}</span>
+                  </div>
+                </div>
+                <div className="mode-pills">
+                  {collection.modes.map((mode) => (
+                    <span key={mode.id}>{mode.name}</span>
+                  ))}
+                </div>
+              </div>
+              <div className="token-table token-table--extended">
+                <div className="token-table__row token-table__row--head">
+                  <span>{copy.variables.table.variable}</span>
+                  <span>{copy.variables.table.type}</span>
+                  <span>{copy.variables.table.scopes}</span>
+                  <span>{copy.variables.table.webSyntax}</span>
+                  <span>{copy.variables.table.modeValues}</span>
+                </div>
+                {collection.variables.map((variable) => (
+                  <div key={variable.id} className="token-table__row">
+                    <strong>{variable.name}</strong>
+                    <span className="type-badge">{variable.resolvedType}</span>
+                    <span className="scope-list">{variable.scopes.length > 0 ? variable.scopes.join(', ') : copy.variables.table.none}</span>
+                    <code>{formatCodeSyntax(collection, variable.name)}</code>
+                    <div className="value-list">
+                      {Object.entries(variable.valuesByMode).map(([modeId, value]) => (
+                        <span key={modeId} className="value-chip">
+                          {isRgbaColor(value) ? <i style={{ background: rgbaToHex(value) }} /> : null}
+                          {modeId}: {formatVariableValue(value)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </article>
+          ))}
+      </div>
+    </SectionCard>
+  );
+}

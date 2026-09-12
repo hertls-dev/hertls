@@ -1,0 +1,216 @@
+import { useMemo, useState } from 'react';
+import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
+import type { AppCopy } from '../../i18n';
+import { BASE_RAMP_STEP, generateAlphaRamp, generateColorRamp, pickOnColor } from '../../lib/colorRamp';
+import { ColorRampGenerator, deriveSystemColors, type SystemColorInput } from './ColorRampGenerator';
+import { derivePrimitiveGroups, PrimitiveValueEditor, type PrimitiveNumberGroup } from './PrimitiveValueEditor';
+
+function toCssVariable(name: string): string {
+  return `var(--${name.replace(/\//g, '-')})`;
+}
+
+function toVariableId(name: string): string {
+  return `primitive-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+}
+
+/**
+ * Figma defaults unscoped variables to ALL_SCOPES, which pollutes every property picker.
+ * Primitives are alias-only, but they still get the scopes their group can legitimately fill.
+ */
+const NUMBER_SCOPES_BY_PREFIX: Array<[string, FigmaVariableScope[]]> = [
+  ['space/', ['GAP']],
+  ['size/', ['WIDTH_HEIGHT']],
+  ['radius/', ['CORNER_RADIUS']],
+  ['border-width/', ['STROKE_FLOAT']],
+  ['font-size/', ['FONT_SIZE']],
+  ['line-height/', ['LINE_HEIGHT']],
+  ['opacity/', ['OPACITY']],
+  ['blur/', ['EFFECT_FLOAT']],
+  ['elevation/', ['EFFECT_FLOAT']]
+];
+
+const COLOR_PRIMITIVE_SCOPES: FigmaVariableScope[] = ['ALL_FILLS', 'STROKE_COLOR', 'EFFECT_COLOR'];
+
+function scopesForNumberPrimitive(name: string): FigmaVariableScope[] {
+  return NUMBER_SCOPES_BY_PREFIX.find(([prefix]) => name.startsWith(prefix))?.[1] ?? ['ALL_SCOPES'];
+}
+
+export function createColorVariables(colors: SystemColorInput[]): DesignVariable[] {
+  return colors.flatMap((color) => {
+    const light = generateColorRamp(color.name, color.hex, 'light');
+    const dark = generateColorRamp(color.name, color.hex, 'dark');
+    if (!light || !dark) return [];
+
+    const opaque: DesignVariable[] = light.map((step, index) => ({
+      id: toVariableId(step.name),
+      name: step.name,
+      resolvedType: 'COLOR',
+      description: `${color.id} primitive color ramp step ${step.step}: ${step.responsibility}.`,
+      scopes: COLOR_PRIMITIVE_SCOPES,
+      codeSyntax: [{ platform: 'WEB', value: step.cssVariable }],
+      valuesByMode: {
+        light: step.rgba,
+        dark: dark[index].rgba
+      }
+    }));
+
+    // The solid fill is the same colour in both themes, so its on-colour is too — measured
+    // once against the light scale, whose step 12 is a genuine near-black ink.
+    const on = pickOnColor(color.name, light);
+    const onColor: DesignVariable = {
+      id: toVariableId(on.name),
+      name: on.name,
+      resolvedType: 'COLOR',
+      description: `Foreground measured to sit on ${color.name}/${BASE_RAMP_STEP}: ${on.against} at ${on.ratio}:1.`,
+      scopes: ['TEXT_FILL'],
+      codeSyntax: [{ platform: 'WEB', value: on.cssVariable }],
+      valuesByMode: {
+        light: on.rgba,
+        dark: on.rgba
+      }
+    };
+
+    // Only the neutral ramp gets an alpha companion: shadows and scrims should read as the
+    // system's own near-black at reduced opacity, never as a tinted hue.
+    if (color.id !== 'neutral') return [...opaque, onColor];
+
+    const ink = light[light.length - 1].rgba;
+    const alphaLight = generateAlphaRamp(`${color.name}-alpha`, ink, 'light');
+    const alphaDark = generateAlphaRamp(`${color.name}-alpha`, ink, 'dark');
+    const alpha: DesignVariable[] = alphaLight.map((step, index) => ({
+      id: toVariableId(step.name),
+      name: step.name,
+      resolvedType: 'COLOR',
+      description: `neutral alpha primitive step ${step.step}: ${step.responsibility}.`,
+      scopes: COLOR_PRIMITIVE_SCOPES,
+      codeSyntax: [{ platform: 'WEB', value: step.cssVariable }],
+      valuesByMode: {
+        light: step.rgba,
+        dark: alphaDark[index].rgba
+      }
+    }));
+
+    return [...opaque, onColor, ...alpha];
+  });
+}
+
+export function createNumberVariables(groups: PrimitiveNumberGroup[]): DesignVariable[] {
+  return groups.flatMap((group) =>
+    group.tokens.map((token) => ({
+      id: toVariableId(token.name),
+      name: token.name,
+      resolvedType: 'FLOAT',
+      description: token.bindTo
+        ? `${group.id} primitive value paired with ${token.bindTo}.`
+        : `${group.id} primitive value.`,
+      scopes: scopesForNumberPrimitive(token.name),
+      codeSyntax: [{ platform: 'WEB', value: toCssVariable(token.name) }],
+      valuesByMode: {
+        light: token.value,
+        dark: token.value
+      }
+    }))
+  );
+}
+
+export function updatePrimitiveCollection(library: TokenLibrary, variables: DesignVariable[]): TokenLibrary {
+  const primitiveCollection: VariableCollection = {
+    id: 'collection-primitives',
+    name: 'Primitives',
+    role: 'PRIMITIVES',
+    sortOrder: 1,
+    // The theme axis lives here, so the collection has to be publishable: a consumer that
+    // cannot select a mode cannot switch theme. Alias-only discipline is carried by scopes
+    // and naming instead of by hiding.
+    hiddenFromPublishing: false,
+    allowedConsumer: 'ALIAS_ONLY',
+    description: 'Raw values only, one value per theme. Consumed through aliases, never bound directly to a layer.',
+    modes: [
+      { id: 'light', name: 'Light' },
+      { id: 'dark', name: 'Dark' }
+    ],
+    variables
+  };
+
+  const hasPrimitives = library.variables.collections.some((collection) => collection.role === 'PRIMITIVES');
+
+  return {
+    ...library,
+    meta: {
+      ...library.meta,
+      updatedAt: new Date().toISOString()
+    },
+    variables: {
+      ...library.variables,
+      collections: hasPrimitives
+        ? library.variables.collections.map((collection) =>
+            collection.role === 'PRIMITIVES' ? { ...collection, ...primitiveCollection } : collection
+          )
+        : [primitiveCollection, ...library.variables.collections]
+    }
+  };
+}
+
+export function PrimitiveSetupPanel({
+  library,
+  onLibraryChange,
+  copy
+}: {
+  library: TokenLibrary;
+  onLibraryChange: (library: TokenLibrary) => void;
+  copy: AppCopy;
+}) {
+  const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
+  const [groups, setGroups] = useState<PrimitiveNumberGroup[]>(() => derivePrimitiveGroups(library));
+  const [synced, setSynced] = useState(false);
+  const primitiveVariables = useMemo(() => [...createColorVariables(colors), ...createNumberVariables(groups)], [colors, groups]);
+
+  // A hex that fails to parse produces no ramp at all. Syncing anyway would delete twelve
+  // primitives and leave every semantic alias that pointed at them dangling, silently.
+  const invalidColors = useMemo(() => colors.filter((color) => !generateColorRamp(color.name, color.hex)), [colors]);
+
+  function syncPrimitives(): void {
+    if (invalidColors.length > 0) return;
+    onLibraryChange(updatePrimitiveCollection(library, primitiveVariables));
+    setSynced(true);
+    window.setTimeout(() => setSynced(false), 1600);
+  }
+
+  return (
+    <div className="primitive-setup">
+      <div className="primitive-setup__intro">
+        <div>
+          <p className="eyebrow">{copy.variables.primitives.eyebrow}</p>
+          <h3>{copy.variables.primitives.title}</h3>
+          <p>{copy.variables.primitives.description}</p>
+        </div>
+        <div className="primitive-setup__sync">
+          {invalidColors.length > 0 ? (
+            <p className="primitive-setup__blocked" role="alert">
+              {copy.variables.primitives.syncBlocked.replace('{roles}', invalidColors.map((color) => color.name).join(', '))}
+            </p>
+          ) : null}
+          <button type="button" onClick={syncPrimitives} disabled={invalidColors.length > 0}>
+            {synced ? copy.variables.primitives.synced : copy.variables.primitives.syncToPrimitives}
+          </button>
+        </div>
+      </div>
+
+      <div className="primitive-step">
+        <span>1</span>
+        <div>
+          <h4>{copy.variables.primitives.colorStep}</h4>
+          <ColorRampGenerator colors={colors} onColorsChange={setColors} copy={copy} />
+        </div>
+      </div>
+
+      <div className="primitive-step">
+        <span>2</span>
+        <div>
+          <h4>{copy.variables.primitives.valueStep}</h4>
+          <PrimitiveValueEditor groups={groups} onGroupsChange={setGroups} copy={copy} />
+        </div>
+      </div>
+    </div>
+  );
+}
