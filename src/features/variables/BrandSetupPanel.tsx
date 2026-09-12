@@ -49,7 +49,7 @@ const NEUTRAL_RAMP = 'color/neutral';
 export function createInitialBrands(): BrandProfile[] {
   // One product, on the primary ramp. "Primary" is the first brand hue by definition, so a
   // single-product system should not reach for accent or secondary before it has a reason to.
-  return [{ id: 'brand-1', name: 'Product 1', ramp: 'color/primary' }];
+  return [{ id: 'brand-1', name: 'Hertls', ramp: 'color/primary' }];
 }
 
 export function resolveBrandTarget(definition: BrandTokenDefinition, brand: BrandProfile): string {

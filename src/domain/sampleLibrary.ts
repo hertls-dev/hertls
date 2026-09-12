@@ -4,7 +4,7 @@ const cssVar = (name: string) => `var(--${name.split('/').join('-')})`;
 
 export const sampleLibrary: TokenLibrary = {
   meta: {
-    name: 'Figma Variable Styles Studio Starter',
+    name: 'Hertls',
     version: '0.3.0',
     updatedAt: new Date().toISOString(),
     variableSpecVersion: 'Figma Variables Creation Spec v2.0',

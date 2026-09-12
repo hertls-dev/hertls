@@ -9,63 +9,63 @@ export const SYSTEM_COLOR_ROLES = [
   {
     id: 'neutral',
     name: 'color/neutral',
-    hex: '#C2B1A9',
+    hex: '#11111B',
     priority: 'core',
     semanticTargets: ['color/surface/*', 'color/content/*', 'color/border/*']
   },
   {
     id: 'primary',
     name: 'color/primary',
-    hex: '#2AC0EB',
+    hex: '#89B4FA',
     priority: 'core',
     semanticTargets: ['color/action/primary/*', 'color/content/link', 'color/border/focus']
   },
   {
     id: 'danger',
     name: 'color/danger',
-    hex: '#D54E0F',
+    hex: '#F38BA8',
     priority: 'conditional',
     semanticTargets: ['color/action/danger/*', 'color/status/danger/*']
   },
   {
     id: 'success',
     name: 'color/success',
-    hex: '#2E9F6E',
+    hex: '#A6E3A1',
     priority: 'conditional',
     semanticTargets: ['color/status/success/bg', 'color/status/success/fg', 'color/status/success/border']
   },
   {
     id: 'warning',
     name: 'color/warning',
-    hex: '#AF7A1C',
+    hex: '#F9E2AF',
     priority: 'conditional',
     semanticTargets: ['color/status/warning/bg', 'color/status/warning/fg', 'color/status/warning/border']
   },
   {
     id: 'info',
     name: 'color/info',
-    hex: '#2A7FEB',
+    hex: '#89DCEB',
     priority: 'conditional',
     semanticTargets: ['color/status/info/bg', 'color/status/info/fg', 'color/status/info/border']
   },
   {
     id: 'accent',
     name: 'color/accent',
-    hex: '#E79882',
+    hex: '#CBA6F7',
     priority: 'optional',
     semanticTargets: ['color/surface/accent', 'color/content/accent', 'color/border/accent', 'color/status/featured/*']
   },
   {
     id: 'secondary',
     name: 'color/secondary-brand',
-    hex: '#AF521C',
+    hex: '#94E2D5',
     priority: 'optional',
     semanticTargets: ['color/brand/secondary/*']
   },
   {
     id: 'chart',
     name: 'color/chart-1',
-    hex: '#7A5AF8',
+    hex: '#89B4FA',
     priority: 'optional',
     semanticTargets: ['color/chart/series-1', 'color/chart/series-2', 'color/chart/series-3']
   }
