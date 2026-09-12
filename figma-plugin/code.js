@@ -351,6 +351,93 @@ async function importStyles(file, resolveVariable, warn, post) {
   return { created: created, updated: updated, bound: bound };
 }
 
+/**
+ * Loads every font the import could touch, before anything is written.
+ *
+ * Writing a FONT_FAMILY variable is not an inert value change: Figma re-renders every text bound
+ * to it, and re-rendering requires the font to be loaded, so `setValueForMode` throws with
+ * "unloaded font" long before the styles pass runs. The fonts at risk are the ones the bundle
+ * asks for *and* the ones already on the file's text styles, since those are what get re-rendered.
+ */
+/**
+ * One variable failing to take a value should cost that variable, not the other 356. Figma rejects
+ * a write for reasons the bundle cannot see from here — a font that is not installed, a value a
+ * scope will not accept — so the failure is reported against the variable and the run continues.
+ */
+function writeValue(variable, modeId, value, variableName, modeName, warn) {
+  try {
+    variable.setValueForMode(modeId, value);
+    return true;
+  } catch (error) {
+    warn(
+      'Figma rejected the value for ' + variableName + (modeName ? ' in mode "' + modeName + '"' : '') + ': ' +
+      (error && error.message ? error.message : String(error))
+    );
+    return false;
+  }
+}
+
+async function preloadFonts(bundle, warn, post) {
+  const families = new Set();
+  const explicit = [];
+  const files = bundle.files || {};
+
+  const stylesFile = files[STYLES_FILENAME];
+  for (const definition of (stylesFile && stylesFile.text) || []) {
+    if (!definition.fontFamily) continue;
+    families.add(definition.fontFamily);
+    explicit.push({ family: definition.fontFamily, style: definition.fontStyle || 'Regular' });
+  }
+
+  for (const filename of Object.keys(files)) {
+    if (filename === STYLES_FILENAME) continue;
+    for (const item of collectLeaves(files[filename], [], [])) {
+      const leaf = item.leaf;
+      if (leaf.$type !== 'string' || isAlias(leaf.$value)) continue;
+      const figmaExtension = (leaf.$extensions || {})['com.figma'] || {};
+      const scopes = figmaExtension.scopes || [];
+      if (scopes.indexOf('FONT_FAMILY') !== -1 && typeof leaf.$value === 'string') families.add(leaf.$value);
+    }
+  }
+
+  for (const style of await figma.getLocalTextStylesAsync()) {
+    if (!style.fontName || !style.fontName.family) continue;
+    families.add(style.fontName.family);
+    explicit.push(style.fontName);
+  }
+
+  if (families.size === 0) return;
+
+  // Every weight of a wanted family, because a style in the file may use one the bundle never names.
+  const wanted = [];
+  const seen = new Set();
+  const add = (fontName) => {
+    const key = keyFor(fontName.family, fontName.style);
+    if (seen.has(key)) return;
+    seen.add(key);
+    wanted.push(fontName);
+  };
+  for (const entry of await figma.listAvailableFontsAsync()) {
+    if (families.has(entry.fontName.family)) add(entry.fontName);
+  }
+  for (const fontName of explicit) add(fontName);
+
+  let loaded = 0;
+  const missing = [];
+  for (const fontName of wanted) {
+    try {
+      await figma.loadFontAsync(fontName);
+      loaded += 1;
+    } catch (error) {
+      missing.push(fontName.family + ' ' + fontName.style);
+    }
+  }
+  if (missing.length > 0) {
+    warn('These fonts are not available in this file and were skipped: ' + missing.join(', ') + '.');
+  }
+  post('Loaded ' + loaded + ' font ' + (loaded === 1 ? 'style' : 'styles') + ' for ' + [...families].join(', '));
+}
+
 async function importBundle(bundle) {
   const log = [];
   const warnings = [];
@@ -366,6 +453,9 @@ async function importBundle(bundle) {
   if ((!manifest || !manifest.collections) && !stylesFile) {
     throw new Error('manifest.json is missing or has no "collections" key, and there is no ' + STYLES_FILENAME + ' either.');
   }
+
+  // Before any write: a font family variable cannot be set while its font is unloaded.
+  await preloadFonts(bundle, warn, post);
 
   const existingCollections = await figma.variables.getLocalVariableCollectionsAsync();
   const existingVariables = await figma.variables.getLocalVariablesAsync();
@@ -442,11 +532,11 @@ async function importBundle(bundle) {
               warn('Could not parse colour "' + leaf.$value + '" on ' + item.name + '.');
               continue;
             }
-            variable.setValueForMode(modeId, rgba);
+            writeValue(variable, modeId, rgba, item.name, modeName, warn);
           } else if (resolvedType === 'FLOAT') {
-            variable.setValueForMode(modeId, Number(leaf.$value));
+            writeValue(variable, modeId, Number(leaf.$value), item.name, modeName, warn);
           } else {
-            variable.setValueForMode(modeId, leaf.$value);
+            writeValue(variable, modeId, leaf.$value, item.name, modeName, warn);
           }
         }
       }
@@ -461,8 +551,9 @@ async function importBundle(bundle) {
       warn('Alias on ' + pending.from + ' points at "' + pending.target + '", which does not exist in the bundle.');
       continue;
     }
-    pending.variable.setValueForMode(pending.modeId, figma.variables.createVariableAlias(target));
-    aliased += 1;
+    if (writeValue(pending.variable, pending.modeId, figma.variables.createVariableAlias(target), pending.from, null, warn)) {
+      aliased += 1;
+    }
   }
 
   if (manifest && manifest.collections) {

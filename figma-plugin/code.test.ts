@@ -6,6 +6,7 @@ import { sampleLibrary } from '../src/domain/sampleLibrary';
 import { buildSyncedLibrary } from '../src/lib/syncedLibrary';
 import { createFigmaExportFiles } from '../src/lib/figmaDtcg';
 import { createStylesExportFile } from '../src/lib/figmaStyles';
+import type { TokenLibrary } from '../src/domain/types';
 
 /**
  * The plugin runs inside Figma, so the only way to test it here is to run `code.js` against a
@@ -108,8 +109,7 @@ function asAlias(value: unknown): StubAlias | null {
     : null;
 }
 
-function buildBundle() {
-  const library = LIBRARY;
+function buildBundle(library = LIBRARY) {
   const files: Record<string, unknown> = {};
   let manifest: unknown = null;
   for (const file of [...createFigmaExportFiles(library), createStylesExportFile(library)]) {
@@ -119,12 +119,19 @@ function buildBundle() {
   return { manifest, files };
 }
 
-function createStub({ modeLimit = 99, missingFonts = false }: { modeLimit?: number; missingFonts?: boolean } = {}) {
+function createStub({
+  modeLimit = 99,
+  missingFonts = false,
+  availableFonts = ['Inter', 'Poppins']
+}: { modeLimit?: number; missingFonts?: boolean; availableFonts?: string[] } = {}) {
   let uid = 0;
   const collections: StubCollection[] = [];
   const variables: StubVariable[] = [];
   const messages: PluginMessage[] = [];
   const styles: StubStyle[] = [];
+  /** Figma refuses to touch text in a font that has not been loaded; the stub refuses too. */
+  const loadedFonts = new Set<string>();
+  const fontKey = (font: { family: string; style: string }) => `${font.family}/${font.style}`;
 
   function createStyle(kind: StubStyle['kind']): StubStyle {
     const style: StubStyle = {
@@ -174,7 +181,15 @@ function createStub({ modeLimit = 99, missingFonts = false }: { modeLimit?: numb
     getLocalEffectStylesAsync: async () => styles.filter((style) => style.kind === 'EFFECT'),
     getLocalGridStylesAsync: async () => styles.filter((style) => style.kind === 'GRID'),
     async loadFontAsync(font: { family: string; style: string }) {
-      if (missingFonts) throw new Error(`font ${font.family} ${font.style} is not available`);
+      if (missingFonts || !availableFonts.includes(font.family)) {
+        throw new Error(`font ${font.family} ${font.style} is not available`);
+      }
+      loadedFonts.add(fontKey(font));
+    },
+    async listAvailableFontsAsync() {
+      return availableFonts.flatMap((family) =>
+        ['Regular', 'Bold'].map((style) => ({ fontName: { family, style } }))
+      );
     },
     ui: {
       postMessage: (message: PluginMessage) => messages.push(message),
@@ -202,6 +217,15 @@ function createStub({ modeLimit = 99, missingFonts = false }: { modeLimit?: numb
           setValueForMode(modeId: string, value: unknown) {
             if (!collection.modes.some((mode) => mode.modeId === modeId)) {
               throw new Error(`unknown mode id for ${name}`);
+            }
+            // The failure this reproduces: writing the family re-renders every text bound to it.
+            if (this.scopes.includes('FONT_FAMILY') && typeof value === 'string') {
+              const unloaded = ['Regular', 'Bold'].filter((style) => !loadedFonts.has(`${value}/${style}`));
+              if (unloaded.length > 0) {
+                throw new Error(
+                  `in setValueForMode: unloaded font "${value} ${unloaded[0]}". Please call figma.loadFontAsync first.`
+                );
+              }
             }
             const isAlias = asAlias(value) !== null;
             const channel = (value as { r?: unknown } | null)?.r;
@@ -245,6 +269,7 @@ function createStub({ modeLimit = 99, missingFonts = false }: { modeLimit?: numb
     variables,
     styles,
     messages,
+    loadedFonts,
     async run(bundle: unknown) {
       messages.length = 0;
       await figma.ui.onmessage!({ type: 'import', bundle });
@@ -425,6 +450,51 @@ describe('figma-plugin/code.js', () => {
     expect(done.log.join(' ')).toContain(`Bound ${LIBRARY.bindings.length} style properties`);
     // No manifest means no variable pass at all — not a pass that silently created nothing.
     expect(done.log.some((line: string) => line.indexOf('Created') === 0 && line.indexOf('variables') !== -1)).toBe(false);
+  });
+
+  it('loads the fonts before writing the family variable that re-renders bound text', async () => {
+    // Regression: writing font-family/sans is not an inert value change once text styles bind it,
+    // and Figma rejected the write with "unloaded font" before the styles pass ever ran.
+    const poppins: TokenLibrary = buildSyncedLibrary(sampleLibrary, undefined, 'Poppins');
+    const stub = createStub();
+    const { error, done } = await stub.run(buildBundle(poppins));
+
+    expect(error).toBeUndefined();
+    expect(done.warnings).toEqual([]);
+    expect([...stub.loadedFonts]).toContain('Poppins/Regular');
+    expect([...stub.loadedFonts]).toContain('Poppins/Bold');
+    const variable = stub.variables.find((candidate) => candidate.name === 'font-family/sans')!;
+    expect(Object.values(variable.valuesByMode)).toEqual(['Poppins']);
+    for (const style of stub.styles.filter((candidate) => candidate.kind === 'TEXT')) {
+      expect(style.fontName!.family).toBe('Poppins');
+    }
+  });
+
+  it('loads the fonts already on the file, which a family change re-renders too', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+    stub.loadedFonts.clear();
+
+    const poppins: TokenLibrary = buildSyncedLibrary(sampleLibrary, undefined, 'Poppins');
+    const { error } = await stub.run(buildBundle(poppins));
+
+    expect(error).toBeUndefined();
+    // Inter is on the styles already in the file; Poppins is what the bundle asks for.
+    expect([...stub.loadedFonts]).toContain('Inter/Regular');
+    expect([...stub.loadedFonts]).toContain('Poppins/Regular');
+  });
+
+  it('keeps going when a font is not installed, reporting it against the variable', async () => {
+    const stub = createStub({ availableFonts: ['Inter'] });
+    const missing: TokenLibrary = buildSyncedLibrary(sampleLibrary, undefined, 'Comic Neue');
+    const { error, done } = await stub.run(buildBundle(missing));
+
+    expect(error).toBeUndefined();
+    expect(done.warnings.join(' ')).toContain('Comic Neue');
+    // The other 356 variables still landed.
+    expect(stub.variables.length).toBeGreaterThan(300);
+    const colour = stub.variables.find((candidate) => candidate.name === 'color/neutral/9')!;
+    expect(Object.keys(colour.valuesByMode).length).toBeGreaterThan(0);
   });
 
   it('applies the rest of a text style when the font is missing, and says so', async () => {

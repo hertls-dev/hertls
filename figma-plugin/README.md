@@ -50,7 +50,15 @@ variables already in the file.
   literals; the Spec Gate is what keeps them in step with Spacing.
 - **A CENTER-aligned grid rejects an offset.** The offset is dropped with a warning rather than throwing.
 - **A missing font is a warning, not a failure.** If the family is not available in the file, the style keeps
-  its current typeface and still takes the size and spacing from the bundle.
+  its current typeface and still takes the size and spacing from the bundle, and the rest of the import lands.
+
+## Fonts
+
+The import loads every font it could touch before it writes anything — the families the bundle asks
+for, and the families already on the file's text styles. This is not a nicety: once a text style binds
+`fontFamily`, writing that variable makes Figma re-render the bound text, and re-rendering an unloaded
+font throws `unloaded font "<family> <style>"`. Loading first is what makes changing the global typeface
+a single value change rather than a failed import.
 
 ## Known limits
 

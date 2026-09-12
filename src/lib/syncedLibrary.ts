@@ -24,11 +24,15 @@ import { createComponentVariables, createInitialComponentMap, updateComponentCol
  * Theme -> Scale -> Brand -> Semantic -> Component. Used for exports and tests that need
  * the full token set rather than the small starter fixture.
  *
- * `colors` exists so a test can swap a base hue and get a library built by this same chain —
- * a second hand-rolled copy of the order would drift the moment a layer is added to this one.
+ * `colors` and `fontFamily` exist so a caller can swap a base hue or the typeface and still get a
+ * library built by this same chain — a second hand-rolled copy of the order would drift the moment
+ * a layer is added to this one.
  */
-export function buildSyncedLibrary(library: TokenLibrary, colors: SystemColorInput[] = createInitialSystemColors()): TokenLibrary {
-  const fontFamily = createInitialFontFamily();
+export function buildSyncedLibrary(
+  library: TokenLibrary,
+  colors: SystemColorInput[] = createInitialSystemColors(),
+  fontFamily: string = createInitialFontFamily()
+): TokenLibrary {
   const withTheme = updateThemeCollection(library, createColorVariables(colors));
   const withScale = updateScaleCollection(withTheme, [
     ...createNumberVariables(createInitialPrimitiveGroups()),
