@@ -232,7 +232,10 @@ function validateVariableName(variable: DesignVariable, language: Language, chec
       : `${variable.name}：应使用全小写、/ 分组、连字符，禁止空格、驼峰和下划线。`
   });
 
-  if (VALUE_NAME_PATTERN.test(variable.name) && !variable.name.startsWith('color/') && !variable.name.startsWith('space/')) {
+  // color/, space/ and opacity/ end in a number that is a position on a ramp, not a leaked value:
+  // color/neutral/9 is the ninth step, space/4 is four base units, opacity/2 is the second stop.
+  const isRampPosition = ['color/', 'space/', 'opacity/'].some((prefix) => variable.name.startsWith(prefix));
+  if (VALUE_NAME_PATTERN.test(variable.name) && !isRampPosition) {
     addCheck(checks, language, 'naming', 'warning', true, {
       en: 'No concrete values in names',
       zh: '名称不携带具体值'

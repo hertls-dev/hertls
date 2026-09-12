@@ -57,6 +57,60 @@ describe('the type ramp reaches display sizes', () => {
   });
 });
 
+describe('the opacity ramp', () => {
+  it('has ten steps, numbered by position', () => {
+    expect(groupTokens('opacity')).toEqual([
+      'opacity/1',
+      'opacity/2',
+      'opacity/3',
+      'opacity/4',
+      'opacity/5',
+      'opacity/6',
+      'opacity/7',
+      'opacity/8',
+      'opacity/9',
+      'opacity/10'
+    ]);
+  });
+
+  it('climbs without repeating, and stays inside 0 to 1', () => {
+    const values = PRIMITIVE_GROUPS.find((group) => group.id === 'opacity')!.tokens.map((token) => token[1] as number);
+
+    expect(values).toEqual([...values].sort((a, b) => a - b));
+    expect(new Set(values).size).toBe(values.length);
+    expect(Math.min(...values)).toBeGreaterThan(0);
+    expect(Math.max(...values)).toBeLessThan(1);
+  });
+
+  it('spaces the transparent end more finely than the opaque end', () => {
+    const values = PRIMITIVE_GROUPS.find((group) => group.id === 'opacity')!.tokens.map((token) => token[1] as number);
+    const gaps = values.slice(1).map((value, index) => value - values[index]);
+
+    expect(gaps[0]).toBeLessThan(gaps[gaps.length - 1]);
+  });
+
+  it('keeps every state role on a step of the ramp', () => {
+    const steps = new Set(groupTokens('opacity'));
+    const roles = SPACING_DEFINITIONS.filter((definition) => definition.name.startsWith('opacity/'));
+
+    expect(roles.length).toBeGreaterThan(0);
+    for (const role of roles) {
+      expect(steps.has(role.primitive), `${role.name} -> ${role.primitive}`).toBe(true);
+    }
+  });
+
+  it('holds the state values the components were built against', () => {
+    const valueOf = (name: string) =>
+      PRIMITIVE_GROUPS.find((group) => group.id === 'opacity')!.tokens.find((token) => token[0] === name)![1];
+    const roleFor = (name: string) => SPACING_DEFINITIONS.find((definition) => definition.name === name)!;
+
+    expect(valueOf(roleFor('opacity/state/hover').primitive!)).toBe(0.08);
+    expect(valueOf(roleFor('opacity/state/pressed').primitive!)).toBe(0.12);
+    expect(valueOf(roleFor('opacity/state/disabled').primitive!)).toBe(0.4);
+    expect(valueOf(roleFor('opacity/surface/scrim').primitive!)).toBe(0.56);
+  });
+});
+
 describe('the global typeface', () => {
   it('is one STRING primitive scoped to FONT_FAMILY', () => {
     const variable = scale.variables.find((candidate) => candidate.name === FONT_FAMILY_VARIABLE)!;

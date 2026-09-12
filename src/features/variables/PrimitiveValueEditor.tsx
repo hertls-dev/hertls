@@ -88,11 +88,21 @@ export const PRIMITIVE_GROUPS = [
   },
   {
     id: 'opacity',
+    // A ten-step ramp, numbered by position like the colour ramps rather than named for a state:
+    // disabled, hover and pressed are roles, and roles belong in Semantic. Steps crowd together at
+    // the transparent end, where a 4% difference is the whole difference between a hover wash and
+    // a pressed one, and spread out past halfway, where the eye stops resolving small changes.
     tokens: [
-      ['opacity/disabled', 0.4],
-      ['opacity/hover', 0.08],
-      ['opacity/pressed', 0.12],
-      ['opacity/overlay', 0.56]
+      ['opacity/1', 0.04],
+      ['opacity/2', 0.08],
+      ['opacity/3', 0.12],
+      ['opacity/4', 0.16],
+      ['opacity/5', 0.24],
+      ['opacity/6', 0.32],
+      ['opacity/7', 0.4],
+      ['opacity/8', 0.56],
+      ['opacity/9', 0.72],
+      ['opacity/10', 0.88]
     ]
   },
   {

@@ -353,7 +353,7 @@ const SPACING_DEFINITIONS: SpacingTokenDefinition[] = [
     name: 'opacity/state/disabled',
     description: 'Disabled component opacity.',
     scopes: ['OPACITY'],
-    primitive: 'opacity/disabled',
+    primitive: 'opacity/7',
     compact: 0.4,
     comfortable: 0.4
   },
@@ -361,7 +361,7 @@ const SPACING_DEFINITIONS: SpacingTokenDefinition[] = [
     name: 'opacity/state/hover',
     description: 'Hover wash over an interactive surface.',
     scopes: ['OPACITY'],
-    primitive: 'opacity/hover',
+    primitive: 'opacity/2',
     compact: 0.08,
     comfortable: 0.08
   },
@@ -369,7 +369,7 @@ const SPACING_DEFINITIONS: SpacingTokenDefinition[] = [
     name: 'opacity/state/pressed',
     description: 'Pressed wash over an interactive surface.',
     scopes: ['OPACITY'],
-    primitive: 'opacity/pressed',
+    primitive: 'opacity/3',
     compact: 0.12,
     comfortable: 0.12
   },
@@ -377,7 +377,7 @@ const SPACING_DEFINITIONS: SpacingTokenDefinition[] = [
     name: 'opacity/surface/scrim',
     description: 'Modal and drawer scrim opacity.',
     scopes: ['OPACITY'],
-    primitive: 'opacity/overlay',
+    primitive: 'opacity/8',
     compact: 0.56,
     comfortable: 0.56
   },

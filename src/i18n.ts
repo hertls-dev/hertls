@@ -158,7 +158,7 @@ export const translations = {
           border: 'Stroke widths for dividers, default borders, emphasis and focus rings.',
           fontSize: 'Text size primitives still referenced by text styles.',
           lineHeight: 'Line-height values paired with each font-size token.',
-          opacity: 'State and overlay alpha values.',
+          opacity: 'Ten-step alpha ramp. States and scrims pick a step in Semantic.',
           blur: 'Shadow blur radii, in pixels, that effect styles bind to.',
           elevation: 'Numeric elevation levels for effect mapping.'
         }
@@ -461,7 +461,7 @@ export const translations = {
           border: '分隔线、常规描边、强调描边和焦点环线宽。',
           fontSize: '字号原子值，后续供 Text Styles 引用。',
           lineHeight: '与每个 font-size 档位配对的行高值。',
-          opacity: '状态和遮罩的透明度值。',
+          opacity: '10 层透明度梯度。状态和遮罩在 Semantic 层挑其中一档。',
           blur: '阴影模糊半径（像素），供 Effect Style 绑定。',
           elevation: '供 Effect 映射使用的数字层级。'
         }
