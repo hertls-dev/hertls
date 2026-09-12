@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
+import { Disclosure } from '../../shared/ui/Disclosure';
 
 interface ComponentTokenDefinition {
   name: string;
@@ -207,33 +208,35 @@ export function ComponentSetupPanel({
         </button>
       </div>
 
-      <div className="semantic-table">
-        <div className="semantic-table__row semantic-table__row--head">
-          <span>{text.token}</span>
-          <span>{text.source}</span>
-          <span>{text.target}</span>
-          <span>{copy.variables.semantic.scopes}</span>
+      <Disclosure title={copy.disclosure.roleTable} meta={`${COMPONENT_DEFINITIONS.length} ${copy.disclosure.tokens}`}>
+        <div className="semantic-table">
+          <div className="semantic-table__row semantic-table__row--head">
+            <span>{text.token}</span>
+            <span>{text.source}</span>
+            <span>{text.target}</span>
+            <span>{copy.variables.semantic.scopes}</span>
+          </div>
+          {COMPONENT_DEFINITIONS.map((definition) => {
+            const binding = targetMap[definition.name] ?? definition;
+            const options = optionsBySource[binding.source];
+            return (
+              <div key={definition.name} className="semantic-table__row">
+                <strong>{definition.name}</strong>
+                <span className="scope-list">{binding.source}</span>
+                <select value={binding.target} onChange={(event) => updateTarget(definition.name, event.target.value)}>
+                  {options.includes(binding.target) ? null : <option value={binding.target}>{binding.target}</option>}
+                  {options.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <span className="scope-list">{definition.scopes.join(', ')}</span>
+              </div>
+            );
+          })}
         </div>
-        {COMPONENT_DEFINITIONS.map((definition) => {
-          const binding = targetMap[definition.name] ?? definition;
-          const options = optionsBySource[binding.source];
-          return (
-            <div key={definition.name} className="semantic-table__row">
-              <strong>{definition.name}</strong>
-              <span className="scope-list">{binding.source}</span>
-              <select value={binding.target} onChange={(event) => updateTarget(definition.name, event.target.value)}>
-                {options.includes(binding.target) ? null : <option value={binding.target}>{binding.target}</option>}
-                {options.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <span className="scope-list">{definition.scopes.join(', ')}</span>
-            </div>
-          );
-        })}
-      </div>
+      </Disclosure>
     </div>
   );
 }

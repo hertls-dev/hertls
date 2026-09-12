@@ -1,6 +1,7 @@
 import type { TokenLibrary, VariableCollection } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { formatVariableValue, isRgbaColor, rgbaToHex } from '../../lib/color';
+import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 import { BrandSetupPanel } from './BrandSetupPanel';
 import { ComponentSetupPanel } from './ComponentSetupPanel';
@@ -57,7 +58,9 @@ export function VariablesManager({
       <SpacingSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
       <BrandSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
       <ComponentSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
-      <SemanticComponentCoverage library={library} copy={copy} />
+      <Disclosure title={copy.disclosure.coverage}>
+        <SemanticComponentCoverage library={library} copy={copy} />
+      </Disclosure>
 
       <div className="collection-list">
         {[...library.variables.collections]
@@ -80,6 +83,10 @@ export function VariablesManager({
                   ))}
                 </div>
               </div>
+              <Disclosure
+                title={copy.disclosure.variables}
+                meta={`${collection.variables.length} ${copy.disclosure.variables}`}
+              >
               <div className="token-table token-table--extended">
                 <div className="token-table__row token-table__row--head">
                   <span>{copy.variables.table.variable}</span>
@@ -105,6 +112,7 @@ export function VariablesManager({
                   </div>
                 ))}
               </div>
+              </Disclosure>
             </article>
           ))}
       </div>

@@ -39,10 +39,26 @@ export const translations = {
         '5. Spec Gate'
       ]
     },
+    disclosure: {
+      roles: 'roles',
+      tokens: 'tokens',
+      products: 'products',
+      variables: 'variables',
+      styles: 'styles',
+      bindings: 'bindings',
+      passing: 'passing',
+      showPassing: 'Passing checks',
+      colourScales: 'Colour scales and numeric scales',
+      roleTable: 'Role table',
+      coverage: 'Component coverage',
+      collections: 'Collections in this library',
+      needsAttention: 'need attention',
+      clear: 'all clear'
+    },
     variables: {
       title: '1. Variables Manager',
       description:
-        'Variables are the value layer, created as Primitives → Semantic → Spacing → Brand → Component.',
+        'The value layer, created as Theme → Scale → Semantic → Brand → Component. One mode axis per layer.',
       collectionCount: 'collections',
       policy: {
         sourceOfTruth: 'Source of truth',
@@ -102,10 +118,10 @@ export const translations = {
       },
       primitives: {
         eyebrow: 'Primitive setup',
-        title: 'Confirm Primitives before creating variables',
+        title: 'Theme and Scale: the values everything else aliases',
         description:
-          'Fill only the base system decisions first. After color ramps and numeric scales are confirmed, the full Primitives collection can be generated cleanly.',
-        syncToPrimitives: 'Sync to Primitives',
+          'Set the base decisions first. Colour scales become Theme, which carries the Light/Dark switch; the numeric scales become Scale, which has no modes at all.',
+        syncToPrimitives: 'Sync Theme and Scale',
         syncBlocked: 'Fix the base Hex for {roles} first — an unparseable colour would drop its whole ramp and strand every semantic alias pointing at it.',
         synced: 'Synced',
         colorStep: 'Color system creation',
@@ -138,9 +154,9 @@ export const translations = {
       },
       semantic: {
         eyebrow: 'Semantic setup',
-        title: 'Create Semantic from existing Primitives',
+        title: 'Semantic: the roles a designer binds to',
         description:
-          'Semantic variables describe UI roles across surfaces, content, borders, actions, forms, selection and statuses. Every Light and Dark value is an alias to Primitives.',
+          'Roles across surfaces, content, borders, actions, forms, selection and status. Each maps to one step name; the theme switch on Theme resolves it to a light or dark value.',
         syncToSemantic: 'Sync to Semantic',
         synced: 'Synced',
         token: 'Semantic token',
@@ -163,22 +179,22 @@ export const translations = {
         coverageDimensions: {
           color: 'Color roles',
           state: 'Interaction states',
-          layout: 'Spacing & radius (Spacing)'
+          layout: 'Spacing, size and type (Scale)'
         },
         unusedTitle: 'Unreferenced tokens',
         unusedDescription:
-          'Reverse check: Semantic and Spacing tokens that no component family claims. Either map them to a family or drop them from the collection.',
+          'Reverse check: roles that no component family claims. Either map one to a family or drop it from the collection.',
         allReferenced: 'All referenced',
         unreferenced: 'unreferenced'
       },
       spacing: {
-        eyebrow: 'Spacing setup',
-        title: 'Create density-aware Spacing and Radius',
+        eyebrow: 'Numeric roles',
+        title: 'Density-aware spacing, size and type',
         description:
-          'Spacing variables map layout roles to primitives. The Default mode aliases Primitives; Compact and Comfortable carry literal overrides so density can be switched per frame.',
-        syncToSpacing: 'Sync to Spacing',
+          'Numeric roles live in Semantic beside the colour roles. Default aliases Scale; Compact and Comfortable carry literal overrides, which is what the density switch moves between.',
+        syncToSpacing: 'Sync numeric roles',
         synced: 'Synced',
-        token: 'Spacing token',
+        token: 'Numeric role',
         modes: {
           default: 'Default (alias)',
           compact: 'Compact',
@@ -189,7 +205,7 @@ export const translations = {
         eyebrow: 'Brand setup',
         title: 'Create the optional Brand overlay',
         description:
-          'Each product is one mode. A product picks the hue ramp its brand tokens resolve against, so adding a product is a name plus a ramp — every value stays an alias to Primitives.',
+          'Each product is one mode. A product picks the hue ramp its brand tokens resolve against, so adding a product is a name plus a ramp — every value stays an alias to Theme.',
         syncToBrand: 'Sync to Brand',
         synced: 'Synced',
         token: 'Brand token',
@@ -204,7 +220,7 @@ export const translations = {
         eyebrow: 'Component setup',
         title: 'Create component-internal tokens',
         description:
-          'Component variables are the only layer a component binds to directly. Each one aliases the consumable tier — Semantic, Spacing or Brand — so a component never reaches a primitive.',
+          'The only layer a component binds to directly. Each token aliases Semantic or Brand, so a component never reaches a raw value.',
         syncToComponent: 'Sync to Component',
         synced: 'Synced',
         token: 'Component token',
@@ -326,9 +342,25 @@ export const translations = {
         '5. 变量规范检查'
       ]
     },
+    disclosure: {
+      roles: '个角色',
+      tokens: '个 token',
+      products: '个产品',
+      variables: '个变量',
+      styles: '个样式',
+      bindings: '条绑定',
+      passing: '条通过',
+      showPassing: '已通过的检查',
+      colourScales: '色阶与数值比例',
+      roleTable: '角色表',
+      coverage: '组件覆盖检查',
+      collections: '本库的集合',
+      needsAttention: '项待处理',
+      clear: '全部通过'
+    },
     variables: {
       title: '1. Variables 管理',
-      description: 'Variables 是值层：按 Primitives → Semantic → Spacing → Brand → Component 的规范架构创建。',
+      description: '值层，按 Theme → Scale → Semantic → Brand → Component 创建；每层只有一条模式轴。',
       collectionCount: 'collections',
       policy: {
         sourceOfTruth: '唯一真源',
@@ -386,16 +418,16 @@ export const translations = {
         }
       },
       primitives: {
-        eyebrow: 'Primitives 前置设置',
-        title: '先确认 Primitives，再创建变量',
-        description: '只先填写系统最基础的原子决策。颜色色阶和数字尺度确认后，后面就可以干净生成完整的 Primitives 集合。',
-        syncToPrimitives: '同步到 Primitives',
+        eyebrow: 'Theme 与 Scale',
+        title: 'Theme 与 Scale：其余各层引用的取值',
+        description: '先定下最基础的决策。颜色色阶进入 Theme——明暗开关就挂在它上面；数值比例进入 Scale，它没有任何模式。',
+        syncToPrimitives: '同步 Theme 与 Scale',
         syncBlocked: '请先修正 {roles} 的基准 Hex——无法解析的颜色会让整条色阶消失，所有指向它的语义别名都会悬空。',
         synced: '已同步',
         colorStep: '颜色体系创建',
         valueStep: '数字、间距、字号等尺度',
-        valuesTitle: 'Primitives 数值编辑',
-        valuesDescription: '用紧凑预设编辑间距、尺寸、圆角、描边、字号、行高、透明度、层级。它们都会进入单模式 Value 变量。',
+        valuesTitle: 'Scale 数值编辑',
+        valuesDescription: '编辑间距、尺寸、圆角、描边、字号、行高、透明度、模糊与层级。它们全部进入单模式的 Scale。',
         groups: {
           space: '间距',
           size: '尺寸',
@@ -421,8 +453,8 @@ export const translations = {
       },
       semantic: {
         eyebrow: 'Semantic 创建',
-        title: '根据已有 Primitives 创建 Semantic',
-        description: 'Semantic 变量覆盖表面、内容、边框、操作、表单、选择态和状态反馈。Light 和 Dark 的每个取值都 alias 到 Primitives。',
+        title: 'Semantic：设计师直接绑定的角色',
+        description: '覆盖表面、内容、边框、操作、表单、选择态与状态反馈。每个角色只映射一个档位名，明暗由 Theme 上的开关解析。',
         syncToSemantic: '同步到 Semantic',
         synced: '已同步',
         token: 'Semantic token',
@@ -444,22 +476,22 @@ export const translations = {
         coverageDimensions: {
           color: '颜色角色',
           state: '交互状态',
-          layout: '间距与圆角（Spacing）'
+          layout: '间距、尺寸与字阶（Scale）'
         },
         unusedTitle: '未被引用的 token',
         unusedDescription:
-          '反向校验：Semantic 与 Spacing 中没有任何组件族认领的 token。要么归入某个组件族，要么从集合中删除。',
+          '反向校验：没有任何组件族认领的角色。要么归入某个组件族，要么从集合中删除。',
         allReferenced: '全部已引用',
         unreferenced: '个未引用'
       },
       spacing: {
-        eyebrow: 'Spacing 设置',
-        title: '创建密度感知的间距与圆角',
+        eyebrow: '数值角色',
+        title: '密度感知的间距、尺寸与字阶',
         description:
-          'Spacing 变量把布局角色映射到基础值。Default 模式引用 Primitives；Compact 与 Comfortable 写入具体数值，以便按画板切换密度。',
-        syncToSpacing: '同步到 Spacing',
+          '数值角色与颜色角色同在 Semantic。Default 引用 Scale；Compact 与 Comfortable 写入具体数值，密度开关切换的就是它们。',
+        syncToSpacing: '同步数值角色',
         synced: '已同步',
-        token: 'Spacing token',
+        token: 'Numeric role',
         modes: {
           default: 'Default（别名）',
           compact: 'Compact',
@@ -470,7 +502,7 @@ export const translations = {
         eyebrow: 'Brand 设置',
         title: '创建可选的 Brand 覆盖层',
         description:
-          '一个产品即一个模式。产品选定自己的品牌色阶，brand token 按档位自动解析；新增产品只需填名称并选色阶，取值始终是 Primitives 的别名。',
+          '一个产品即一个模式。产品选定自己的品牌色阶，brand token 按档位自动解析；新增产品只需填名称并选色阶，取值始终是 Theme 的别名。',
         syncToBrand: '同步到 Brand',
         synced: '已同步',
         token: 'Brand token',
@@ -485,7 +517,7 @@ export const translations = {
         eyebrow: 'Component 设置',
         title: '创建组件内部 token',
         description:
-          'Component 是组件唯一直接绑定的层。每个取值都引用可消费层——Semantic、Spacing 或 Brand，因此组件永远不会越层触碰 Primitives。',
+          'Component 是组件唯一直接绑定的层。每个取值都引用 Semantic 或 Brand，因此组件永远不会触碰原始值。',
         syncToComponent: '同步到 Component',
         synced: '已同步',
         token: 'Component token',

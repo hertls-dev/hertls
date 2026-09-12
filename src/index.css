@@ -1103,3 +1103,164 @@ button:hover,
   border-color: rgba(55, 158, 154, 0.28);
   background: #f3fbfb;
 }
+
+/* ── Disclosure ─────────────────────────────────────────────────────────────
+   The page used to render every row of every panel at once. These wrappers let
+   a section be judged from its summary line and opened only when it is the one
+   being worked on. */
+
+.disclosure {
+  border: 1px solid rgba(56, 30, 114, 0.1);
+  border-radius: 14px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.disclosure + .disclosure {
+  margin-top: 10px;
+}
+
+.disclosure__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  background: #faf9fd;
+}
+
+.disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure__summary:hover {
+  background: #f4f1fb;
+}
+
+.disclosure__summary:focus-visible {
+  outline: 2px solid #7a5af8;
+  outline-offset: -2px;
+}
+
+.disclosure__chevron {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid #746985;
+  border-bottom: 1.5px solid #746985;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease;
+}
+
+.disclosure[open] > .disclosure__summary .disclosure__chevron {
+  transform: rotate(45deg);
+}
+
+.disclosure__title {
+  flex: 1;
+  min-width: 0;
+  color: #211050;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.disclosure__meta {
+  flex: none;
+  color: #746985;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.disclosure__body {
+  padding: 14px;
+  border-top: 1px solid rgba(56, 30, 114, 0.08);
+}
+
+.disclosure--success > .disclosure__summary {
+  background: #f3faf6;
+}
+
+.disclosure--success > .disclosure__summary:hover {
+  background: #e9f6ef;
+}
+
+/* ── Spec Gate verdict ──────────────────────────────────────────────────────
+   One line that answers "can I export yet", ahead of the detail. */
+
+.verdict {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+
+.verdict strong {
+  font-size: 17px;
+}
+
+.verdict span {
+  color: #746985;
+  font-size: 12px;
+}
+
+.verdict--success {
+  background: #e6f7ee;
+}
+
+.verdict--success strong {
+  color: #0f6a36;
+}
+
+.verdict--danger {
+  background: #ffe8e8;
+}
+
+.verdict--danger strong {
+  color: #8a1f1f;
+}
+
+/* ── Density ────────────────────────────────────────────────────────────────
+   Every table on this page is long. Tighter rows mean more of one visible at
+   a time, which is the difference between scanning and scrolling. */
+
+.semantic-table__row {
+  padding: 8px 12px;
+}
+
+.token-table__row {
+  padding: 7px 10px;
+}
+
+.rule-item {
+  padding: 10px 12px;
+}
+
+.checklist-section h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 0;
+  background: #ffffff;
+}
+
+.sidebar nav a {
+  border-radius: 8px;
+}
+
+.sidebar nav a:focus-visible {
+  outline: 2px solid #7a5af8;
+  outline-offset: 2px;
+}
+
+/* Anchor jumps used to land with the heading flush against the viewport edge. */
+[id] {
+  scroll-margin-top: 24px;
+}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
+import { Disclosure } from '../../shared/ui/Disclosure';
 import { BASE_RAMP_STEP, generateAlphaRamp, generateColorRamp, pickOnColor } from '../../lib/colorRamp';
 import { ColorRampGenerator, deriveSystemColors, type SystemColorInput } from './ColorRampGenerator';
 import { derivePrimitiveGroups, PrimitiveValueEditor, type PrimitiveNumberGroup } from './PrimitiveValueEditor';
@@ -214,21 +215,23 @@ export function PrimitiveSetupPanel({
         </div>
       </div>
 
-      <div className="primitive-step">
-        <span>1</span>
-        <div>
-          <h4>{copy.variables.primitives.colorStep}</h4>
-          <ColorRampGenerator colors={colors} onColorsChange={setColors} copy={copy} />
+      <Disclosure title={copy.disclosure.colourScales} meta={`${colors.length} ramps · ${groups.length} scales`}>
+        <div className="primitive-step">
+          <span>1</span>
+          <div>
+            <h4>{copy.variables.primitives.colorStep}</h4>
+            <ColorRampGenerator colors={colors} onColorsChange={setColors} copy={copy} />
+          </div>
         </div>
-      </div>
 
-      <div className="primitive-step">
-        <span>2</span>
-        <div>
-          <h4>{copy.variables.primitives.valueStep}</h4>
-          <PrimitiveValueEditor groups={groups} onGroupsChange={setGroups} copy={copy} />
+        <div className="primitive-step">
+          <span>2</span>
+          <div>
+            <h4>{copy.variables.primitives.valueStep}</h4>
+            <PrimitiveValueEditor groups={groups} onGroupsChange={setGroups} copy={copy} />
+          </div>
         </div>
-      </div>
+      </Disclosure>
     </div>
   );
 }

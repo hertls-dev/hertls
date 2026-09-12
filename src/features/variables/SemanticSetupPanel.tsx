@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection, VariableModeValue } from '../../domain/types';
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
+import { Disclosure } from '../../shared/ui/Disclosure';
 
 interface SemanticTokenDefinition {
   name: string;
@@ -682,30 +683,35 @@ export function SemanticSetupPanel({
         </button>
       </div>
 
-      <div className="semantic-table">
-        <div className="semantic-table__row semantic-table__row--head semantic-table__row--single">
-          <span>{copy.variables.semantic.token}</span>
-          <span>{copy.variables.semantic.target}</span>
-          <span>{copy.variables.semantic.scopes}</span>
+      <Disclosure
+        title={copy.disclosure.roleTable}
+        meta={`${SEMANTIC_COLOR_DEFINITIONS.length} ${copy.disclosure.roles}`}
+      >
+        <div className="semantic-table">
+          <div className="semantic-table__row semantic-table__row--head semantic-table__row--single">
+            <span>{copy.variables.semantic.token}</span>
+            <span>{copy.variables.semantic.target}</span>
+            <span>{copy.variables.semantic.scopes}</span>
+          </div>
+          {SEMANTIC_COLOR_DEFINITIONS.map((definition) => {
+            const current = aliasMap[definition.name] ?? definition.target;
+            return (
+              <div key={definition.name} className="semantic-table__row semantic-table__row--single">
+                <strong>{definition.name}</strong>
+                <select value={current} onChange={(event) => updateAlias(definition.name, event.target.value)}>
+                  {optionsFor(definition).includes(current) ? null : <option value={current}>{current}</option>}
+                  {optionsFor(definition).map((primitiveName) => (
+                    <option key={primitiveName} value={primitiveName}>
+                      {primitiveName}
+                    </option>
+                  ))}
+                </select>
+                <span className="scope-list">{definition.scopes.join(', ')}</span>
+              </div>
+            );
+          })}
         </div>
-        {SEMANTIC_COLOR_DEFINITIONS.map((definition) => {
-          const current = aliasMap[definition.name] ?? definition.target;
-          return (
-            <div key={definition.name} className="semantic-table__row semantic-table__row--single">
-              <strong>{definition.name}</strong>
-              <select value={current} onChange={(event) => updateAlias(definition.name, event.target.value)}>
-                {optionsFor(definition).includes(current) ? null : <option value={current}>{current}</option>}
-                {optionsFor(definition).map((primitiveName) => (
-                  <option key={primitiveName} value={primitiveName}>
-                    {primitiveName}
-                  </option>
-                ))}
-              </select>
-              <span className="scope-list">{definition.scopes.join(', ')}</span>
-            </div>
-          );
-        })}
-      </div>
+      </Disclosure>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { DesignVariable, FigmaVariableScope, TokenLibrary } from '../../dom
 import { asAlias, asNumber, findVariableValue } from '../../lib/derive';
 import { SEMANTIC_MODES, updateSemanticCollection, upsertSemanticVariables } from './SemanticSetupPanel';
 import type { AppCopy } from '../../i18n';
+import { Disclosure } from '../../shared/ui/Disclosure';
 
 type DensityMode = 'default' | 'compact' | 'comfortable';
 
@@ -519,43 +520,45 @@ export function SpacingSetupPanel({
         </button>
       </div>
 
-      <div className="semantic-table semantic-table--spacing">
-        <div className="semantic-table__row semantic-table__row--head">
-          <span>{text.token}</span>
-          {DENSITY_MODES.map((mode) => (
-            <span key={mode}>{text.modes[mode]}</span>
-          ))}
-          <span>{copy.variables.semantic.scopes}</span>
-        </div>
-        {SPACING_DEFINITIONS.map((definition) => {
-          const override = overrides[definition.name] ?? definition;
-          return (
-            <div key={definition.name} className="semantic-table__row">
-              <strong>{definition.name}</strong>
-              <select value={override.primitive} onChange={(event) => updatePrimitive(definition.name, event.target.value)}>
-                {primitiveFloatNames.includes(override.primitive) ? null : (
-                  <option value={override.primitive}>{override.primitive}</option>
-                )}
-                {primitiveFloatNames.map((primitiveName) => (
-                  <option key={primitiveName} value={primitiveName}>
-                    {primitiveName}
-                  </option>
+      <Disclosure title={copy.disclosure.roleTable} meta={`${SPACING_DEFINITIONS.length} ${copy.disclosure.roles}`}>
+        <div className="semantic-table semantic-table--spacing">
+          <div className="semantic-table__row semantic-table__row--head">
+            <span>{text.token}</span>
+            {DENSITY_MODES.map((mode) => (
+              <span key={mode}>{text.modes[mode]}</span>
+            ))}
+            <span>{copy.variables.semantic.scopes}</span>
+          </div>
+          {SPACING_DEFINITIONS.map((definition) => {
+            const override = overrides[definition.name] ?? definition;
+            return (
+              <div key={definition.name} className="semantic-table__row">
+                <strong>{definition.name}</strong>
+                <select value={override.primitive} onChange={(event) => updatePrimitive(definition.name, event.target.value)}>
+                  {primitiveFloatNames.includes(override.primitive) ? null : (
+                    <option value={override.primitive}>{override.primitive}</option>
+                  )}
+                  {primitiveFloatNames.map((primitiveName) => (
+                    <option key={primitiveName} value={primitiveName}>
+                      {primitiveName}
+                    </option>
+                  ))}
+                </select>
+                {(['compact', 'comfortable'] as const).map((mode) => (
+                  <input
+                    key={mode}
+                    type="number"
+                    min={0}
+                    value={override[mode]}
+                    onChange={(event) => updateDensity(definition.name, mode, event.target.value)}
+                  />
                 ))}
-              </select>
-              {(['compact', 'comfortable'] as const).map((mode) => (
-                <input
-                  key={mode}
-                  type="number"
-                  min={0}
-                  value={override[mode]}
-                  onChange={(event) => updateDensity(definition.name, mode, event.target.value)}
-                />
-              ))}
-              <span className="scope-list">{definition.scopes.join(', ')}</span>
-            </div>
-          );
-        })}
-      </div>
+                <span className="scope-list">{definition.scopes.join(', ')}</span>
+              </div>
+            );
+          })}
+        </div>
+      </Disclosure>
     </div>
   );
 }

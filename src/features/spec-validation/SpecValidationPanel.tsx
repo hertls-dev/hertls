@@ -1,6 +1,7 @@
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy, Language } from '../../i18n';
 import { validateVariableSpec } from '../../lib/variableSpecRules';
+import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 
 export function SpecValidationPanel({ library, language, copy }: { library: TokenLibrary; language: Language; copy: AppCopy }) {
@@ -32,16 +33,29 @@ export function SpecValidationPanel({ library, language, copy }: { library: Toke
         </div>
       }
     >
-      <div className="checklist-heading">
-        <h3>{copy.validation.subtitle}</h3>
+      <div className={errors > 0 ? 'verdict verdict--danger' : 'verdict verdict--success'} role="status">
+        <strong>{errors > 0 ? `${errors} ${copy.validation.summary.errors}` : copy.disclosure.clear}</strong>
+        <span>{copy.validation.subtitle}</span>
       </div>
+
       <div className="rule-list rule-list--grouped">
-        {sections.map((section) => (
-          <section className="checklist-section" key={section}>
-            <h4>{section}</h4>
-            {checks
-              .filter((check) => check.section === section)
-              .map((check) => (
+        {sections.map((section) => {
+          const inSection = checks.filter((check) => check.section === section);
+          const attention = inSection.filter((check) => check.severity !== 'pass');
+          const passing = inSection.filter((check) => check.severity === 'pass');
+
+          return (
+            <section className="checklist-section" key={section}>
+              <h4>
+                {section}
+                <span className={attention.length > 0 ? 'count-pill count-pill--warning' : 'count-pill count-pill--success'}>
+                  {attention.length > 0
+                    ? `${attention.length} ${copy.disclosure.needsAttention}`
+                    : `${passing.length} ${copy.disclosure.passing}`}
+                </span>
+              </h4>
+
+              {attention.map((check) => (
                 <article className={`rule-item rule-item--${check.severity}`} key={check.id}>
                   <div className="rule-item__title-row">
                     <strong>{check.title}</strong>
@@ -52,8 +66,26 @@ export function SpecValidationPanel({ library, language, copy }: { library: Toke
                   <span>{check.detail}</span>
                 </article>
               ))}
-          </section>
-        ))}
+
+              {passing.length > 0 ? (
+                <Disclosure
+                  title={copy.disclosure.showPassing}
+                  meta={`${passing.length} ${copy.disclosure.passing}`}
+                  tone="success"
+                >
+                  {passing.map((check) => (
+                    <article className="rule-item rule-item--pass" key={check.id}>
+                      <div className="rule-item__title-row">
+                        <strong>{check.title}</strong>
+                      </div>
+                      <span>{check.detail}</span>
+                    </article>
+                  ))}
+                </Disclosure>
+              ) : null}
+            </section>
+          );
+        })}
       </div>
     </SectionCard>
   );

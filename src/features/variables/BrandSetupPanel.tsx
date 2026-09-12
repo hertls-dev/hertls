@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import { asAlias, findCollection } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
+import { Disclosure } from '../../shared/ui/Disclosure';
 import { BASE_RAMP_STEP } from '../../lib/colorRamp';
 import { SYSTEM_COLOR_ROLES } from './ColorRampGenerator';
 
@@ -274,38 +275,40 @@ export function BrandSetupPanel({
         </button>
       </div>
 
-      <div className="semantic-table">
-        <div className="semantic-table__row semantic-table__row--head" style={{ gridTemplateColumns: `minmax(220px, 1.2fr) repeat(${brands.length}, minmax(180px, 1fr)) minmax(180px, 1fr)` }}>
-          <span>{text.token}</span>
-          {brands.map((brand, index) => (
-            <span key={brand.id}>{brand.name.trim() || `${text.productPlaceholder} ${index + 1}`}</span>
-          ))}
-          <span>{copy.variables.semantic.scopes}</span>
-        </div>
-        {BRAND_DEFINITIONS.map((definition) => (
-          <div
-            key={definition.name}
-            className="semantic-table__row"
-            style={{ gridTemplateColumns: `minmax(220px, 1.2fr) repeat(${brands.length}, minmax(180px, 1fr)) minmax(180px, 1fr)` }}
-          >
-            <strong>{definition.name}</strong>
-            {brands.map((brand) => {
-              const current = targetFor(definition, brand, overrides);
-              return (
-                <select key={brand.id} value={current} onChange={(event) => updateTarget(definition.name, brand.id, event.target.value)}>
-                  {primitiveColorNames.includes(current) ? null : <option value={current}>{current}</option>}
-                  {primitiveColorNames.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              );
-            })}
-            <span className="scope-list">{definition.scopes.join(', ')}</span>
+      <Disclosure title={copy.disclosure.roleTable} meta={`${BRAND_DEFINITIONS.length} ${copy.disclosure.roles}`}>
+        <div className="semantic-table">
+          <div className="semantic-table__row semantic-table__row--head" style={{ gridTemplateColumns: `minmax(220px, 1.2fr) repeat(${brands.length}, minmax(180px, 1fr)) minmax(180px, 1fr)` }}>
+            <span>{text.token}</span>
+            {brands.map((brand, index) => (
+              <span key={brand.id}>{brand.name.trim() || `${text.productPlaceholder} ${index + 1}`}</span>
+            ))}
+            <span>{copy.variables.semantic.scopes}</span>
           </div>
-        ))}
-      </div>
+          {BRAND_DEFINITIONS.map((definition) => (
+            <div
+              key={definition.name}
+              className="semantic-table__row"
+              style={{ gridTemplateColumns: `minmax(220px, 1.2fr) repeat(${brands.length}, minmax(180px, 1fr)) minmax(180px, 1fr)` }}
+            >
+              <strong>{definition.name}</strong>
+              {brands.map((brand) => {
+                const current = targetFor(definition, brand, overrides);
+                return (
+                  <select key={brand.id} value={current} onChange={(event) => updateTarget(definition.name, brand.id, event.target.value)}>
+                    {primitiveColorNames.includes(current) ? null : <option value={current}>{current}</option>}
+                    {primitiveColorNames.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                );
+              })}
+              <span className="scope-list">{definition.scopes.join(', ')}</span>
+            </div>
+          ))}
+        </div>
+      </Disclosure>
     </div>
   );
 }

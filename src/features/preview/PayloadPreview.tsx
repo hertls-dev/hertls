@@ -7,6 +7,7 @@ import {
   createStylesPluginPayload,
   createVariablesPluginPayload
 } from '../../lib/payloads';
+import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 import { CodePreview } from './CodePreview';
 
@@ -14,19 +15,29 @@ export function PayloadPreview({ library, copy }: { library: TokenLibrary; copy:
   return (
     <div className="payload-stack">
       <SectionCard title={copy.payloads.variables.title} description={copy.payloads.variables.description}>
-        <CodePreview value={createVariablesPluginPayload(library)} />
+        <Disclosure title={copy.payloads.variables.title}>
+          <CodePreview value={createVariablesPluginPayload(library)} />
+        </Disclosure>
       </SectionCard>
       <SectionCard title={copy.payloads.styles.title} description={copy.payloads.styles.description}>
-        <CodePreview value={createStylesPluginPayload(library)} />
+        <Disclosure title={copy.payloads.styles.title}>
+          <CodePreview value={createStylesPluginPayload(library)} />
+        </Disclosure>
       </SectionCard>
       <SectionCard title={copy.payloads.bindings.title} description={copy.payloads.bindings.description}>
-        <CodePreview value={createBindingsPluginPayload(library)} />
+        <Disclosure title={copy.payloads.bindings.title}>
+          <CodePreview value={createBindingsPluginPayload(library)} />
+        </Disclosure>
       </SectionCard>
       <SectionCard title={copy.payloads.createAll.title} description={copy.payloads.createAll.description}>
-        <CodePreview value={createCombinedPluginPayload(library)} />
+        <Disclosure title={copy.payloads.createAll.title}>
+          <CodePreview value={createCombinedPluginPayload(library)} />
+        </Disclosure>
       </SectionCard>
       <SectionCard title={copy.payloads.restDraft.title} description={copy.payloads.restDraft.description}>
-        <CodePreview value={createRestVariablesPayload(library)} />
+        <Disclosure title={copy.payloads.restDraft.title}>
+          <CodePreview value={createRestVariablesPayload(library)} />
+        </Disclosure>
       </SectionCard>
     </div>
   );
