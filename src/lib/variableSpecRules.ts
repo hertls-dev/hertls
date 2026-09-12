@@ -463,6 +463,65 @@ function validateRampConsumption(library: TokenLibrary, language: Language, chec
   }
 }
 
+/**
+ * A generated ramp can still come back with two steps on one value — a base typed at the very
+ * end of the lightness scale leaves its tail nowhere to go. That used to ship silently: the
+ * Figma file held `neutral/10` and `neutral/11` as the same colour, so every role aliased to
+ * one of them was indistinguishable from the other. Nothing measures a ramp against itself,
+ * so this does.
+ */
+function validateRampSeparation(library: TokenLibrary, language: Language, checks: VariableSpecCheck[]): void {
+  const primitives = findCollectionByRole(library, 'THEME');
+  if (!primitives) return;
+
+  const toHex = (color: RgbaColor) =>
+    `#${[color.r, color.g, color.b].map((channel) => Math.round(channel * 255).toString(16).padStart(2, '0')).join('')}`;
+  const rampOf = (name: string) => name.split('/').slice(0, 2).join('/');
+
+  const ramps = new Map<string, DesignVariable[]>();
+  for (const variable of primitives.variables) {
+    if (variable.resolvedType !== 'COLOR' || !/\/\d+$/.test(variable.name)) continue;
+    const key = rampOf(variable.name);
+    ramps.set(key, [...(ramps.get(key) ?? []), variable]);
+  }
+
+  for (const [ramp, variables] of [...ramps].sort(([a], [b]) => a.localeCompare(b))) {
+    const collisions: string[] = [];
+    for (const mode of primitives.modes) {
+      const seen = new Map<string, string>();
+      let previousStep: { name: string; color: RgbaColor } | undefined;
+      for (const variable of [...variables].sort((a, b) => Number(a.name.split('/').pop()) - Number(b.name.split('/').pop()))) {
+        const value = variable.valuesByMode[mode.id];
+        if (!isRgbaColor(value)) continue;
+        const hex = toHex(value);
+        const duplicate = seen.get(hex);
+        if (duplicate) collisions.push(`${mode.name}: ${duplicate} and ${variable.name} are both ${hex}`);
+        else seen.set(hex, variable.name);
+        // Distinct bytes are not distinct steps. Two neighbours a twentieth of a stop apart
+        // read as one colour, so any role aliased to either of them is indistinguishable.
+        if (previousStep && !duplicate && contrastRatio(previousStep.color, value) < 1.1) {
+          collisions.push(
+            `${mode.name}: ${previousStep.name} and ${variable.name} are indistinguishable at ${contrastRatio(previousStep.color, value).toFixed(2)}:1`
+          );
+        }
+        previousStep = { name: variable.name, color: value };
+      }
+    }
+
+    addCheck(checks, language, 'color', collisions.length === 0 ? 'pass' : 'warning', true, {
+      en: `${ramp} keeps twelve distinct steps`,
+      zh: `${ramp} 保持十二个互异档位`
+    }, {
+      en: collisions.length === 0
+        ? `${ramp} renders a different colour at every step in every mode.`
+        : `${ramp} collapses: ${collisions.join('; ')}. The base sits too near the end of the lightness scale for the curve to fit — reseed it nearer the middle, or accept that roles aliased to these steps cannot be told apart.`,
+      zh: collisions.length === 0
+        ? `${ramp} 在每个模式下每一档都是不同颜色。`
+        : `${ramp} 出现塌缩：${collisions.join('；')}。基色过于贴近明度区间端点，曲线放不下——请把基色向中间调整，否则指向这些档位的角色无法区分。`
+    });
+  }
+}
+
 const STYLE_NAME_PATTERN = /^[A-Z][A-Za-z0-9]*(?: [A-Za-z0-9]+)*(?:\/[A-Z0-9][A-Za-z0-9]*(?: [A-Za-z0-9]+)*)+$/;
 const COLOUR_PROPERTY_PATTERN = /(^|\.)color$/;
 
@@ -832,6 +891,7 @@ export function validateVariableSpec(library: TokenLibrary, language: Language =
   }
   validateOnColorPairs(library, language, checks);
   validateRampConsumption(library, language, checks);
+  validateRampSeparation(library, language, checks);
   validateContrastPairs(library, language, checks);
   validateStylesAndBindings(library, language, checks);
   addManualReviewChecklist(language, checks);

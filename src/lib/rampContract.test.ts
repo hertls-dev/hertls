@@ -62,3 +62,74 @@ describe('the ramp contract holds for any base colour', () => {
     expect(ramp[11].hex).toBe('#042C38');
   });
 });
+
+describe('a ramp stays a scale at both ends', () => {
+  /** A base sitting on the end the tail has to travel towards leaves it nowhere to go. */
+  const pinned = (baseHex: string, theme: (typeof THEMES)[number]) =>
+    theme === 'light' ? baseHex === '#000000' : baseHex === '#FFFFFF';
+
+  it.each(HOSTILE_BASES)('renders twelve distinct steps for %s', (hex) => {
+    // Two steps sharing one 8-bit value is not a scale, whichever end they collapse at.
+    for (const theme of THEMES) {
+      const ramp = generateColorRamp('color/probe', hex, theme)!;
+      if (pinned(ramp[8].hex, theme)) continue;
+      const rendered = ramp.map((step) => step.hex);
+      const duplicates = rendered.filter((value, index) => rendered.indexOf(value) !== index);
+      expect(duplicates, `${hex} ${theme}`).toEqual([]);
+    }
+  });
+
+  it('reports the one case it cannot spread rather than shipping it silently', () => {
+    // Pure black typed as the solid fill leaves the light theme's tail zero room. The ramp
+    // still generates — what must not happen is the file taking three identical steps with
+    // nothing said about it.
+    const collapsed = validateVariableSpec(libraryWithPrimary('#000000'), 'en').filter(
+      (check) => check.title.includes('distinct steps') && check.severity === 'warning'
+    );
+    expect(collapsed.length).toBeGreaterThan(0);
+    expect(collapsed.some((check) => check.detail.includes('color/primary'))).toBe(true);
+  });
+});
+
+describe('the shipped neutral seed carries the content roles', () => {
+  // The steps SemanticSetupPanel maps content/disabled, content/placeholder,
+  // content/secondary and content/primary onto. If the ramp crushes them together, or the
+  // mapping points at steps the ramp cannot separate, the roles stop meaning anything.
+  const neutral = () => generateColorRamp('color/neutral', '#11111B', 'light')!;
+  // Steps 6 and 7 are border steps in both themes, which is exactly what a muted foreground
+  // wants: recessive against the page whichever way the theme runs. Steps 11 and 12 are the
+  // two foreground steps, so secondary and primary have to stay there to survive dark mode.
+  const CONTENT_STEPS = { disabled: 6, placeholder: 7, secondary: 11, primary: 12 };
+
+  it('gives disabled and placeholder text muted values, not body-text contrast', () => {
+    const ramp = neutral();
+    const page = ramp[0].rgba;
+    for (const step of [CONTENT_STEPS.disabled, CONTENT_STEPS.placeholder]) {
+      const ratio = contrastRatio(ramp[step - 1].rgba, page);
+      expect(ratio, `neutral/${step}`).toBeLessThan(4.5);
+      expect(ratio, `neutral/${step}`).toBeGreaterThan(1.6);
+    }
+  });
+
+  it('ranks the muted roles below the body-copy roles instead of stacking them', () => {
+    const ramp = neutral();
+    const page = ramp[0].rgba;
+    const ladder = [CONTENT_STEPS.disabled, CONTENT_STEPS.placeholder, CONTENT_STEPS.secondary, CONTENT_STEPS.primary]
+      .map((step) => contrastRatio(ramp[step - 1].rgba, page));
+    // Each muted rung has to clear the one below it outright; the two foreground steps only
+    // have to stay ordered, because how far apart they land is a property of the seed.
+    expect(ladder[1]).toBeGreaterThan(ladder[0] * 1.2);
+    expect(ladder[2]).toBeGreaterThan(ladder[1] * 1.2);
+    expect(ladder[3]).toBeGreaterThanOrEqual(ladder[2]);
+  });
+
+  it('reports, rather than hides, a seed that leaves the two foreground steps identical', () => {
+    // #11111B is ink: put at step 9 it leaves steps 10-12 no room, so `content/secondary` and
+    // `content/primary` cannot be told apart. The ramp still generates — the Spec Gate is what
+    // makes the trade-off visible, so the call to reseed stays the designer's.
+    const warnings = validateVariableSpec(libraryWithPrimary('#2AC0EB'), 'en')
+      .filter((check) => check.severity === 'warning' && check.title.includes('distinct steps'))
+      .map((check) => check.detail);
+    expect(warnings.some((detail) => detail.includes('color/neutral'))).toBe(true);
+  });
+});

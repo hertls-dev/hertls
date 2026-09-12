@@ -73,13 +73,13 @@ export const SEMANTIC_COLOR_DEFINITIONS: SemanticTokenDefinition[] = [
     name: 'color/content/disabled',
     description: 'Disabled text and icons.',
     scopes: ['TEXT_FILL'],
-    target: 'color/neutral/8'
+    target: 'color/neutral/6'
   },
   {
     name: 'color/content/placeholder',
     description: 'Input placeholders and empty-state helper text.',
     scopes: ['TEXT_FILL'],
-    target: 'color/neutral/9'
+    target: 'color/neutral/7'
   },
   {
     name: 'color/content/inverse',
@@ -277,7 +277,7 @@ export const SEMANTIC_COLOR_DEFINITIONS: SemanticTokenDefinition[] = [
     name: 'color/input/placeholder',
     description: 'Input placeholder foreground.',
     scopes: ['TEXT_FILL'],
-    target: 'color/neutral/9'
+    target: 'color/neutral/7'
   },
   {
     name: 'color/input/border',
@@ -307,7 +307,7 @@ export const SEMANTIC_COLOR_DEFINITIONS: SemanticTokenDefinition[] = [
     name: 'color/input/disabled-fg',
     description: 'Disabled input foreground.',
     scopes: ['TEXT_FILL'],
-    target: 'color/neutral/8'
+    target: 'color/neutral/6'
   },
   {
     name: 'color/status/neutral/bg',

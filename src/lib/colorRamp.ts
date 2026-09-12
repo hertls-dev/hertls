@@ -157,27 +157,97 @@ export type RampTheme = 'light' | 'dark';
  * climbs up from a near-black one. Picking a different *step* per theme, which is what the
  * previous model did, is what made every pair a manual judgement call.
  */
-function getTargetLightness(baseLightness: number, step: number, theme: RampTheme): number {
-  if (step === 9) return baseLightness;
+/** Room the curve keeps on either side of the base, so step 9 stays a step of its own. */
+const MIN_BASE_GAP = 0.035;
 
-  if (theme === 'light') {
-    if (step < 9) {
-      const lightnessStops = [0.992, 0.972, 0.945, 0.905, 0.85, 0.78, 0.7, baseLightness + 0.075];
-      return clamp(lightnessStops[step - 1], baseLightness + 0.035, 0.995);
-    }
-    const darkStops = [baseLightness - 0.12, baseLightness - 0.3, baseLightness - 0.48];
-    return clamp(darkStops[step - 10], 0.07, 0.72);
-  }
+/** The smallest lightness gap that still renders as two steps rather than one colour. */
+const MIN_STEP_GAP = 0.022;
 
-  if (step < 9) {
-    // Surfaces and borders, climbing up out of a near-black page.
-    const stops = [0.175, 0.21, 0.25, 0.29, 0.33, 0.38, 0.44, 0.52];
-    return clamp(stops[step - 1], 0.1, baseLightness - 0.035);
-  }
+/**
+ * Where the curve wants steps 1-8, before the base is taken into account. Steps 1-7 are the
+ * surfaces and borders; step 8 is the last stop before the solid fill, so it is interpolated
+ * towards the base rather than pinned a fixed distance from it. A fixed offset collapses the
+ * moment the base is dark — that is what put a near-black on `content/disabled`, whose step
+ * this is.
+ */
+function naturalSurfaceTargets(baseLightness: number, theme: RampTheme): number[] {
+  const stops =
+    theme === 'light' ? [0.992, 0.972, 0.945, 0.905, 0.85, 0.78, 0.7] : [0.175, 0.21, 0.25, 0.29, 0.33, 0.38, 0.44];
+  const lastBorder = stops[stops.length - 1];
+  return [...stops, baseLightness + (lastBorder - baseLightness) * 0.45];
+}
 
-  // 10 brightens the solid fill on interaction; 11 and 12 are the text steps.
-  const stops = [baseLightness + 0.07, 0.76, 0.94];
-  return clamp(stops[step - 10], baseLightness + 0.02, 0.98);
+/** Where the curve wants steps 10-12: the interaction fill and the two text steps. */
+function naturalTailTargets(baseLightness: number, theme: RampTheme): number[] {
+  return theme === 'light'
+    ? [baseLightness - 0.12, baseLightness - 0.3, baseLightness - 0.48]
+    : [baseLightness + 0.07, 0.76, 0.94];
+}
+
+/**
+ * Fit a run of steps into the room the base actually leaves them.
+ *
+ * The previous model clamped, which silently stacked every out-of-range step onto the same
+ * value: a near-black base made steps 10, 11 and 12 one colour in the light theme and steps
+ * 1-8 one colour in the dark one, and a near-white base did the same to steps 6, 7 and 8.
+ * Rescaling keeps the curve's shape wherever there is room for it and degrades to an even
+ * spread where there is not, so a scale stays a scale for any base a designer types.
+ */
+function fitIntoBand(targets: number[], low: number, high: number): number[] {
+  const span = high - low;
+  if (span <= 0) return targets.map(() => clamp(low, 0.02, 0.995));
+
+  const descending = targets[0] > targets[targets.length - 1];
+  const min = Math.min(...targets);
+  const max = Math.max(...targets);
+  // Only room, never spacing, decides whether the curve is rescaled: the surface steps are
+  // deliberately close together, and rescaling on their account would drag the border steps
+  // down with them.
+  if (min >= low && max <= high) return targets;
+
+  const rescaled =
+    max === min
+      ? targets.map((_, index) => low + (span * index) / Math.max(1, targets.length - 1))
+      : targets.map((value) => low + ((value - min) / (max - min)) * span);
+
+  const tight = rescaled.some((value, index) => index > 0 && Math.abs(value - rescaled[index - 1]) < MIN_STEP_GAP);
+  if (!tight) return rescaled;
+
+  // Nothing of the curve's shape survives a band this narrow, so spend the band evenly.
+  const gap = span / Math.max(1, targets.length - 1);
+  return targets.map((_, index) => (descending ? high - gap * index : low + gap * index));
+}
+
+/** The full twelve-step lightness curve, with the base occupying step 9 exactly as typed. */
+function buildLightnessCurve(baseLightness: number, theme: RampTheme): number[] {
+  const surfaceTargets = naturalSurfaceTargets(baseLightness, theme);
+  const tailTargets = naturalTailTargets(baseLightness, theme);
+
+  // The base is one step, not a wall. Where it sits inside the run the curve wants — an ink
+  // neutral typed into a dark theme, a near-white typed into a light one — the band widens to
+  // let the run keep its spread, and step 9 simply lands among its neighbours rather than
+  // above them. Squeezing eight surfaces into the sliver left beside the base is what turned
+  // dark-mode neutral into a single colour.
+  const surfaces = fitIntoBand(
+    surfaceTargets,
+    theme === 'light' ? Math.min(baseLightness + MIN_BASE_GAP, Math.min(...surfaceTargets)) : 0.08,
+    theme === 'light' ? 0.995 : Math.max(baseLightness - MIN_BASE_GAP, Math.max(...surfaceTargets))
+  );
+  // With a light base both the step before the solid fill and the step after it travel the
+  // same way, so the tail has to clear step 8 as well as the base — otherwise a near-white
+  // seed lands `border/strong` and `action/primary/hover` on one colour.
+  const lastSurface = surfaces[surfaces.length - 1];
+  const tail = fitIntoBand(
+    tailTargets,
+    theme === 'light'
+      ? 0.02
+      : Math.max(lastSurface + MIN_STEP_GAP, Math.min(baseLightness + MIN_BASE_GAP, Math.min(...tailTargets))),
+    theme === 'light'
+      ? Math.min(lastSurface - MIN_STEP_GAP, Math.max(baseLightness - MIN_BASE_GAP, Math.max(...tailTargets)))
+      : 0.98
+  );
+
+  return [...surfaces, baseLightness, ...tail];
 }
 
 function getTargetChroma(baseChroma: number, step: number, theme: RampTheme): number {
@@ -275,11 +345,12 @@ export function generateColorRamp(nameInput: string, baseHex: string, theme: Ram
   const colorPath = toPrimitiveColorPath(nameInput);
   const baseOklch = rgbToOklch(baseRgba);
 
+  const lightnessCurve = buildLightnessCurve(baseOklch.l, theme);
   const values = Array.from({ length: 12 }, (_, index) => {
     const step = index + 1;
     if (step === 9) return baseRgba;
     return oklchToDisplayRgb({
-      l: getTargetLightness(baseOklch.l, step, theme),
+      l: lightnessCurve[index],
       c: getTargetChroma(baseOklch.c, step, theme),
       h: baseOklch.h
     });
