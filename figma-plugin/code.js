@@ -1,16 +1,17 @@
 /**
  * Hertls Variable Import — main thread.
  *
- * Consumes the bundle the studio's "Download Figma variable JSON" button produces:
- * a manifest.json listing collections -> modes -> filenames, plus one DTCG file per
- * (collection, mode). Creates or updates local variable collections, modes and variables.
+ * Consumes the bundle the studio's download button produces: a manifest.json listing
+ * collections -> modes -> filenames, one DTCG file per (collection, mode), and a styles.json
+ * holding the right-panel Paint / Text / Effect / Grid styles with their variable bindings.
  *
- * Two passes, because an alias can point at a variable that has not been created yet:
+ * Three passes, because each depends on the one before:
  *   pass 1 — every collection, mode and variable, with literal values only
  *   pass 2 — alias values, resolved against the full name -> variable map
+ *   pass 3 — styles, which bind to the variables the first two passes created
  *
  * Re-running is an update, not a duplicate: collections match by name, modes by name,
- * variables by name within their collection.
+ * variables by name within their collection, styles by name within their kind.
  */
 
 figma.showUI(__html__, { width: 460, height: 560 });
@@ -40,6 +41,18 @@ const VALID_SCOPES = new Set([
   'PARAGRAPH_SPACING',
   'PARAGRAPH_INDENT'
 ]);
+
+/**
+ * Map key for anything addressed by a pair of names — a variable by collection and name, a style
+ * by kind and name. Two collections may legitimately hold the same variable name, and JSON-encoding
+ * the pair keeps the key unambiguous whatever characters a name contains.
+ */
+function keyFor(scope, name) {
+  return JSON.stringify([scope, name]);
+}
+
+/** The one file in the bundle that is not DTCG: right-panel styles and their bindings. */
+const STYLES_FILENAME = 'styles.json';
 
 const DTCG_TO_FIGMA_TYPE = {
   color: 'COLOR',
@@ -141,6 +154,203 @@ function syncModes(collection, modeNames) {
   return modeIdByName;
 }
 
+/**
+ * Figma's own name for a style's variable-bindable field. The studio writes the path it uses
+ * internally (`paints[0].color`), which is the same thing said differently.
+ */
+function parseBindingProperty(property) {
+  if (property === 'paints[0].color') return { on: 'paint', field: 'color' };
+  const effect = /^effects\[0\]\.(color|radius|spread|offsetX|offsetY)$/.exec(property);
+  if (effect) return { on: 'effect', field: effect[1] };
+  if (/^(fontSize|lineHeight|letterSpacing|paragraphSpacing|paragraphIndent|fontFamily|fontStyle)$/.test(property)) {
+    return { on: 'text', field: property };
+  }
+  return null;
+}
+
+/** Figma wants a length object on a text style, not a bare number. */
+function toTextLength(value) {
+  return { value: value, unit: 'PIXELS' };
+}
+
+function buildEffect(definition) {
+  const source = definition.effect || {};
+  const isShadow = source.type === 'DROP_SHADOW' || source.type === 'INNER_SHADOW';
+  if (!isShadow) {
+    return { type: source.type, radius: Number(source.radius) || 0, visible: true };
+  }
+  return {
+    type: source.type,
+    color: hexToRgba(source.color) || { r: 0, g: 0, b: 0, a: 0.1 },
+    offset: source.offset || { x: 0, y: 0 },
+    radius: Number(source.radius) || 0,
+    spread: Number(source.spread) || 0,
+    visible: true,
+    blendMode: 'NORMAL'
+  };
+}
+
+/**
+ * A CENTER-aligned grid rejects an offset and requires a section size; a STRETCH-aligned one is
+ * the other way round. Figma throws on the wrong combination, so the shape is built per alignment
+ * rather than by copying every key across.
+ */
+function buildLayoutGrid(definition, warn) {
+  const source = definition.layoutGrid || {};
+  const grid = { pattern: source.pattern, visible: true };
+  if (source.pattern === 'GRID') {
+    grid.sectionSize = Number(source.sectionSize) || 8;
+    return grid;
+  }
+
+  grid.alignment = source.alignment || 'STRETCH';
+  grid.count = Number(source.count) || 1;
+  grid.gutterSize = Number(source.gutterSize) || 0;
+  if (grid.alignment === 'STRETCH') {
+    grid.offset = Number(source.offset) || 0;
+  } else {
+    grid.sectionSize = Number(source.sectionSize) || Number(source.gutterSize) || 8;
+    if (source.offset !== undefined && grid.alignment === 'CENTER') {
+      warn('Grid style "' + definition.name + '" is CENTER aligned, so its offset was dropped — Figma rejects the pair.');
+    } else if (source.offset !== undefined) {
+      grid.offset = Number(source.offset);
+    }
+  }
+  return grid;
+}
+
+async function findOrCreateStyle(kind, name, existingByKind) {
+  const existing = existingByKind[kind].find((style) => style.name === name);
+  if (existing) return { style: existing, created: false };
+  const created =
+    kind === 'PAINT'
+      ? figma.createPaintStyle()
+      : kind === 'TEXT'
+        ? figma.createTextStyle()
+        : kind === 'EFFECT'
+          ? figma.createEffectStyle()
+          : figma.createGridStyle();
+  created.name = name;
+  existingByKind[kind].push(created);
+  return { style: created, created: true };
+}
+
+/**
+ * Styles, and the bindings that give the colour styles their actual value. Runs after the variable
+ * passes because every binding resolves against a variable this import just created.
+ *
+ * Grid styles take no bindings: Figma exposes no binding API for them, so their numbers are copied
+ * as literals and the Spec Gate is what keeps them in step with Spacing.
+ */
+async function importStyles(file, resolveVariable, warn, post) {
+  const existingByKind = {
+    PAINT: await figma.getLocalPaintStylesAsync(),
+    TEXT: await figma.getLocalTextStylesAsync(),
+    EFFECT: await figma.getLocalEffectStylesAsync(),
+    GRID: await figma.getLocalGridStylesAsync()
+  };
+
+  const styleByKindAndName = new Map();
+  let created = 0;
+  let updated = 0;
+
+  const groups = [
+    { kind: 'PAINT', items: file.paint || [] },
+    { kind: 'TEXT', items: file.text || [] },
+    { kind: 'EFFECT', items: file.effect || [] },
+    { kind: 'GRID', items: file.grid || [] }
+  ];
+
+  for (const group of groups) {
+    if (group.items.length === 0) continue;
+    post('Styles — ' + group.items.length + ' ' + group.kind.toLowerCase());
+
+    for (const definition of group.items) {
+      const found = await findOrCreateStyle(group.kind, definition.name, existingByKind);
+      const style = found.style;
+      if (found.created) created += 1;
+      else updated += 1;
+      styleByKindAndName.set(keyFor(group.kind, definition.name), style);
+      if (typeof definition.description === 'string') style.description = definition.description;
+
+      if (group.kind === 'PAINT') {
+        // A bound paint still needs a literal underneath: the binding replaces what is displayed,
+        // not what is stored, and an unbound style with no paint is invisible in the panel.
+        style.paints = [{ type: 'SOLID', color: hexToRgba(definition.color) || { r: 0.5, g: 0.5, b: 0.5, a: 1 }, opacity: 1 }];
+      } else if (group.kind === 'TEXT') {
+        const fontName = { family: definition.fontFamily, style: definition.fontStyle };
+        try {
+          await figma.loadFontAsync(fontName);
+          style.fontName = fontName;
+        } catch (error) {
+          warn(
+            'Font "' + definition.fontFamily + ' ' + definition.fontStyle + '" is not available in this file, so "' +
+            definition.name + '" kept its current typeface.'
+          );
+          // Figma refuses to set metrics on a style whose *current* font is unloaded, so the
+          // fallback still has to be loaded before size and spacing can be applied.
+          try {
+            await figma.loadFontAsync(style.fontName);
+          } catch (fallbackError) {
+            // Handled below: the metric writes are what actually report the failure.
+          }
+        }
+        try {
+          style.fontSize = Number(definition.fontSize);
+          style.lineHeight = toTextLength(Number(definition.lineHeight));
+          if (definition.letterSpacing !== undefined) style.letterSpacing = toTextLength(Number(definition.letterSpacing));
+        } catch (error) {
+          warn(
+            'Could not apply size or spacing to "' + definition.name + '" because no font was loadable: ' +
+            (error && error.message ? error.message : String(error))
+          );
+        }
+      } else if (group.kind === 'EFFECT') {
+        style.effects = [buildEffect(definition)];
+      } else {
+        style.layoutGrids = [buildLayoutGrid(definition, warn)];
+      }
+    }
+  }
+
+  let bound = 0;
+  for (const binding of file.bindings || []) {
+    const style = styleByKindAndName.get(keyFor(binding.styleKind, binding.styleName));
+    if (!style) {
+      warn('Binding names style "' + binding.styleName + '" (' + binding.styleKind + '), which is not in styles.json.');
+      continue;
+    }
+    const variable = resolveVariable(binding.collection, binding.variable);
+    if (!variable) {
+      warn('Binding on "' + binding.styleName + '" points at variable "' + binding.variable + '", which does not exist.');
+      continue;
+    }
+    const target = parseBindingProperty(binding.property);
+    if (!target) {
+      warn('Unsupported binding property "' + binding.property + '" on "' + binding.styleName + '".');
+      continue;
+    }
+
+    try {
+      if (target.on === 'paint') {
+        style.paints = [figma.variables.setBoundVariableForPaint(style.paints[0], target.field, variable)];
+      } else if (target.on === 'effect') {
+        style.effects = [figma.variables.setBoundVariableForEffect(style.effects[0], target.field, variable)];
+      } else {
+        style.setBoundVariable(target.field, variable);
+      }
+      bound += 1;
+    } catch (error) {
+      warn(
+        'Could not bind ' + binding.property + ' on "' + binding.styleName + '": ' +
+        (error && error.message ? error.message : String(error))
+      );
+    }
+  }
+
+  return { created: created, updated: updated, bound: bound };
+}
+
 async function importBundle(bundle) {
   const log = [];
   const warnings = [];
@@ -150,17 +360,16 @@ async function importBundle(bundle) {
   const post = (message) => figma.ui.postMessage({ type: 'progress', message: message });
 
   const manifest = bundle.manifest;
-  if (!manifest || !manifest.collections) throw new Error('manifest.json is missing or has no "collections" key.');
+  const stylesFile = (bundle.files || {})[STYLES_FILENAME];
+  // Styles alone is a legitimate run: re-importing them binds against variables already in the
+  // file, so a styles-only bundle should not be rejected for lacking a manifest.
+  if ((!manifest || !manifest.collections) && !stylesFile) {
+    throw new Error('manifest.json is missing or has no "collections" key, and there is no ' + STYLES_FILENAME + ' either.');
+  }
 
   const existingCollections = await figma.variables.getLocalVariableCollectionsAsync();
   const existingVariables = await figma.variables.getLocalVariablesAsync();
 
-  /**
-   * Every variable in the file, keyed by collection *and* name: two collections may legitimately
-   * hold the same variable name. JSON-encoding the pair keeps the key unambiguous whatever
-   * characters a collection name contains.
-   */
-  const keyFor = (collectionName, variableName) => JSON.stringify([collectionName, variableName]);
   const byCollectionAndName = new Map();
   const byName = new Map();
   for (const variable of existingVariables) {
@@ -177,7 +386,7 @@ async function importBundle(bundle) {
   const touched = new Set();
 
   // ---- pass 1: collections, modes, variables, literal values ----
-  for (const collectionName of Object.keys(manifest.collections)) {
+  for (const collectionName of Object.keys((manifest && manifest.collections) || {})) {
     const entry = manifest.collections[collectionName];
     const collection = await findOrCreateCollection(collectionName, existingCollections);
     if (existingCollections.indexOf(collection) === -1) existingCollections.push(collection);
@@ -256,8 +465,20 @@ async function importBundle(bundle) {
     aliased += 1;
   }
 
-  log.push('Created ' + created.size + ' variables, updated ' + (touched.size - created.size) + ' in place.');
-  log.push('Resolved ' + aliased + ' aliases.');
+  if (manifest && manifest.collections) {
+    log.push('Created ' + created.size + ' variables, updated ' + (touched.size - created.size) + ' in place.');
+    log.push('Resolved ' + aliased + ' aliases.');
+  }
+
+  // ---- pass 3: styles, bound to the variables the passes above created ----
+  if (stylesFile) {
+    const resolveVariable = (collectionName, variableName) =>
+      byCollectionAndName.get(keyFor(collectionName, variableName)) || byName.get(variableName);
+    const styles = await importStyles(stylesFile, resolveVariable, warn, post);
+    log.push('Created ' + styles.created + ' styles, updated ' + styles.updated + ' in place.');
+    log.push('Bound ' + styles.bound + ' style properties to variables.');
+  }
+
   return { log: log, warnings: warnings };
 }
 

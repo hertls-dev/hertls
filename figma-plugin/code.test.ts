@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleLibrary } from '../src/domain/sampleLibrary';
 import { buildSyncedLibrary } from '../src/lib/syncedLibrary';
 import { createFigmaExportFiles } from '../src/lib/figmaDtcg';
+import { createStylesExportFile } from '../src/lib/figmaStyles';
 
 /**
  * The plugin runs inside Figma, so the only way to test it here is to run `code.js` against a
@@ -42,6 +43,48 @@ interface StubVariable {
   setValueForMode(modeId: string, value: unknown): void;
 }
 
+interface StubPaint {
+  type: string;
+  color?: { r: number; g: number; b: number; a?: number };
+  boundVariables?: Record<string, { type: 'VARIABLE_ALIAS'; id: string }>;
+}
+
+interface StubEffect {
+  type: string;
+  radius: number;
+  color?: { r: number; g: number; b: number; a?: number };
+  offset?: { x: number; y: number };
+  spread?: number;
+  visible?: boolean;
+  blendMode?: string;
+  boundVariables?: Record<string, { type: 'VARIABLE_ALIAS'; id: string }>;
+}
+
+interface StubGrid {
+  pattern: string;
+  alignment?: string;
+  count?: number;
+  gutterSize?: number;
+  sectionSize?: number;
+  offset?: number;
+  visible?: boolean;
+}
+
+interface StubStyle {
+  kind: 'PAINT' | 'TEXT' | 'EFFECT' | 'GRID';
+  name: string;
+  description: string;
+  paints?: StubPaint[];
+  effects?: StubEffect[];
+  layoutGrids?: StubGrid[];
+  fontName?: { family: string; style: string };
+  fontSize?: number;
+  lineHeight?: { value: number; unit: string };
+  letterSpacing?: { value: number; unit: string };
+  boundVariables?: Record<string, { type: 'VARIABLE_ALIAS'; id: string }>;
+  setBoundVariable(field: string, variable: StubVariable): void;
+}
+
 interface PluginMessage {
   type: 'progress' | 'done' | 'error';
   message?: string;
@@ -62,20 +105,38 @@ function asAlias(value: unknown): StubAlias | null {
 }
 
 function buildBundle() {
+  const library = buildSyncedLibrary(sampleLibrary);
   const files: Record<string, unknown> = {};
   let manifest: unknown = null;
-  for (const file of createFigmaExportFiles(buildSyncedLibrary(sampleLibrary))) {
+  for (const file of [...createFigmaExportFiles(library), createStylesExportFile(library)]) {
     if (file.filename === 'manifest.json') manifest = file.data;
     else files[file.filename] = file.data;
   }
   return { manifest, files };
 }
 
-function createStub({ modeLimit = 99 }: { modeLimit?: number } = {}) {
+function createStub({ modeLimit = 99, missingFonts = false }: { modeLimit?: number; missingFonts?: boolean } = {}) {
   let uid = 0;
   const collections: StubCollection[] = [];
   const variables: StubVariable[] = [];
   const messages: PluginMessage[] = [];
+  const styles: StubStyle[] = [];
+
+  function createStyle(kind: StubStyle['kind']): StubStyle {
+    const style: StubStyle = {
+      kind,
+      name: '',
+      description: '',
+      setBoundVariable(field: string, variable: StubVariable) {
+        // Figma only accepts these fields on a text style; anything else should never be sent.
+        const allowed = ['fontSize', 'lineHeight', 'letterSpacing', 'paragraphSpacing', 'paragraphIndent', 'fontFamily', 'fontStyle'];
+        if (kind !== 'TEXT' || allowed.indexOf(field) === -1) throw new Error(`cannot bind ${field} on a ${kind} style`);
+        this.boundVariables = { ...this.boundVariables, [field]: { type: 'VARIABLE_ALIAS', id: variable.id } };
+      }
+    };
+    styles.push(style);
+    return style;
+  }
 
   function createVariableCollection(name: string): StubCollection {
     const collection: StubCollection = {
@@ -100,6 +161,17 @@ function createStub({ modeLimit = 99 }: { modeLimit?: number } = {}) {
     showUI() {},
     notify() {},
     closePlugin() {},
+    createPaintStyle: () => createStyle('PAINT'),
+    createTextStyle: () => createStyle('TEXT'),
+    createEffectStyle: () => createStyle('EFFECT'),
+    createGridStyle: () => createStyle('GRID'),
+    getLocalPaintStylesAsync: async () => styles.filter((style) => style.kind === 'PAINT'),
+    getLocalTextStylesAsync: async () => styles.filter((style) => style.kind === 'TEXT'),
+    getLocalEffectStylesAsync: async () => styles.filter((style) => style.kind === 'EFFECT'),
+    getLocalGridStylesAsync: async () => styles.filter((style) => style.kind === 'GRID'),
+    async loadFontAsync(font: { family: string; style: string }) {
+      if (missingFonts) throw new Error(`font ${font.family} ${font.style} is not available`);
+    },
     ui: {
       postMessage: (message: PluginMessage) => messages.push(message),
       onmessage: undefined as undefined | ((message: unknown) => Promise<void>)
@@ -144,6 +216,19 @@ function createStub({ modeLimit = 99 }: { modeLimit?: number } = {}) {
       createVariableAlias(target: StubVariable | undefined): StubAlias {
         if (!target) throw new Error('alias to a missing variable');
         return { type: 'VARIABLE_ALIAS', id: target.id };
+      },
+      setBoundVariableForPaint(paint: StubPaint, field: string, variable: StubVariable): StubPaint {
+        if (field !== 'color') throw new Error(`cannot bind ${field} on a paint`);
+        if (paint?.type !== 'SOLID') throw new Error('can only bind the colour of a solid paint');
+        return { ...paint, boundVariables: { ...paint.boundVariables, [field]: { type: 'VARIABLE_ALIAS', id: variable.id } } };
+      },
+      setBoundVariableForEffect(effect: StubEffect, field: string, variable: StubVariable): StubEffect {
+        const allowed = ['color', 'radius', 'spread', 'offsetX', 'offsetY'];
+        if (allowed.indexOf(field) === -1) throw new Error(`cannot bind ${field} on an effect`);
+        if (field === 'color' && effect.type !== 'DROP_SHADOW' && effect.type !== 'INNER_SHADOW') {
+          throw new Error('only a shadow has a colour');
+        }
+        return { ...effect, boundVariables: { ...effect.boundVariables, [field]: { type: 'VARIABLE_ALIAS', id: variable.id } } };
       }
     }
   };
@@ -154,6 +239,7 @@ function createStub({ modeLimit = 99 }: { modeLimit?: number } = {}) {
   return {
     collections,
     variables,
+    styles,
     messages,
     async run(bundle: unknown) {
       messages.length = 0;
@@ -244,6 +330,90 @@ describe('figma-plugin/code.js', () => {
     expect(error).toBeUndefined();
     expect(stub.variables.length).toBe(count);
     expect(done.log[0]).toContain('Created 0 variables');
+  });
+
+  it('creates every right-panel style in the bundle', async () => {
+    const stub = createStub();
+    const { error, done } = await stub.run(buildBundle());
+
+    expect(error).toBeUndefined();
+    expect(done.warnings).toEqual([]);
+    const countOf = (kind: string) => stub.styles.filter((style) => style.kind === kind).length;
+    expect(countOf('PAINT')).toBe(17);
+    expect(countOf('TEXT')).toBe(6);
+    expect(countOf('EFFECT')).toBe(4);
+    expect(countOf('GRID')).toBe(3);
+    expect(stub.styles.every((style) => style.name !== '')).toBe(true);
+  });
+
+  it('binds a paint style to its semantic variable rather than baking in a colour', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const style = stub.styles.find((candidate) => candidate.name === 'Color/Surface/Default')!;
+    const variable = stub.variables.find(
+      (candidate) => candidate.name === 'color/surface/default' && candidate.variableCollectionId === stub.collections[2].id
+    )!;
+    expect(style.paints![0].boundVariables!.color).toEqual({ type: 'VARIABLE_ALIAS', id: variable.id });
+  });
+
+  it('binds effect colour and radius, and text size and line height', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const effect = stub.styles.find((candidate) => candidate.kind === 'EFFECT' && candidate.name === 'Effect/Elevation/Raised')!;
+    expect(Object.keys(effect.effects![0].boundVariables!).sort()).toEqual(['color', 'radius']);
+
+    const text = stub.styles.find((candidate) => candidate.kind === 'TEXT' && candidate.name === 'Typography/Body/S')!;
+    expect(Object.keys(text.boundVariables!).sort()).toEqual(['fontSize', 'lineHeight']);
+    expect(text.fontName).toEqual({ family: 'Inter', style: 'Regular' });
+    expect(text.lineHeight).toEqual({ value: 20, unit: 'PIXELS' });
+  });
+
+  it('leaves grid styles unbound, because Figma has no binding API for them', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    for (const style of stub.styles.filter((candidate) => candidate.kind === 'GRID')) {
+      expect(style.boundVariables).toBeUndefined();
+      expect(style.layoutGrids![0].visible).toBe(true);
+      expect(style.layoutGrids![0].count).toBeGreaterThan(0);
+    }
+  });
+
+  it('updates styles in place on a re-run instead of duplicating', async () => {
+    const stub = createStub();
+    const bundle = buildBundle();
+    await stub.run(bundle);
+    const count = stub.styles.length;
+
+    const { done } = await stub.run(bundle);
+    expect(stub.styles.length).toBe(count);
+    expect(done.log.join(' ')).toContain('Created 0 styles');
+  });
+
+  it('imports styles on their own, binding against variables already in the file', async () => {
+    const stub = createStub();
+    const bundle = buildBundle();
+    await stub.run(bundle);
+
+    const stylesOnly = { manifest: null, files: { 'styles.json': bundle.files['styles.json'] } };
+    const { error, done } = await stub.run(stylesOnly);
+    expect(error).toBeUndefined();
+    expect(done.log.join(' ')).toContain('Bound 37 style properties');
+    // No manifest means no variable pass at all — not a pass that silently created nothing.
+    expect(done.log.some((line: string) => line.indexOf('Created') === 0 && line.indexOf('variables') !== -1)).toBe(false);
+  });
+
+  it('applies the rest of a text style when the font is missing, and says so', async () => {
+    const stub = createStub({ missingFonts: true });
+    const { error, done } = await stub.run(buildBundle());
+
+    expect(error).toBeUndefined();
+    expect(done.warnings.join(' ')).toContain('is not available in this file');
+    const text = stub.styles.find((candidate) => candidate.kind === 'TEXT')!;
+    expect(text.fontName).toBeUndefined();
+    expect(text.fontSize).toBeGreaterThan(0);
   });
 
   it('reports a mode limit as a plan limit rather than failing silently', async () => {

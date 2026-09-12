@@ -117,10 +117,11 @@
     </style>
   </head>
   <body>
-    <h1>Hertls Variable Import</h1>
+    <h1>Hertls Design Import</h1>
     <p>
-      Drop the whole export folder — <code>manifest.json</code> plus every collection file. Re-running updates the
-      existing variables in place instead of duplicating them.
+      Drop the whole export folder — <code>manifest.json</code>, every collection file, and <code>styles.json</code>.
+      Re-running updates what is already there instead of duplicating it. Styles alone is a valid run: they bind against
+      the variables already in the file.
     </p>
 
     <div id="drop">
@@ -133,13 +134,13 @@
 
     <details>
       <summary style="cursor: pointer; color: #5f5f6b">Or paste the bundle JSON</summary>
-      <textarea id="paste" placeholder='{"manifest": {...}, "files": {"theme.light.json": {...}}}'></textarea>
+      <textarea id="paste" placeholder='{"manifest": {...}, "files": {"theme.light.json": {...}, "styles.json": {...}}}'></textarea>
     </details>
 
     <div id="files"></div>
 
     <div class="row">
-      <button id="run" disabled>Import variables</button>
+      <button id="run" disabled>Import</button>
       <button id="close" class="ghost" type="button">Close</button>
     </div>
 
@@ -177,7 +178,9 @@
           node.textContent = '✓ ' + name;
           fileList.appendChild(node);
         }
-        runButton.disabled = !bundle.manifest || names.length === 0;
+        // Variables need a manifest to say which file feeds which mode; styles.json stands alone.
+        const canImportVariables = Boolean(bundle.manifest) && names.length > 0;
+        runButton.disabled = !canImportVariables && !bundle.files['styles.json'];
       }
 
       function addFile(name, text) {

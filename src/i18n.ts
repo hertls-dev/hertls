@@ -251,9 +251,9 @@ export const translations = {
     importExport: {
       title: '4. Import / Export',
       description:
-        'Download the Figma variable import JSON files, then run the bundled Hertls Variable Import plugin in Figma and drop all of them in. Styles are separate right-panel resources and are not included in this bundle.',
+        'Download the import bundle — variables as DTCG files, right-panel styles and their bindings as styles.json — then run the bundled Hertls Design Import plugin in Figma and drop all of them in.',
       actions: {
-        figmaDtcg: 'Download Figma variable JSON'
+        figmaDtcg: 'Download Figma import bundle'
       }
     },
     payloads: {
@@ -540,9 +540,9 @@ export const translations = {
     },
     importExport: {
       title: '4. 导入 / 导出',
-      description: '下载变量 JSON 文件，然后在 Figma 里运行仓库自带的 Hertls Variable Import 插件，把这些文件一起拖进去。Styles 是独立的右侧面板资源，暂不包含在这个包里。',
+      description: '下载导入包：变量是 DTCG 文件，右侧面板的 Styles 和它们的绑定在 styles.json 里。然后在 Figma 里运行仓库自带的 Hertls Design Import 插件，把这些文件一起拖进去。',
       actions: {
-        figmaDtcg: '下载 Figma 变量 JSON'
+        figmaDtcg: '下载 Figma 导入包'
       }
     },
     payloads: {
