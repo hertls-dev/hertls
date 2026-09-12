@@ -15,7 +15,7 @@ export const sampleLibrary: TokenLibrary = {
     creationPolicy: {
       sourceOfTruth: 'FIGMA',
       namingPattern: 'category/role/variant',
-      primitiveModeNames: ['Light', 'Dark'],
+      themeModeNames: ['Light', 'Dark'],
       semanticModeName: 'Value',
       defaultDensityModes: ['Default', 'Compact', 'Comfortable'],
       enforceAliasForSemanticAndComponent: true,
@@ -25,14 +25,17 @@ export const sampleLibrary: TokenLibrary = {
     },
     collections: [
       {
-        id: 'collection-primitives',
-        name: 'Primitives',
-        role: 'PRIMITIVES',
+        id: 'collection-theme',
+        name: 'Theme',
+        role: 'THEME',
         sortOrder: 1,
-        hiddenFromPublishing: true,
+        hiddenFromPublishing: false,
         allowedConsumer: 'ALIAS_ONLY',
-        description: 'Raw values only. Hidden from publishing and not bound directly to design layers.',
-        modes: [{ id: 'value', name: 'Value' }],
+        description: 'Colour scales, one value per theme. Consumed through aliases, never bound directly to a layer.',
+        modes: [
+          { id: 'light', name: 'Light' },
+          { id: 'dark', name: 'Dark' }
+        ],
         variables: [
           {
             id: 'primitive-blue-9',
@@ -42,7 +45,7 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['ALL_FILLS', 'STROKE_COLOR', 'EFFECT_COLOR'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('color/primary/9') }],
             valuesByMode: {
-              value: { r: 56 / 255, g: 30 / 255, b: 114 / 255, a: 1 }
+              light: { r: 56 / 255, g: 30 / 255, b: 114 / 255, a: 1 }
             }
           },
           {
@@ -53,7 +56,7 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['ALL_FILLS', 'STROKE_COLOR', 'EFFECT_COLOR'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('color/primary/10') }],
             valuesByMode: {
-              value: { r: 33 / 255, g: 16 / 255, b: 80 / 255, a: 1 }
+              light: { r: 33 / 255, g: 16 / 255, b: 80 / 255, a: 1 }
             }
           },
           {
@@ -64,7 +67,7 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['ALL_FILLS', 'STROKE_COLOR', 'EFFECT_COLOR'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('color/neutral/1') }],
             valuesByMode: {
-              value: { r: 252 / 255, g: 252 / 255, b: 252 / 255, a: 1 }
+              light: { r: 252 / 255, g: 252 / 255, b: 252 / 255, a: 1 }
             }
           },
           {
@@ -75,9 +78,21 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['ALL_FILLS', 'STROKE_COLOR', 'EFFECT_COLOR'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('color/neutral/12') }],
             valuesByMode: {
-              value: { r: 27 / 255, g: 27 / 255, b: 27 / 255, a: 1 }
+              light: { r: 27 / 255, g: 27 / 255, b: 27 / 255, a: 1 }
             }
-          },
+          }
+        ]
+      },
+      {
+        id: 'collection-scale',
+        name: 'Scale',
+        role: 'SCALE',
+        sortOrder: 2,
+        hiddenFromPublishing: false,
+        allowedConsumer: 'ALIAS_ONLY',
+        description: 'Numeric scales. One mode, because none of these values depend on the theme.',
+        modes: [{ id: 'value', name: 'Value' }],
+        variables: [
           {
             id: 'primitive-space-0',
             name: 'space/0',
@@ -122,7 +137,7 @@ export const sampleLibrary: TokenLibrary = {
         id: 'collection-semantic',
         name: 'Semantic',
         role: 'SEMANTIC',
-        sortOrder: 2,
+        sortOrder: 3,
         hiddenFromPublishing: false,
         allowedConsumer: 'DESIGNERS',
         description: 'Designer-facing theme semantics. Values are aliases to primitives.',
@@ -139,8 +154,8 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['FRAME_FILL', 'SHAPE_FILL'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('color/surface/default') }],
             valuesByMode: {
-              light: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/neutral/1' },
-              dark: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/neutral/12' }
+              light: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/neutral/1' },
+              dark: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/neutral/12' }
             }
           },
           {
@@ -151,8 +166,8 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['TEXT_FILL'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('color/content/primary') }],
             valuesByMode: {
-              light: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/neutral/12' },
-              dark: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/neutral/1' }
+              light: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/neutral/12' },
+              dark: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/neutral/1' }
             }
           },
           {
@@ -163,8 +178,8 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['FRAME_FILL', 'SHAPE_FILL'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('color/action/primary/bg') }],
             valuesByMode: {
-              light: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/primary/9' },
-              dark: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/primary/10' }
+              light: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/primary/9' },
+              dark: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/primary/10' }
             }
           },
           {
@@ -175,8 +190,8 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['TEXT_FILL'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('color/action/primary/fg') }],
             valuesByMode: {
-              light: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/neutral/1' },
-              dark: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/neutral/1' }
+              light: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/neutral/1' },
+              dark: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/neutral/1' }
             }
           }
         ]
@@ -185,7 +200,7 @@ export const sampleLibrary: TokenLibrary = {
         id: 'collection-brand',
         name: 'Brand',
         role: 'BRAND',
-        sortOrder: 3,
+        sortOrder: 4,
         hiddenFromPublishing: false,
         allowedConsumer: 'BRAND_OVERRIDES',
         description: 'Optional brand overlay. Keep this small and only override primary/accent/on-brand tokens.',
@@ -202,8 +217,8 @@ export const sampleLibrary: TokenLibrary = {
             scopes: ['FRAME_FILL', 'SHAPE_FILL'],
             codeSyntax: [{ platform: 'WEB', value: cssVar('brand/action/primary/bg') }],
             valuesByMode: {
-              metacomp: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/primary/9' },
-              alpay: { type: 'VARIABLE_ALIAS', collectionName: 'Primitives', variableName: 'color/primary/10' }
+              metacomp: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/primary/9' },
+              alpay: { type: 'VARIABLE_ALIAS', collectionName: 'Theme', variableName: 'color/primary/10' }
             }
           }
         ]

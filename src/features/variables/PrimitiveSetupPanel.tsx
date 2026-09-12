@@ -106,49 +106,61 @@ export function createNumberVariables(groups: PrimitiveNumberGroup[]): DesignVar
       scopes: scopesForNumberPrimitive(token.name),
       codeSyntax: [{ platform: 'WEB', value: toCssVariable(token.name) }],
       valuesByMode: {
-        light: token.value,
-        dark: token.value
+        value: token.value
       }
     }))
   );
 }
 
-export function updatePrimitiveCollection(library: TokenLibrary, variables: DesignVariable[]): TokenLibrary {
-  const primitiveCollection: VariableCollection = {
-    id: 'collection-primitives',
-    name: 'Primitives',
-    role: 'PRIMITIVES',
+function upsertCollection(library: TokenLibrary, collection: VariableCollection): TokenLibrary {
+  const exists = library.variables.collections.some((candidate) => candidate.role === collection.role);
+  return {
+    ...library,
+    meta: { ...library.meta, updatedAt: new Date().toISOString() },
+    variables: {
+      ...library.variables,
+      collections: exists
+        ? library.variables.collections.map((candidate) => (candidate.role === collection.role ? { ...candidate, ...collection } : candidate))
+        : [...library.variables.collections, collection].sort((a, b) => a.sortOrder - b.sortOrder)
+    }
+  };
+}
+
+/**
+ * The colour scales, and the only collection with a theme axis. Its name is what Figma shows
+ * on the mode switch, so it is named for what a designer is doing — choosing a theme — rather
+ * than for where it sits in the token architecture.
+ */
+export function updateThemeCollection(library: TokenLibrary, variables: DesignVariable[]): TokenLibrary {
+  return upsertCollection(library, {
+    id: 'collection-theme',
+    name: 'Theme',
+    role: 'THEME',
     sortOrder: 1,
-    // The theme axis lives here, so the collection has to be publishable: a consumer that
-    // cannot select a mode cannot switch theme. Alias-only discipline is carried by scopes
-    // and naming instead of by hiding.
     hiddenFromPublishing: false,
     allowedConsumer: 'ALIAS_ONLY',
-    description: 'Raw values only, one value per theme. Consumed through aliases, never bound directly to a layer.',
+    description: 'Colour scales, one value per theme. Consumed through aliases, never bound directly to a layer.',
     modes: [
       { id: 'light', name: 'Light' },
       { id: 'dark', name: 'Dark' }
     ],
     variables
-  };
+  });
+}
 
-  const hasPrimitives = library.variables.collections.some((collection) => collection.role === 'PRIMITIVES');
-
-  return {
-    ...library,
-    meta: {
-      ...library.meta,
-      updatedAt: new Date().toISOString()
-    },
-    variables: {
-      ...library.variables,
-      collections: hasPrimitives
-        ? library.variables.collections.map((collection) =>
-            collection.role === 'PRIMITIVES' ? { ...collection, ...primitiveCollection } : collection
-          )
-        : [primitiveCollection, ...library.variables.collections]
-    }
-  };
+/** Spacing, size, radius, stroke, type and effect values. Nothing here varies by theme. */
+export function updateScaleCollection(library: TokenLibrary, variables: DesignVariable[]): TokenLibrary {
+  return upsertCollection(library, {
+    id: 'collection-scale',
+    name: 'Scale',
+    role: 'SCALE',
+    sortOrder: 2,
+    hiddenFromPublishing: false,
+    allowedConsumer: 'ALIAS_ONLY',
+    description: 'Numeric scales. One mode, because none of these values depend on the theme.',
+    variables,
+    modes: [{ id: 'value', name: 'Value' }]
+  });
 }
 
 export function PrimitiveSetupPanel({
@@ -163,7 +175,6 @@ export function PrimitiveSetupPanel({
   const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
   const [groups, setGroups] = useState<PrimitiveNumberGroup[]>(() => derivePrimitiveGroups(library));
   const [synced, setSynced] = useState(false);
-  const primitiveVariables = useMemo(() => [...createColorVariables(colors), ...createNumberVariables(groups)], [colors, groups]);
 
   // A hex that fails to parse produces no ramp at all. Syncing anyway would delete twelve
   // primitives and leave every semantic alias that pointed at them dangling, silently.
@@ -171,7 +182,14 @@ export function PrimitiveSetupPanel({
 
   function syncPrimitives(): void {
     if (invalidColors.length > 0) return;
-    onLibraryChange(updatePrimitiveCollection(library, primitiveVariables));
+    // Two collections, one button: the colour scales and the numeric scales are authored
+    // together but must not share a mode axis.
+    onLibraryChange(
+      updateScaleCollection(
+        updateThemeCollection(library, createColorVariables(colors)),
+        createNumberVariables(groups)
+      )
+    );
     setSynced(true);
     window.setTimeout(() => setSynced(false), 1600);
   }

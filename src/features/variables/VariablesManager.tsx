@@ -43,7 +43,7 @@ export function VariablesManager({
           {copy.variables.policy.sourceOfTruth}: {library.variables.creationPolicy.sourceOfTruth}
         </span>
         <span>
-          {copy.variables.policy.primitiveMode}: {library.variables.creationPolicy.primitiveModeNames.join(' / ')}
+          {copy.variables.policy.themeModes}: {library.variables.creationPolicy.themeModeNames.join(' / ')}
         </span>
         <span>
           {copy.variables.policy.semanticModes}: {library.variables.creationPolicy.semanticModeName}

@@ -46,7 +46,7 @@ export const translations = {
       collectionCount: 'collections',
       policy: {
         sourceOfTruth: 'Source of truth',
-        primitiveMode: 'Primitive mode',
+        themeModes: 'Theme modes',
         semanticModes: 'Semantic modes',
         scopesRequired: 'Scopes required',
         codeSyntaxRequired: 'Web Code Syntax required'
@@ -332,7 +332,7 @@ export const translations = {
       collectionCount: 'collections',
       policy: {
         sourceOfTruth: '唯一真源',
-        primitiveMode: 'Primitives 模式',
+        themeModes: 'Theme 模式',
         semanticModes: 'Semantic 模式',
         scopesRequired: '必须设置 Scoping',
         codeSyntaxRequired: '必须填写 Web Code Syntax'

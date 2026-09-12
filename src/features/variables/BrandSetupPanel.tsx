@@ -118,7 +118,7 @@ export function createBrandVariables(brands: BrandProfile[], overrides: BrandOve
     valuesByMode: Object.fromEntries(
       brands.map((brand) => [
         brand.id,
-        { type: 'VARIABLE_ALIAS' as const, collectionName: 'Primitives', variableName: targetFor(definition, brand, overrides) }
+        { type: 'VARIABLE_ALIAS' as const, collectionName: 'Theme', variableName: targetFor(definition, brand, overrides) }
       ])
     )
   }));
@@ -129,7 +129,7 @@ export function updateBrandCollection(library: TokenLibrary, variables: DesignVa
     id: 'collection-brand',
     name: 'Brand',
     role: 'BRAND',
-    sortOrder: 3,
+    sortOrder: 4,
     hiddenFromPublishing: false,
     allowedConsumer: 'BRAND_OVERRIDES',
     description: 'Optional brand overlay. One mode per product; each product picks the hue ramp its brand tokens resolve against.',
@@ -155,7 +155,7 @@ export function updateBrandCollection(library: TokenLibrary, variables: DesignVa
 
 function getPrimitiveColorNames(library: TokenLibrary): string[] {
   return (
-    findCollection(library, 'PRIMITIVES')
+    findCollection(library, 'THEME')
       ?.variables.filter((variable) => variable.resolvedType === 'COLOR')
       .map((variable) => variable.name)
       .sort() ?? []

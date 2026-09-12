@@ -3,7 +3,7 @@ import { sampleLibrary } from '../domain/sampleLibrary';
 import { createInitialSystemColors, deriveSystemColors } from '../features/variables/ColorRampGenerator';
 import { BASE_RAMP_STEP, generateColorRamp } from './colorRamp';
 import { createInitialPrimitiveGroups, derivePrimitiveGroups } from '../features/variables/PrimitiveValueEditor';
-import { createColorVariables, createNumberVariables, updatePrimitiveCollection } from '../features/variables/PrimitiveSetupPanel';
+import { createColorVariables, createNumberVariables, updateScaleCollection, updateThemeCollection } from '../features/variables/PrimitiveSetupPanel';
 import { createInitialAliasMap, createSemanticVariables, deriveAliasMap, updateSemanticCollection, upsertSemanticVariables } from '../features/variables/SemanticSetupPanel';
 import { createInitialOverrides, createSpacingVariables, deriveOverrides } from '../features/variables/SpacingSetupPanel';
 import { createBrandVariables, createInitialBrands, deriveBrandOverrides, deriveBrands, updateBrandCollection } from '../features/variables/BrandSetupPanel';
@@ -17,20 +17,20 @@ describe('panel state survives a round trip through the library', () => {
     const edited = createInitialPrimitiveGroups().map((group) =>
       group.id !== 'space' ? group : { ...group, tokens: group.tokens.map((t) => (t.name === 'space/4' ? { ...t, value: 18 } : t)) }
     );
-    const library = updatePrimitiveCollection(synced, [
-      ...createColorVariables(createInitialSystemColors()),
-      ...createNumberVariables(edited)
-    ]);
+    const library = updateScaleCollection(
+      updateThemeCollection(synced, createColorVariables(createInitialSystemColors())),
+      createNumberVariables(edited)
+    );
     const recovered = derivePrimitiveGroups(library);
     expect(recovered.find((g) => g.id === 'space')!.tokens.find((t) => t.name === 'space/4')!.value).toBe(18);
   });
 
   it('recovers an edited base hex through the ramp', () => {
     const edited = createInitialSystemColors().map((c) => (c.id === 'primary' ? { ...c, hex: '#123456' } : c));
-    const library = updatePrimitiveCollection(synced, [
-      ...createColorVariables(edited),
-      ...createNumberVariables(createInitialPrimitiveGroups())
-    ]);
+    const library = updateScaleCollection(
+      updateThemeCollection(synced, createColorVariables(edited)),
+      createNumberVariables(createInitialPrimitiveGroups())
+    );
     expect(deriveSystemColors(library).find((c) => c.id === 'primary')!.hex).toBe('#123456');
   });
 
@@ -110,7 +110,7 @@ describe('derivation falls back rather than inventing', () => {
                     : {
                         ...variable,
                         valuesByMode: {
-                          default: { type: 'VARIABLE_ALIAS' as const, collectionName: 'Primitives', variableName: 'color/neutral/1' }
+                          default: { type: 'VARIABLE_ALIAS' as const, collectionName: 'Theme', variableName: 'color/neutral/1' }
                         }
                       }
                 )
@@ -176,17 +176,17 @@ describe('the base ramp step', () => {
 
   it('is the step deriveSystemColors reads, for every role', () => {
     const edited = createInitialSystemColors().map((role) => ({ ...role, hex: '#abcdef' }));
-    const library = updatePrimitiveCollection(synced, [
-      ...createColorVariables(edited),
-      ...createNumberVariables(createInitialPrimitiveGroups())
-    ]);
+    const library = updateScaleCollection(
+      updateThemeCollection(synced, createColorVariables(edited)),
+      createNumberVariables(createInitialPrimitiveGroups())
+    );
     // Strip the base step from every ramp: derivation must fall back, never pick a neighbour.
     const stripped = {
       ...library,
       variables: {
         ...library.variables,
         collections: library.variables.collections.map((collection) =>
-          collection.role !== 'PRIMITIVES'
+          collection.role !== 'THEME'
             ? collection
             : { ...collection, variables: collection.variables.filter((v) => !v.name.endsWith(`/${BASE_RAMP_STEP}`)) }
         )

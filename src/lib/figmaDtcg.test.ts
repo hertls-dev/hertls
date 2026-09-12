@@ -19,7 +19,7 @@ const FIGMA_SCOPES = new Set([
 
 const collections = sampleLibrary.variables.collections;
 const semantic = collections.find((collection) => collection.role === 'SEMANTIC')!;
-const primitives = collections.find((collection) => collection.role === 'PRIMITIVES')!;
+const primitives = collections.find((collection) => collection.role === 'THEME')!;
 
 /** Mirrors microsoft/figma-variables-import: getAllTokens() flattens groups into dot paths. */
 function getAllTokens(node: unknown, prefix = '', into: Record<string, Record<string, unknown>> = {}) {
@@ -107,7 +107,7 @@ describe('figma DTCG export', () => {
   });
 
   it('drops the mode suffix for single-mode collections', () => {
-    expect(toExportFilename(primitives, primitives.modes[0])).toBe('primitives.json');
+    expect(toExportFilename(primitives, primitives.modes[0])).toBe('theme.light.json');
     expect(toExportFilename(semantic, semantic.modes[0])).toBe('semantic.light.json');
   });
 

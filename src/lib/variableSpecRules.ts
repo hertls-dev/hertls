@@ -86,7 +86,8 @@ function getRoleByCollectionName(library: TokenLibrary, name: string): VariableC
 
 function validateCollectionArchitecture(library: TokenLibrary, language: Language, checks: VariableSpecCheck[]): void {
   const expected: Array<{ role: VariableCollectionRole; name: string; required: boolean }> = [
-    { role: 'PRIMITIVES', name: 'Primitives', required: true },
+    { role: 'THEME', name: 'Theme', required: true },
+    { role: 'SCALE', name: 'Scale', required: true },
     { role: 'SEMANTIC', name: 'Semantic', required: true },
     { role: 'BRAND', name: 'Brand', required: false },
     { role: 'COMPONENT', name: 'Component', required: false }
@@ -124,7 +125,7 @@ function validateCollectionArchitecture(library: TokenLibrary, language: Languag
   // Figma has no reorder API: a collection's position in the variables panel is its creation
   // order and nothing else. With the numeric prefixes gone, sortOrder is the only thing that
   // decides the sequence exports and importers create them in, so it has to be exact.
-  const expectedOrder: VariableCollectionRole[] = ['PRIMITIVES', 'SEMANTIC', 'BRAND', 'COMPONENT'];
+  const expectedOrder: VariableCollectionRole[] = ['THEME', 'SCALE', 'SEMANTIC', 'BRAND', 'COMPONENT'];
   const present = expectedOrder.filter((role) => library.variables.collections.some((collection) => collection.role === role));
   const actual = [...library.variables.collections].sort((a, b) => a.sortOrder - b.sortOrder).map((collection) => collection.role);
   const ordered = actual.length === present.length && actual.every((role, index) => role === present[index]);
@@ -157,25 +158,26 @@ function validateCollectionArchitecture(library: TokenLibrary, language: Languag
 }
 
 function validateCollectionModes(collection: VariableCollection, language: Language, checks: VariableSpecCheck[]): void {
-  if (collection.role === 'PRIMITIVES') {
-    // The theme axis lives here so that a role maps to one step name in both themes.
+  if (collection.role === 'THEME') {
+    // This collection's name is the label on Figma's mode switch, so the axis has to be here
+    // and nowhere else: a role then maps to one step name in both themes.
     const themeModes = collection.modes.map((mode) => mode.name);
     const carriesTheme = themeModes.length === 2 && themeModes[0] === 'Light' && themeModes[1] === 'Dark';
     addCheck(checks, language, 'modes', carriesTheme ? 'pass' : 'error', true, {
-      en: 'Primitives carry the theme axis',
-      zh: 'Primitives 承载明暗轴'
+      en: 'Theme carries the light and dark scales',
+      zh: 'Theme 承载明暗色阶'
     }, {
       en: carriesTheme
         ? `${collection.name} holds the Light and Dark scales, so a semantic role maps to one step in both themes.`
-        : `${collection.name}: primitives must have exactly the modes Light and Dark — that is where the theme lives.`,
+        : `${collection.name}: must have exactly the modes Light and Dark — this collection names the theme switch a designer sees.`,
       zh: carriesTheme
         ? `${collection.name} 同时持有 Light 与 Dark 色阶，语义角色在两个主题下指向同一档位。`
-        : `${collection.name}：Primitives 必须恰好拥有 Light 与 Dark 两个模式——明暗轴在这一层。`
+        : `${collection.name}：必须恰好拥有 Light 与 Dark 两个模式——设计师看到的主题开关就是用这个集合名做标签的。`
     });
 
     addCheck(checks, language, 'architecture', collection.hiddenFromPublishing ? 'error' : 'pass', true, {
-      en: 'Primitives publishable so the theme can be switched',
-      zh: 'Primitives 可发布以便切换主题'
+      en: 'Theme publishable so the switch is reachable',
+      zh: 'Theme 可发布以便切换'
     }, {
       en: collection.hiddenFromPublishing
         ? `${collection.name}: hiding the collection that carries the theme axis leaves consumers unable to switch theme. Keep it publishable and rely on scopes for alias-only discipline.`
@@ -183,6 +185,23 @@ function validateCollectionModes(collection: VariableCollection, language: Langu
       zh: collection.hiddenFromPublishing
         ? `${collection.name}：承载明暗轴的集合若隐藏发布，消费者将无法切换主题。应保持可发布，靠 scopes 约束越层绑定。`
         : `${collection.name} 可发布，库的消费者能够选择 Light 或 Dark。`
+    });
+  }
+
+  if (collection.role === 'SCALE') {
+    // Every extra mode on a collection is another switch on the designer's panel. Nothing in
+    // here depends on the theme or the density, so it must not add one.
+    const single = collection.modes.length === 1;
+    addCheck(checks, language, 'modes', single ? 'pass' : 'error', true, {
+      en: 'Scale adds no mode switch',
+      zh: 'Scale 不引入模式开关'
+    }, {
+      en: single
+        ? `${collection.name} has a single mode, so it never appears as a switch on a layer.`
+        : `${collection.name}: nothing here varies by theme or density, so a second mode only adds a switch a designer has to reason about.`,
+      zh: single
+        ? `${collection.name} 只有一个模式，不会在图层上出现为开关。`
+        : `${collection.name}：这里没有任何值随主题或密度变化，多一个模式只会多一个设计师需要理解的开关。`
     });
   }
 
@@ -281,7 +300,7 @@ function validateAliases(
 ): void {
   const values = Object.values(variable.valuesByMode);
 
-  if (collection.role === 'PRIMITIVES') {
+  if (collection.role === 'THEME' || collection.role === 'SCALE') {
     const hasAlias = values.some(isAlias);
     if (hasAlias) {
       addCheck(checks, language, 'aliasing', 'error', true, {
@@ -325,10 +344,10 @@ function validateAliases(
     }, {
       en: baseIsAlias
         ? `${variable.name} anchors its base mode to a primitive; other modes may override with literals.`
-        : `${variable.name}: the base mode of a semantic or brand role must alias a primitive.`,
+        : `${variable.name}: the base mode of a semantic or brand role must alias Theme or Scale.`,
       zh: baseIsAlias
         ? `${variable.name} 的基准模式已锚定到 Primitives，其余模式可用字面值覆盖。`
-        : `${variable.name}：Semantic / Brand 角色的基准模式必须引用 Primitives。`
+        : `${variable.name}：Semantic / Brand 角色的基准模式必须引用 Theme 或 Scale。`
     });
   }
 
@@ -361,8 +380,8 @@ function validateAliases(
     // precisely so a component can pick up a brand override.
     const isAllowed =
       // Semantic may draw a brand-carrying role from Brand so a product swap re-hues it.
-      (collection.role === 'SEMANTIC' && (targetRole === 'PRIMITIVES' || targetRole === 'BRAND')) ||
-      (collection.role === 'BRAND' && targetRole === 'PRIMITIVES') ||
+      (collection.role === 'SEMANTIC' && (targetRole === 'THEME' || targetRole === 'SCALE' || targetRole === 'BRAND')) ||
+      (collection.role === 'BRAND' && targetRole === 'THEME') ||
       (collection.role === 'COMPONENT' && (targetRole === 'SEMANTIC' || targetRole === 'BRAND'));
 
     addCheck(checks, language, 'aliasing', isAllowed ? 'pass' : 'error', true, {
@@ -403,7 +422,7 @@ function validateOnColorPairs(library: TokenLibrary, language: Language, checks:
  * Figma that no component can legitimately reach, because only Semantic is consumable.
  */
 function validateRampConsumption(library: TokenLibrary, language: Language, checks: VariableSpecCheck[]): void {
-  const primitives = findCollectionByRole(library, 'PRIMITIVES');
+  const primitives = findCollectionByRole(library, 'THEME');
   const semantic = findCollectionByRole(library, 'SEMANTIC');
   if (!primitives || !semantic) return;
 
@@ -470,7 +489,7 @@ function resolveColor(library: TokenLibrary, collectionName: string, variableNam
  */
 function validateContrastPairs(library: TokenLibrary, language: Language, checks: VariableSpecCheck[]): void {
   const semantic = findCollectionByRole(library, 'SEMANTIC');
-  const primitives = findCollectionByRole(library, 'PRIMITIVES');
+  const primitives = findCollectionByRole(library, 'THEME');
   if (!semantic || !primitives) return;
 
   const names = new Set(semantic.variables.map((variable) => variable.name));

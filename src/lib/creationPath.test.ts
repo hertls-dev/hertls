@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleLibrary } from '../domain/sampleLibrary';
 import { createInitialSystemColors } from '../features/variables/ColorRampGenerator';
 import { createInitialPrimitiveGroups } from '../features/variables/PrimitiveValueEditor';
-import { createColorVariables, createNumberVariables, updatePrimitiveCollection } from '../features/variables/PrimitiveSetupPanel';
+import { createColorVariables, createNumberVariables, updateScaleCollection, updateThemeCollection } from '../features/variables/PrimitiveSetupPanel';
 import { createInitialAliasMap, createSemanticVariables, updateSemanticCollection } from '../features/variables/SemanticSetupPanel';
 import { generateColorRamp } from './colorRamp';
 import { buildSyncedLibrary } from './syncedLibrary';
@@ -17,7 +17,7 @@ describe('the state the app opens on', () => {
   });
 
   it('gives every starter primitive an explicit scope', () => {
-    const primitives = sampleLibrary.variables.collections.find((c) => c.role === 'PRIMITIVES')!;
+    const primitives = sampleLibrary.variables.collections.find((c) => c.role === 'THEME')!;
     const unscoped = primitives.variables.filter((v) => v.scopes.length === 0).map((v) => v.name);
     expect(unscoped).toEqual([]);
   });
@@ -44,10 +44,10 @@ describe('an unparseable base hex', () => {
 
   it('is caught by the spec gate instead of shipping dangling aliases to Figma', () => {
     const broken = updateSemanticCollection(
-      updatePrimitiveCollection(buildSyncedLibrary(sampleLibrary), [
-        ...createColorVariables(colors),
-        ...createNumberVariables(createInitialPrimitiveGroups())
-      ]),
+      updateScaleCollection(
+        updateThemeCollection(buildSyncedLibrary(sampleLibrary), createColorVariables(colors)),
+        createNumberVariables(createInitialPrimitiveGroups())
+      ),
       createSemanticVariables(createInitialAliasMap())
     );
     const dangling = validateVariableSpec(broken, 'en').filter(
@@ -76,7 +76,7 @@ describe('alias target validation', () => {
                         ...variable,
                         valuesByMode: {
                           ...variable.valuesByMode,
-                          light: { type: 'VARIABLE_ALIAS' as const, collectionName: 'Primitives', variableName: 'color/does-not-exist' }
+                          light: { type: 'VARIABLE_ALIAS' as const, collectionName: 'Theme', variableName: 'color/does-not-exist' }
                         }
                       }
                 )

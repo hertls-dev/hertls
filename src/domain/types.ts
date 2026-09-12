@@ -2,7 +2,11 @@ export type FigmaVariableResolvedType = 'COLOR' | 'FLOAT' | 'STRING' | 'BOOLEAN'
 
 export type FigmaStyleKind = 'PAINT' | 'TEXT' | 'EFFECT' | 'GRID';
 
-export type VariableCollectionRole = 'PRIMITIVES' | 'SEMANTIC' | 'SPACING' | 'BRAND' | 'COMPONENT';
+/**
+ * Two primitive layers, not one: Theme carries the Light/Dark axis and therefore names the
+ * mode switch a designer sees, while Scale holds the values that have no theme at all.
+ */
+export type VariableCollectionRole = 'THEME' | 'SCALE' | 'SEMANTIC' | 'BRAND' | 'COMPONENT';
 
 export type FigmaVariableScope =
   | 'ALL_SCOPES'
@@ -75,14 +79,14 @@ export interface VariableCollection {
   modes: VariableMode[];
   variables: DesignVariable[];
   hiddenFromPublishing: boolean;
-  allowedConsumer?: 'ALIAS_ONLY' | 'DESIGNERS' | 'AUTO_LAYOUT' | 'BRAND_OVERRIDES' | 'COMPONENT_INTERNAL';
+  allowedConsumer?: 'ALIAS_ONLY' | 'DESIGNERS' | 'BRAND_OVERRIDES' | 'COMPONENT_INTERNAL';
 }
 
 export interface VariablesModule {
   creationPolicy: {
     sourceOfTruth: 'FIGMA';
     namingPattern: 'category/role/variant';
-    primitiveModeNames: ['Light', 'Dark'];
+    themeModeNames: ['Light', 'Dark'];
     semanticModeName: 'Value';
     defaultDensityModes: ['Default', 'Compact', 'Comfortable'];
     enforceAliasForSemanticAndComponent: boolean;

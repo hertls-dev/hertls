@@ -91,7 +91,7 @@ export function createInitialSystemColors(): SystemColorInput[] {
 /** Reads each role's base hex back out of the ramp step that carries it. */
 export function deriveSystemColors(library: TokenLibrary): SystemColorInput[] {
   return createInitialSystemColors().map((role) => {
-    const base = findVariableValue(library, 'PRIMITIVES', `${role.name}/${BASE_RAMP_STEP}`);
+    const base = findVariableValue(library, 'THEME', `${role.name}/${BASE_RAMP_STEP}`);
     return isRgbaColor(base) ? { ...role, hex: rgbaToHex(base) } : role;
   });
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleLibrary } from '../domain/sampleLibrary';
 import { createInitialSystemColors } from '../features/variables/ColorRampGenerator';
 import { createInitialPrimitiveGroups } from '../features/variables/PrimitiveValueEditor';
-import { createColorVariables, createNumberVariables, updatePrimitiveCollection } from '../features/variables/PrimitiveSetupPanel';
+import { createColorVariables, createNumberVariables, updateScaleCollection, updateThemeCollection } from '../features/variables/PrimitiveSetupPanel';
 import { createBrandVariables, createInitialBrands, updateBrandCollection } from '../features/variables/BrandSetupPanel';
 import { createInitialAliasMap, createSemanticVariables, updateSemanticCollection } from '../features/variables/SemanticSetupPanel';
 import { createInitialOverrides, createSpacingVariables } from '../features/variables/SpacingSetupPanel';
@@ -20,10 +20,8 @@ const THEMES = ['light', 'dark'] as const;
 
 function libraryWithPrimary(hex: string) {
   const colors = createInitialSystemColors().map((role) => (role.id === 'primary' ? { ...role, hex } : role));
-  const primitives = updatePrimitiveCollection(sampleLibrary, [
-    ...createColorVariables(colors),
-    ...createNumberVariables(createInitialPrimitiveGroups())
-  ]);
+  const theme = updateThemeCollection(sampleLibrary, createColorVariables(colors));
+  const primitives = updateScaleCollection(theme, createNumberVariables(createInitialPrimitiveGroups()));
   const brands = createInitialBrands();
   const brand = updateBrandCollection(primitives, createBrandVariables(brands), brands);
   const semantic = updateSemanticCollection(brand, [

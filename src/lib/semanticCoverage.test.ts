@@ -10,7 +10,7 @@ import { buildSyncedLibrary } from './syncedLibrary';
 import { validateVariableSpec } from './variableSpecRules';
 
 const synced = buildSyncedLibrary(sampleLibrary);
-const primitives = synced.variables.collections.find((collection) => collection.role === 'PRIMITIVES')!;
+const primitives = synced.variables.collections.find((collection) => collection.role === 'THEME')!;
 const semantic = synced.variables.collections.find((collection) => collection.role === 'SEMANTIC')!;
 // Numeric roles share the Semantic collection with the colour roles.
 const numericRoles = SPACING_DEFINITIONS.map((definition) => definition.name);
@@ -75,7 +75,7 @@ describe('semantic layer completeness', () => {
           if (!numeric || mode === base) offenders.push(`${variable.name}/${mode}: raw value`);
           continue;
         }
-        if (!['Primitives', 'Brand'].includes((value as { collectionName: string }).collectionName)) {
+        if (!['Theme', 'Scale', 'Brand'].includes((value as { collectionName: string }).collectionName)) {
           offenders.push(`${variable.name}/${mode}: aliases ${(value as { collectionName: string }).collectionName}`);
         }
       }
@@ -194,7 +194,7 @@ describe('brand layer completeness', () => {
         const value = variable.valuesByMode[mode.id];
         if (typeof value !== 'object' || value === null || !('type' in value)) {
           offenders.push(`${variable.name}/${mode.name}: raw value`);
-        } else if ((value as { collectionName: string }).collectionName !== 'Primitives') {
+        } else if ((value as { collectionName: string }).collectionName !== 'Theme') {
           offenders.push(`${variable.name}/${mode.name}: aliases ${(value as { collectionName: string }).collectionName}`);
         }
       }
@@ -263,7 +263,7 @@ describe('component layer completeness', () => {
 
   it('exists as its own numbered collection with a single mode', () => {
     expect(component.name).toBe('Component');
-    expect(component.sortOrder).toBe(4);
+    expect(component.sortOrder).toBe(5);
     expect(component.modes.map((mode) => mode.name)).toEqual(['Default']);
     expect(component.hiddenFromPublishing).toBe(true);
   });
@@ -330,7 +330,7 @@ describe('component layer completeness', () => {
 });
 
 describe('collection identity and order', () => {
-  const LAYERS = ['Primitives', 'Semantic', 'Brand', 'Component'];
+  const LAYERS = ['Theme', 'Scale', 'Semantic', 'Brand', 'Component'];
 
   it('names every collection after its layer, with no numeric prefix', () => {
     // The prefix used to be load-bearing for Figma's panel order. It is gone, so the name is
@@ -345,7 +345,7 @@ describe('collection identity and order', () => {
     const sortOrders = synced.variables.collections.map((c) => c.sortOrder);
     expect(new Set(sortOrders).size).toBe(sortOrders.length);
     const byOrder = [...synced.variables.collections].sort((a, b) => a.sortOrder - b.sortOrder);
-    expect(byOrder.map((c) => c.role)).toEqual(['PRIMITIVES', 'SEMANTIC', 'BRAND', 'COMPONENT']);
+    expect(byOrder.map((c) => c.role)).toEqual(['THEME', 'SCALE', 'SEMANTIC', 'BRAND', 'COMPONENT']);
   });
 
   it('lists the collections in that same order in the import manifest', () => {

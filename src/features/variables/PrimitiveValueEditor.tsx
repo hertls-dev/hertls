@@ -149,7 +149,7 @@ export function derivePrimitiveGroups(library: TokenLibrary): PrimitiveNumberGro
   return createInitialPrimitiveGroups().map((group) => ({
     ...group,
     tokens: group.tokens.map((token) => {
-      const value = asNumber(findVariableValue(library, 'PRIMITIVES', token.name));
+      const value = asNumber(findVariableValue(library, 'SCALE', token.name));
       return value === undefined ? token : { ...token, value };
     })
   }));

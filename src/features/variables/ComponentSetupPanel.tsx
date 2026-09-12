@@ -129,7 +129,7 @@ export function updateComponentCollection(library: TokenLibrary, variables: Desi
     id: 'collection-component',
     name: 'Component',
     role: 'COMPONENT',
-    sortOrder: 4,
+    sortOrder: 5,
     hiddenFromPublishing: true,
     allowedConsumer: 'COMPONENT_INTERNAL',
     description: 'Component-internal tokens. Every value aliases Semantic, Spacing or Brand, never a primitive.',

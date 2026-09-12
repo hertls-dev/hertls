@@ -13,10 +13,10 @@ interface SemanticTokenDefinition {
    * Which collection the aliases point at. Brand-carrying roles resolve through Brand so a
    * product swap re-hues them; everything else goes straight to Primitives.
    */
-  source?: 'Primitives' | 'Brand';
+  source?: 'Theme' | 'Scale' | 'Brand';
 }
 
-const DEFAULT_SEMANTIC_SOURCE = 'Primitives';
+const DEFAULT_SEMANTIC_SOURCE = 'Theme';
 
 export const SEMANTIC_COLOR_DEFINITIONS: SemanticTokenDefinition[] = [
   {
@@ -595,7 +595,7 @@ export function updateSemanticCollection(library: TokenLibrary, variables: Desig
     id: 'collection-semantic',
     name: 'Semantic',
     role: 'SEMANTIC',
-    sortOrder: 2,
+    sortOrder: 3,
     hiddenFromPublishing: false,
     allowedConsumer: 'DESIGNERS',
     description: 'Designer-facing roles, colour and numeric. Colour follows the theme mode on Primitives; the density modes here scale the numeric roles.',
@@ -635,7 +635,7 @@ function getColorNamesFrom(library: TokenLibrary, collectionName: string): strin
 function getPrimitiveColorNames(library: TokenLibrary): string[] {
   return (
     library.variables.collections
-      .find((collection) => collection.role === 'PRIMITIVES')
+      .find((collection) => collection.role === 'THEME')
       ?.variables.filter((variable) => variable.resolvedType === 'COLOR')
       .map((variable) => variable.name)
       .sort() ?? []

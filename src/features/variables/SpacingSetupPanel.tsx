@@ -452,7 +452,7 @@ export function createSpacingVariables(overrides: SpacingOverrides): DesignVaria
       valuesByMode: {
         [SEMANTIC_MODES[0].id]: {
           type: 'VARIABLE_ALIAS' as const,
-          collectionName: 'Primitives',
+          collectionName: 'Scale',
           variableName: override.primitive
         },
         [SEMANTIC_MODES[1].id]: override.compact,
@@ -466,7 +466,7 @@ export function createSpacingVariables(overrides: SpacingOverrides): DesignVaria
 function getPrimitiveFloatNames(library: TokenLibrary): string[] {
   return (
     library.variables.collections
-      .find((collection) => collection.role === 'PRIMITIVES')
+      .find((collection) => collection.role === 'SCALE')
       ?.variables.filter((variable) => variable.resolvedType === 'FLOAT')
       .map((variable) => variable.name)
       .sort() ?? []
