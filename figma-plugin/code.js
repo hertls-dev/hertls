@@ -463,7 +463,11 @@ async function preloadFonts(bundle, warn, post) {
   if (missing.length > 0) {
     warn('These fonts are not available in this file and were skipped: ' + missing.join(', ') + '.');
   }
-  post('Loaded ' + loaded + ' font ' + (loaded === 1 ? 'style' : 'styles') + ' for ' + [...families].join(', '));
+  const arrived = [...families].filter((family) => installed.has(family));
+  post(
+    'Loaded ' + loaded + ' font ' + (loaded === 1 ? 'style' : 'styles') +
+    (arrived.length > 0 ? ' for ' + arrived.join(', ') : '')
+  );
 }
 
 
@@ -531,7 +535,32 @@ function applySizing(node, spec, warn) {
   }
 }
 
-async function renderNode(spec, resolveVariable, warn, propertyNodes, icons) {
+/**
+ * The right-panel styles, by name, so a node can wear one instead of binding the variable under it.
+ *
+ * A style is what a designer sees and can change in one place, and it resolves to the same variable
+ * anyway — so it wins wherever the spec says one exists. The variable stays the answer for every
+ * value no style covers, which is most of the component tier.
+ */
+async function indexStyles() {
+  const index = { paint: new Map(), text: new Map(), effect: new Map() };
+  for (const style of await figma.getLocalPaintStylesAsync()) index.paint.set(style.name, style);
+  for (const style of await figma.getLocalTextStylesAsync()) index.text.set(style.name, style);
+  for (const style of await figma.getLocalEffectStylesAsync()) index.effect.set(style.name, style);
+  return index;
+}
+
+async function applyStyle(node, setter, style, label, warn) {
+  try {
+    await node[setter](style.id);
+    return true;
+  } catch (error) {
+    warn('Could not put "' + style.name + '" on ' + label + ': ' + (error && error.message ? error.message : String(error)));
+    return false;
+  }
+}
+
+async function renderNode(spec, resolveVariable, warn, propertyNodes, icons, styles) {
   let node;
 
   // An icon slot is an instance of the Icons Library component that plays its role — when that
@@ -572,7 +601,7 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes, icons) {
   node.name = spec.name;
 
   for (const child of spec.children || []) {
-    const rendered = await renderNode(child, resolveVariable, warn, propertyNodes, icons);
+    const rendered = await renderNode(child, resolveVariable, warn, propertyNodes, icons, styles);
     node.appendChild(rendered);
     // Sizing waits for the append: FILL is only legal on a node that is *already* a child of an
     // auto-layout frame, so setting it while the node is still loose threw on every Alert.
@@ -582,8 +611,16 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes, icons) {
   // An instance arrives already drawn and already coloured; repainting it with the placeholder's
   // fill would flatten the icon into a solid block. Its size binding and its default visibility
   // still apply, so only the paint is skipped.
+  // A style first, the variable it wraps second. Both end at the same value; the style is the one
+  // a designer can find in the right panel.
+  const fillStyle = styles && spec.fills && spec.fills[0] ? styles.paint.get(spec.fills[0].style) : null;
+  const strokeStyle = styles && spec.strokes && spec.strokes[0] ? styles.paint.get(spec.strokes[0].style) : null;
+  const wornFill = !iconMain && fillStyle ? await applyStyle(node, 'setFillStyleIdAsync', fillStyle, spec.name, warn) : false;
+  const wornStroke =
+    !iconMain && strokeStyle ? await applyStyle(node, 'setStrokeStyleIdAsync', strokeStyle, spec.name, warn) : false;
+
   const fills = [];
-  for (const paint of iconMain ? [] : spec.fills || []) {
+  for (const paint of iconMain || wornFill ? [] : spec.fills || []) {
     const variable = paint.variable && resolveVariable(paint.variable);
     if (!variable) {
       if (paint.variable) warn('Component variable "' + paint.variable + '" does not exist; ' + spec.name + ' has no fill.');
@@ -591,10 +628,10 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes, icons) {
     }
     fills.push(boundPaint(variable, spec.name, warn));
   }
-  if (!iconMain) node.fills = fills;
+  if (!iconMain && !wornFill) node.fills = fills;
 
   const strokes = [];
-  for (const paint of iconMain ? [] : spec.strokes || []) {
+  for (const paint of iconMain || wornStroke ? [] : spec.strokes || []) {
     const variable = paint.variable && resolveVariable(paint.variable);
     if (!variable) {
       if (paint.variable) warn('Component variable "' + paint.variable + '" does not exist; ' + spec.name + ' has no stroke.');
@@ -602,16 +639,25 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes, icons) {
     }
     strokes.push(boundPaint(variable, spec.name, warn));
   }
-  if (!iconMain) node.strokes = strokes;
+  if (!iconMain && !wornStroke) node.strokes = strokes;
   if (strokes.length > 0 && spec.fixed && spec.fixed.strokeWeight !== undefined) node.strokeWeight = spec.fixed.strokeWeight;
   // Glyph geometry — a tick, a bar, a radio dot — is drawn, not spaced, so it carries a
   // literal radius no token would ever describe.
   if (spec.fixed && spec.fixed.cornerRadius !== undefined) node.cornerRadius = spec.fixed.cornerRadius;
   if (spec.dashPattern) node.dashPattern = spec.dashPattern;
 
+  // Elevation is a style or nothing: Figma has no field to bind a level to.
+  const effectStyle = styles && spec.effectStyle ? styles.effect.get(spec.effectStyle) : null;
+  if (effectStyle) await applyStyle(node, 'setEffectStyleIdAsync', effectStyle, spec.name, warn);
+
+  const textStyle = styles && spec.textStyle ? styles.text.get(spec.textStyle) : null;
+  const wornText = textStyle ? await applyStyle(node, 'setTextStyleIdAsync', textStyle, spec.name, warn) : false;
+
   for (const field of Object.keys(spec.bind || {})) {
     const variableName = spec.bind[field];
     if (!variableName) continue;
+    // The style already carries the size, and binding it again would fight the style.
+    if (wornText && field === 'fontSize') continue;
     const variable = resolveVariable(variableName);
     if (!variable) {
       warn('Component variable "' + variableName + '" does not exist, so ' + spec.name + '.' + field + ' is unbound.');
@@ -732,6 +778,7 @@ async function findOrCreatePage(name) {
 const SET_WIDTH = 1400;
 
 async function importComponents(file, resolveVariable, warn, post, replaceExisting, icons) {
+  const styles = await indexStyles();
   let created = 0;
   let skipped = 0;
 
@@ -777,7 +824,7 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
     for (const variant of set.variants) {
       const component = figma.createComponent();
       component.name = variantName(variant.variant, set.axes);
-      const root = await renderNode(variant.node, resolveVariable, warn, propertyNodes, icons);
+      const root = await renderNode(variant.node, resolveVariable, warn, propertyNodes, icons, styles);
 
       // The component itself is the frame: copy the rendered root onto it, then drop the stand-in.
       component.layoutMode = root.layoutMode === 'NONE' ? 'HORIZONTAL' : root.layoutMode;
@@ -785,8 +832,13 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
       component.counterAxisAlignItems = root.counterAxisAlignItems;
       component.clipsContent = false;
       while (root.children.length > 0) component.appendChild(root.children[0]);
-      component.fills = root.fills;
-      component.strokes = root.strokes;
+      // A style is carried across as a style. Copying the paints it produced would leave the
+      // component the right colour and no longer attached to the thing that decides it.
+      if (root.fillStyleId) await component.setFillStyleIdAsync(root.fillStyleId);
+      else component.fills = root.fills;
+      if (root.strokeStyleId) await component.setStrokeStyleIdAsync(root.strokeStyleId);
+      else component.strokes = root.strokes;
+      if (root.effectStyleId) await component.setEffectStyleIdAsync(root.effectStyleId);
       if (root.dashPattern && root.dashPattern.length > 0) component.dashPattern = root.dashPattern;
       component.strokeWeight = root.strokeWeight;
 
@@ -840,6 +892,12 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
       // A swap property's default is a component *key*, which only this side knows: the studio
       // names the component, and the lookup happens where the components actually exist.
       let defaultValue = property.defaultValue;
+      // A swap property's default is a component, and Figma will take it by key or by id. Which
+      // one it takes is not a matter of taste: `key` is empty until the file has been published,
+      // so in an unpublished file the key is the empty string and every swap property is rejected
+      // as "incompatible with component property type". The id always exists, so it is the
+      // fallback rather than the first choice — a key survives the component being rebuilt.
+      let candidates = null;
       if (property.type === 'INSTANCE_SWAP') {
         const main = icons ? icons.get(property.defaultValue) : null;
         if (!main) {
@@ -848,14 +906,26 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
           }
           continue;
         }
-        defaultValue = main.key;
+        candidates = [main.key, main.id].filter((value) => typeof value === 'string' && value !== '');
       }
 
       let propertyId;
-      try {
-        propertyId = componentSet.addComponentProperty(property.name, property.type, defaultValue);
-      } catch (error) {
-        warn('Could not add the "' + property.name + '" property to ' + set.name + ': ' + (error && error.message ? error.message : String(error)));
+      const attempts = candidates || [defaultValue];
+      let lastError = null;
+      for (const value of attempts) {
+        try {
+          propertyId = componentSet.addComponentProperty(property.name, property.type, value);
+          lastError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (lastError || propertyId === undefined) {
+        warn(
+          'Could not add the "' + property.name + '" property to ' + set.name + ': ' +
+          (lastError && lastError.message ? lastError.message : String(lastError))
+        );
         continue;
       }
       const field = property.type === 'TEXT' ? 'characters' : property.type === 'INSTANCE_SWAP' ? 'mainComponent' : 'visible';

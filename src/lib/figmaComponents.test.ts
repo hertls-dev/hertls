@@ -16,6 +16,7 @@ import {
 const library = buildSyncedLibrary(sampleLibrary);
 const spec = buildComponentsExport(library);
 const setNamed = (name: string) => spec.sets.find((set) => set.name === name)!;
+const propertyNamesOf = (name: string) => setNamed(name).properties.map((property) => property.name);
 
 function walk(node: RenderNode, visit: (node: RenderNode) => void): void {
   visit(node);
@@ -24,7 +25,7 @@ function walk(node: RenderNode, visit: (node: RenderNode) => void): void {
 
 describe('component specs', () => {
   it('covers the components the token layer supports', () => {
-    expect(spec.sets.map((set) => set.name)).toEqual(["Button", "Input", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "Badge", "Divider", "Progress", "Alert"]);
+    expect(spec.sets.map((set) => set.name)).toEqual(["Button", "Input", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Calendar", "Carousel", "Image", "QRCode", "PageHeader", "Tour", "Transfer", "Cascader", "TreeSelect", "Tree", "Anchor", "Typography", "FloatButton", "DatePicker", "TimePicker", "Upload", "Rate", "Descriptions", "Popover", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "List", "Comment", "Badge", "Divider", "Progress", "Alert"]);
     expect(spec.categories).toEqual(['General', 'Layout', 'Navigation', 'Data Entry', 'Data Display', 'Feedback', 'Other']);
   });
 
@@ -87,11 +88,18 @@ describe('component specs', () => {
 
   it('models per-instance content as component properties, not as variants', () => {
     // `Icon` names the icon now; `Show icon` is whether one appears at all.
-    expect(setNamed('Button').properties.map((property) => property.name)).toEqual(['Label', 'Show icon', 'Icon']);
+    expect(setNamed('Button').properties.map((property) => property.name)).toEqual([
+      'Label',
+      'Show icon',
+      'Loading',
+      'Icon'
+    ]);
     expect(setNamed('Input').properties.map((property) => property.name)).toEqual([
       'Placeholder',
       'Show prefix',
-      'Prefix'
+      'Show suffix',
+      'Prefix',
+      'Suffix'
     ]);
 
     // Every declared property is attached to a node in every variant, or the set would expose a
@@ -165,7 +173,8 @@ describe('component specs', () => {
     const none = buildComponentsExport(buildSyncedLibrary(sampleLibrary, undefined, undefined, []));
     expect(none.sets.find((set) => set.name === 'Button')!.properties.map((property) => property.name)).toEqual([
       'Label',
-      'Show icon'
+      'Show icon',
+      'Loading'
     ]);
 
     const iconSlots = ['Icon', 'Prefix', 'Close', 'Chevron', 'Illustration', 'Separator', 'Spinner', 'Mark', 'Trend'];
@@ -210,9 +219,136 @@ describe('component specs', () => {
     }
   });
 
+  it('carries the antd props that change what a component looks like', () => {
+    // A prop a set leaves out is a prop a designer has to fake. These are the ones that change the
+    // drawing rather than the behaviour, checked against what ant-design-vue actually exposes.
+    const propertyNames = (name: string) => setNamed(name).properties.map((property) => property.name);
+
+    expect(propertyNames('Button')).toContain('Loading');
+    expect(propertyNames('Switch')).toContain('Loading');
+    expect(propertyNames('Switch')).toContain('Label');
+    expect(propertyNames('Input')).toContain('Show suffix');
+    expect(propertyNames('Card')).toContain('Show extra');
+    expect(propertyNames('Alert')).toContain('Show icon');
+    expect(propertyNames('Alert')).toContain('Action');
+    expect(propertyNames('Tag')).toContain('Show icon');
+
+    // Props that change the arrangement rather than a node's visibility have to be axes: no
+    // property can turn a row into a column or a tab under a rule into a tab in a box.
+    expect(setNamed('Tabs').axes.map((axis) => axis.name)).toContain('Type');
+    expect(setNamed('Steps').axes.map((axis) => axis.name)).toContain('Direction');
+    expect(setNamed('Divider').axes.map((axis) => axis.name)).toContain('Orientation');
+  });
+
+  it('rearranges a vertical step rather than rotating it', () => {
+    // antd puts the title beside the indicator and runs the connector down past it. A rotation
+    // would put the title on its side, which is not what the prop does.
+    const steps = setNamed('Steps');
+    const vertical = steps.variants.find(
+      (variant) => variant.variant.Direction === 'Vertical' && variant.variant.Last === 'False'
+    )!;
+    const rail = vertical.node.children!.find((child) => child.name === 'Rail')!;
+
+    expect(rail.layout!.direction).toBe('VERTICAL');
+    expect(rail.children!.map((child) => child.name)).toEqual(['Indicator', 'Connector']);
+    expect(vertical.node.children!.map((child) => child.name)).toEqual(['Rail', 'Title']);
+  });
+
+  it('gives a field with its own trailing glyph no second one', () => {
+    // Select, the pickers and InputNumber all build on Input. Inheriting its suffix slot would put
+    // two glyphs at the end of a field that has room for one, and a property with nothing under it.
+    for (const name of ['Select', 'Cascader', 'TreeSelect', 'DatePicker', 'TimePicker', 'InputNumber']) {
+      const slots: string[] = [];
+      walk(setNamed(name).variants[0].node, (node) => {
+        if (node.name === 'Suffix' || node.name === 'Prefix') slots.push(node.name);
+      });
+      expect(slots, name).toEqual([]);
+      expect(propertyNamesOf(name), name).not.toContain('Show suffix');
+    }
+  });
+
+  it('leaves no Component-tier token unreferenced and unexplained', () => {
+    // The other direction of the same rule, and the one that was missing: ten elevation tokens sat
+    // defined and unused, because every test asked whether a reference resolved and none asked
+    // whether a definition was ever reached. Some tokens are meant to go unreferenced — hover,
+    // focus, the gap between two instances — and those say so; an orphan nobody meant does not.
+    const referenced = new Set(referencedVariables(spec));
+    const orphans = COMPONENT_DEFINITIONS.filter(
+      (definition) => !referenced.has(definition.name) && !definition.standalone
+    ).map((definition) => definition.name);
+    expect(orphans).toEqual([]);
+  });
+
+  it('keeps the standalone notes true', () => {
+    // A note saying "nothing reaches for this" stops being documentation the moment something does.
+    const referenced = new Set(referencedVariables(spec));
+    const stale = COMPONENT_DEFINITIONS.filter(
+      (definition) => definition.standalone && referenced.has(definition.name)
+    ).map((definition) => definition.name);
+    expect(stale).toEqual([]);
+  });
+
+  it('gives every floating surface its shadow, through the effect style', () => {
+    // Elevation is the one thing Figma has no bindable field for, so a shadow is a style or it is
+    // nothing — which is why these tokens could go unused without anything looking wrong.
+    const shadowed = ['Card', 'Modal', 'Drawer', 'Tooltip', 'Popover', 'Message', 'Notification', 'Tour', 'FloatButton', 'Popconfirm'];
+    for (const name of shadowed) {
+      const found: string[] = [];
+      walk(setNamed(name).variants[0].node, (node) => {
+        if (node.effectStyle) found.push(node.effectStyle);
+      });
+      expect(found, name).not.toEqual([]);
+      for (const style of found) expect(style, name).toMatch(/^Effect\/Elevation\//);
+    }
+  });
+
   it('references only Component-tier variables that exist', () => {
     const defined = new Set(COMPONENT_DEFINITIONS.map((definition) => definition.name));
     const missing = referencedVariables(spec).filter((name) => !defined.has(name));
+    expect(missing).toEqual([]);
+  });
+
+  it('reaches for a style before it reaches for the variable under it', () => {
+    // A style is what a designer finds in the right panel; the variable is what it resolves to.
+    // Where both exist the style wins, and where only the variable exists nothing is lost.
+    const button = setNamed('Button');
+    const primary = button.variants.find(
+      (variant) => variant.variant.Type === 'Primary' && variant.variant.Danger === 'False' && variant.variant.Disabled === 'False'
+    )!;
+
+    expect(primary.node.fills![0]).toEqual({ variable: 'button/primary/bg', style: 'Color/Action/Primary/Bg' });
+  });
+
+  it('leaves a weight the ramp does not ship without a text style', () => {
+    // Typography ships Regular and Bold. Putting Typography/Body/M on a Medium label would turn it
+    // Regular, so that label keeps its bound size and its weight instead.
+    const button = setNamed('Button');
+    const medium = button.variants.find((variant) => variant.variant.Type === 'Primary')!;
+    const label = medium.node.children!.find((child) => child.name === 'Label')!;
+    expect(label.fontStyle).toBe('Medium');
+    expect(label.textStyle).toBeUndefined();
+
+    const regular = button.variants.find((variant) => variant.variant.Type === 'Default')!;
+    const regularLabel = regular.node.children!.find((child) => child.name === 'Label')!;
+    expect(regularLabel.fontStyle).toBe('Regular');
+    expect(regularLabel.textStyle).toMatch(/^Typography\//);
+  });
+
+  it('only ever names a style the library actually ships', () => {
+    const paint = new Set(library.styles.paint.map((style) => style.name));
+    const text = new Set(library.styles.text.map((style) => style.name));
+    const missing: string[] = [];
+
+    for (const set of spec.sets) {
+      for (const variant of set.variants) {
+        walk(variant.node, (node) => {
+          for (const fill of [...(node.fills ?? []), ...(node.strokes ?? [])]) {
+            if (fill.style && !paint.has(fill.style)) missing.push(`${set.name}: ${fill.style}`);
+          }
+          if (node.textStyle && !text.has(node.textStyle)) missing.push(`${set.name}: ${node.textStyle}`);
+        });
+      }
+    }
     expect(missing).toEqual([]);
   });
 

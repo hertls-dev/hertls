@@ -1,6 +1,7 @@
 import type { TokenLibrary } from '../domain/types';
 import type { FigmaExportFile } from './figmaDtcg';
 import { deriveFontFamily } from '../features/variables/FontFamilyEditor';
+import { asAlias } from './derive';
 import { deriveIconLibrary, iconComponentName, type IconRole } from '../features/variables/IconLibraryEditor';
 
 /**
@@ -28,6 +29,15 @@ type Axis = { name: string; values: string[] };
 export interface RenderFill {
   /** Component-tier variable this paint binds to. A fill with neither key is skipped entirely. */
   variable?: string;
+  /**
+   * The right-panel paint style that already says this, when one does.
+   *
+   * A style is preferred over the variable it wraps: it is the thing a designer sees in the right
+   * panel and can change in one place, and it resolves to the same variable anyway. The variable
+   * stays on the node as the fallback for every colour no style covers — the component tier is
+   * wider than the style sheet, and always will be.
+   */
+  style?: string;
 }
 
 export interface RenderNode {
@@ -63,6 +73,20 @@ export interface RenderNode {
   characters?: string;
   fontFamily?: string;
   fontStyle?: string;
+  /**
+   * The Component-tier elevation token this node sits at, and the effect style that draws it.
+   *
+   * Elevation is the one thing Figma has no bindable field for — a node wears a shadow as a style
+   * or not at all — so the token names the level and the style is looked up from it.
+   */
+  elevation?: string;
+  effectStyle?: string;
+  /**
+   * The text style that carries this node's size, leading and family — when one matches its
+   * weight. The ramp ships Regular and Bold; a Medium label has no style to wear, so it keeps the
+   * bound font size instead of being flattened into a weight it is not.
+   */
+  textStyle?: string;
   visible?: boolean;
   /** Attaches this node to a component property on the set. */
   componentProperty?: { name: string; type: 'TEXT' | 'BOOLEAN' };
@@ -266,6 +290,25 @@ function buttonVariant(combo: Record<string, string>, fontFamily: string, icon: 
         componentProperty: { name: 'Show icon', type: 'BOOLEAN' }
       },
       {
+        type: 'FRAME',
+        name: 'Spinner',
+        layout: {
+          direction: 'HORIZONTAL',
+          align: 'CENTER',
+          justify: 'CENTER',
+          horizontalSizing: 'FIXED',
+          verticalSizing: 'FIXED'
+        },
+        bind: { width: size.iconSize, height: size.iconSize },
+        fills: [{ variable: surface.label }],
+        visible: false,
+        instanceOf: icon('spinner'),
+        // antd's `loading` is a prop, and by this library's own rule a prop should be an axis. It
+        // is a property here because the rule that caps a matrix wins: Button is already at sixty
+        // variants, and loading would make it a hundred and twenty for one hidden node.
+        componentProperty: { name: 'Loading', type: 'BOOLEAN' }
+      },
+      {
         type: 'TEXT',
         name: 'Label',
         characters: 'Button',
@@ -350,6 +393,25 @@ function inputVariant(combo: Record<string, string>, fontFamily: string, icon: I
         fills: [{ variable: disabled ? 'input/base/fg-disabled' : 'input/base/fg-placeholder' }],
         bind: { fontSize: size.fontSize },
         componentProperty: { name: 'Placeholder', type: 'TEXT' }
+      },
+      {
+        type: 'FRAME',
+        name: 'Suffix',
+        layout: {
+          direction: 'HORIZONTAL',
+          align: 'CENTER',
+          justify: 'CENTER',
+          horizontalSizing: 'FIXED',
+          verticalSizing: 'FIXED'
+        },
+        bind: { width: size.iconSize, height: size.iconSize },
+        fills: [{ variable: 'input/base/fg-suffix' }],
+        visible: false,
+        // antd's `allowClear` puts a cross here and `suffix` puts anything else, so the slot is
+        // one node with a swap rather than two nodes that can never both be true.
+        instanceOf: icon('close'),
+        swapProperty: { name: 'Suffix' },
+        componentProperty: { name: 'Show suffix', type: 'BOOLEAN' }
       }
     ]
   };
@@ -369,6 +431,7 @@ function cardVariant(combo: Record<string, string>, fontFamily: string): RenderN
   return {
     type: 'FRAME',
     name: 'Card',
+    elevation: 'card/base/elevation',
     layout: {
       direction: 'VERTICAL',
       align: 'MIN',
@@ -390,6 +453,12 @@ function cardVariant(combo: Record<string, string>, fontFamily: string): RenderN
     },
     children: [
       {
+        type: 'FRAME',
+        name: 'Head',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'SPACE_BETWEEN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        children: [
+      {
         type: 'TEXT',
         name: 'Title',
         characters: 'Card title',
@@ -398,6 +467,20 @@ function cardVariant(combo: Record<string, string>, fontFamily: string): RenderN
         fills: [{ variable: 'card/base/fg-title' }],
         bind: { fontSize: 'card/base/font-size-title' },
         componentProperty: { name: 'Title', type: 'TEXT' }
+      },
+      {
+        type: 'TEXT',
+        name: 'Extra',
+        characters: 'More',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'card/base/fg-extra' }],
+        bind: { fontSize: 'card/base/font-size-extra' },
+        visible: false,
+        // antd's `extra`: the link a card carries opposite its title.
+        componentProperty: { name: 'Show extra', type: 'BOOLEAN' }
+      }
+        ]
       },
       {
         type: 'TEXT',
@@ -423,6 +506,18 @@ function tagVariant(combo: Record<string, string>, fontFamily: string, icon: Ico
   const role = combo.Color.toLowerCase();
   const bordered = combo.Bordered === 'True';
   const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Icon',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      bind: { width: 'tag/base/icon-size', height: 'tag/base/icon-size' },
+      fills: [{ variable: `tag/${role}/fg` }],
+      visible: false,
+      // antd's `icon`, which a status tag almost always carries and a plain one never does.
+      instanceOf: icon('success'),
+      swapProperty: { name: 'Icon' },
+      componentProperty: { name: 'Show icon', type: 'BOOLEAN' }
+    },
     {
       type: 'TEXT',
       name: 'Label',
@@ -474,7 +569,7 @@ const SWITCH_AXES: Axis[] = [
   { name: 'Disabled', values: ['False', 'True'] }
 ];
 
-function switchVariant(combo: Record<string, string>): RenderNode {
+function switchVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
   const checked = combo.Checked === 'True';
   const disabled = combo.Disabled === 'True';
   const scale = combo.Size === 'Small' ? 'size-sm' : 'size-md';
@@ -510,13 +605,50 @@ function switchVariant(combo: Record<string, string>): RenderNode {
       paddingBottom: 'switch/base/inset'
     },
     children: [
+      // The word rides opposite the thumb, which is where antd puts it: at the left of a checked
+      // switch, at the right of an unchecked one.
+      ...(checked ? [] : [      {
+        type: 'TEXT' as const,
+        name: 'Label',
+        characters: 'Off',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'switch/base/fg' }],
+        bind: { fontSize: 'switch/base/font-size', paddingLeft: 'switch/base/padding-x', paddingRight: 'switch/base/padding-x' },
+        visible: false,
+        componentProperty: { name: 'Label', type: 'BOOLEAN' as const }
+      }]),
       {
         type: 'FRAME',
         name: 'Thumb',
         layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
         fills: [{ variable: 'switch/base/thumb' }],
-        bind: { width: `switch/${scale}/thumb`, height: `switch/${scale}/thumb`, cornerRadius: 'switch/base/radius' }
-      }
+        bind: { width: `switch/${scale}/thumb`, height: `switch/${scale}/thumb`, cornerRadius: 'switch/base/radius' },
+        children: [
+          {
+            type: 'FRAME',
+            name: 'Spinner',
+            layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+            // antd spins the thumb itself while a switch waits on a server.
+            fills: [{ variable: checked ? 'switch/base/bg-on' : 'switch/base/bg-off' }],
+            bind: { width: `switch/${scale}/thumb`, height: `switch/${scale}/thumb` },
+            visible: false,
+            instanceOf: icon('spinner'),
+            componentProperty: { name: 'Loading', type: 'BOOLEAN' }
+          }
+        ]
+      },
+      ...(checked ? [      {
+        type: 'TEXT' as const,
+        name: 'Label',
+        characters: 'On',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'switch/base/fg' }],
+        bind: { fontSize: 'switch/base/font-size', paddingLeft: 'switch/base/padding-x', paddingRight: 'switch/base/padding-x' },
+        visible: false,
+        componentProperty: { name: 'Label', type: 'BOOLEAN' as const }
+      }] : [])
     ]
   };
 }
@@ -699,7 +831,9 @@ function alertVariant(combo: Record<string, string>, fontFamily: string, icon: I
       fills: [{ variable: `alert/${role}/fg` }],
       fixed: { cornerRadius: 9999 },
       // The type axis already says which icon this is, so it is fixed rather than swappable.
-      instanceOf: icon(role as IconRole)
+      instanceOf: icon(role as IconRole),
+      // antd's `showIcon`, which is off by default on a plain alert and on for a banner.
+      componentProperty: { name: 'Show icon', type: 'BOOLEAN' }
     },
     {
       type: 'FRAME',
@@ -710,6 +844,23 @@ function alertVariant(combo: Record<string, string>, fontFamily: string, icon: I
       children: content
     }
   ];
+
+  // antd's `action`: something to do about the alert, which sits before the way to dismiss it.
+  children.push({
+    type: 'FRAME',
+    name: 'Action',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [],
+    visible: false,
+    instanceOf: variantRef('Button', BUTTON_AXES, {
+      Type: 'Text',
+      Danger: 'False',
+      Size: 'Small',
+      Disabled: 'False'
+    }),
+    swapProperty: { name: 'Action' },
+    componentProperty: { name: 'Show action', type: 'BOOLEAN' }
+  });
 
   if (combo.Closable === 'True') {
     children.push({
@@ -833,12 +984,15 @@ function badgeVariant(combo: Record<string, string>, fontFamily: string): Render
 
 const DIVIDER_AXES: Axis[] = [
   { name: 'Direction', values: ['Horizontal', 'Vertical'] },
-  { name: 'Label', values: ['False', 'True'] }
+  { name: 'Label', values: ['False', 'True'] },
+  // antd's `orientation`, which decides how much rule sits either side of the label.
+  { name: 'Orientation', values: ['Center', 'Left', 'Right'] }
 ];
 
 function dividerVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
   const vertical = combo.Direction === 'Vertical';
   const labelled = combo.Label === 'True';
+  const orientation = combo.Orientation;
 
   // A vertical divider is a rule and nothing else: antd has no vertical divider with a label in it.
   const rule = (name: string): RenderNode => ({
@@ -888,7 +1042,9 @@ function dividerVariant(combo: Record<string, string>, fontFamily: string): Rend
     bind: { itemSpacing: 'divider/base/gap' },
     children: labelled
       ? [
-          rule('Rule left'),
+          // A left-oriented label keeps a short stub of rule before it and the rest after, which
+          // is the difference between "Section" as a heading and as a divider caption.
+          { ...rule('Rule left'), layout: { ...rule('Rule left').layout!, horizontalSizing: orientation === 'Left' ? 'FIXED' : 'FILL' }, width: orientation === 'Left' ? 24 : undefined },
           {
             type: 'TEXT',
             name: 'Label',
@@ -899,7 +1055,7 @@ function dividerVariant(combo: Record<string, string>, fontFamily: string): Rend
             bind: { fontSize: 'divider/base/font-size' },
             componentProperty: { name: 'Label', type: 'TEXT' }
           },
-          rule('Rule right')
+          { ...rule('Rule right'), layout: { ...rule('Rule right').layout!, horizontalSizing: orientation === 'Right' ? 'FIXED' : 'FILL' }, width: orientation === 'Right' ? 24 : undefined }
         ]
       : [rule('Rule')]
   };
@@ -1002,7 +1158,9 @@ function inputNumberVariant(combo: Record<string, string>, fontFamily: string, i
     // The field is an Input with a stepper welded to its right edge, so it inherits every input
     // token rather than restating them under a second name.
     children: [
-      ...(field.children ?? []).filter((child) => child.name !== 'Prefix'),
+      // A field with a trailing glyph of its own has no room for antd's suffix slot, so both
+      // affixes are dropped and the glyph takes the end.
+      ...(field.children ?? []).filter((child) => child.name !== 'Prefix' && child.name !== 'Suffix'),
       {
         type: 'FRAME',
         name: 'Stepper',
@@ -1017,6 +1175,9 @@ function inputNumberVariant(combo: Record<string, string>, fontFamily: string, i
 }
 
 const TABS_AXES: Axis[] = [
+  // antd's `type`. A line tab hangs under a rule; a card tab sits in a box that reads as part of
+  // the panel below it once selected. Different enough that one cannot stand in for the other.
+  { name: 'Type', values: ['Line', 'Card'] },
   { name: 'Selected', values: ['False', 'True'] },
   { name: 'Disabled', values: ['False', 'True'] }
 ];
@@ -1024,6 +1185,40 @@ const TABS_AXES: Axis[] = [
 function tabsVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
   const selected = combo.Selected === 'True';
   const disabled = combo.Disabled === 'True';
+  const card = combo.Type === 'Card';
+
+  if (card) {
+    return {
+      type: 'FRAME',
+      name: 'Tab',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+      fills: [{ variable: selected ? 'tabs/card/bg-selected' : 'tabs/card/bg' }],
+      strokes: [{ variable: 'tabs/card/border' }],
+      bind: {
+        paddingLeft: 'tabs/base/padding-x',
+        paddingRight: 'tabs/base/padding-x',
+        paddingTop: 'tabs/base/padding-y',
+        paddingBottom: 'tabs/base/padding-y',
+        itemSpacing: 'tabs/base/gap',
+        cornerRadius: 'tabs/card/radius',
+        strokeWeight: 'tabs/card/border-width'
+      },
+      children: [
+        {
+          type: 'TEXT',
+          name: 'Label',
+          characters: 'Tab',
+          fontFamily,
+          fontStyle: selected ? 'Medium' : 'Regular',
+          fills: [
+            { variable: disabled ? 'tabs/base/fg-disabled' : selected ? 'tabs/base/fg-selected' : 'tabs/card/fg' }
+          ],
+          bind: { fontSize: 'tabs/base/font-size' },
+          componentProperty: { name: 'Label', type: 'TEXT' }
+        }
+      ]
+    };
+  }
 
   return {
     type: 'FRAME',
@@ -1082,6 +1277,7 @@ function tooltipVariant(combo: Record<string, string>, fontFamily: string): Rend
   const bubble: RenderNode = {
     type: 'FRAME',
     name: 'Bubble',
+    elevation: 'tooltip/base/elevation',
     layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
     fills: [{ variable: 'tooltip/base/bg' }],
     bind: {
@@ -1210,6 +1406,9 @@ function breadcrumbVariant(combo: Record<string, string>, fontFamily: string, ic
 
 const STEPS_AXES: Axis[] = [
   { name: 'Status', values: ['Wait', 'Process', 'Finish', 'Error'] },
+  // antd's `direction`. A vertical stepper puts its title beside the indicator and runs the
+  // connector down past it, which is a different arrangement rather than a rotation.
+  { name: 'Direction', values: ['Horizontal', 'Vertical'] },
   // The last step has nothing to connect to, so the connector is a property of position.
   { name: 'Last', values: ['False', 'True'] }
 ];
@@ -1266,14 +1465,48 @@ function stepsVariant(combo: Record<string, string>, fontFamily: string, icon: I
     }
   ];
 
+  const vertical = combo.Direction === 'Vertical';
+
   if (combo.Last === 'False') {
     children.push({
       type: 'FRAME',
       name: 'Connector',
-      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'FIXED' },
+      layout: {
+        direction: 'HORIZONTAL',
+        align: 'CENTER',
+        justify: 'CENTER',
+        horizontalSizing: vertical ? 'FIXED' : 'FILL',
+        verticalSizing: 'FIXED'
+      },
       fills: [{ variable: finished ? 'steps/base/connector-done' : 'steps/base/connector' }],
-      bind: { height: 'steps/base/connector-height' }
+      bind: vertical
+        ? { width: 'steps/base/connector-width', height: 'steps/base/connector-length' }
+        : { height: 'steps/base/connector-height' }
     });
+  }
+
+  // Vertical runs indicator over connector in one column, with the title beside the indicator;
+  // horizontal runs indicator, title and connector along one row.
+  if (vertical) {
+    const [indicatorNode, titleNode, connectorNode] = children;
+    return {
+      type: 'FRAME',
+      name: 'Step',
+      layout: { direction: 'HORIZONTAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+      width: 240,
+      fills: [],
+      bind: { itemSpacing: 'steps/base/gap' },
+      children: [
+        {
+          type: 'FRAME',
+          name: 'Rail',
+          layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+          fills: [],
+          children: connectorNode ? [indicatorNode, connectorNode] : [indicatorNode]
+        },
+        titleNode
+      ]
+    };
   }
 
   return {
@@ -1703,6 +1936,7 @@ function messageVariant(combo: Record<string, string>, fontFamily: string, icon:
   return {
     type: 'FRAME',
     name: 'Message',
+    elevation: 'message/base/elevation',
     layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
     fills: [{ variable: 'message/base/bg' }],
     bind: {
@@ -1798,6 +2032,7 @@ function notificationVariant(combo: Record<string, string>, fontFamily: string, 
   return {
     type: 'FRAME',
     name: 'Notification',
+    elevation: 'notification/base/elevation',
     layout: { direction: 'HORIZONTAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
     width: 384,
     fills: [{ variable: 'notification/base/bg' }],
@@ -1946,6 +2181,7 @@ function modalVariant(combo: Record<string, string>, fontFamily: string, icon: I
   return {
     type: 'FRAME',
     name: 'Modal',
+    elevation: 'modal/base/elevation',
     layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
     width: 520,
     fills: [{ variable: 'modal/base/bg' }],
@@ -1977,7 +2213,9 @@ function selectVariant(combo: Record<string, string>, fontFamily: string, icon: 
     // A select is an Input wearing a chevron, so it inherits every input token rather than
     // restating them. Only the chevron is its own.
     children: [
-      ...(field.children ?? []).filter((child) => child.name !== 'Prefix'),
+      // A field with a trailing glyph of its own has no room for antd's suffix slot, so both
+      // affixes are dropped and the glyph takes the end.
+      ...(field.children ?? []).filter((child) => child.name !== 'Prefix' && child.name !== 'Suffix'),
       {
         type: 'FRAME',
         name: 'Arrow',
@@ -2048,6 +2286,7 @@ function popconfirmVariant(combo: Record<string, string>, fontFamily: string, ic
   return {
     type: 'FRAME',
     name: 'Popconfirm',
+    elevation: 'popconfirm/base/elevation',
     layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
     width: 280,
     fills: [{ variable: 'popconfirm/base/bg' }],
@@ -2223,6 +2462,7 @@ function drawerVariant(combo: Record<string, string>, fontFamily: string, icon: 
   return {
     type: 'FRAME',
     name: 'Drawer',
+    elevation: 'drawer/base/elevation',
     layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
     width: 378,
     fills: [{ variable: 'drawer/base/bg' }],
@@ -2521,8 +2761,1189 @@ function dropdownVariant(combo: Record<string, string>, fontFamily: string, icon
   };
 }
 
+const PICKER_AXES: Axis[] = [
+  { name: 'Size', values: ['Large', 'Middle', 'Small'] },
+  { name: 'Status', values: ['Default', 'Error'] },
+  { name: 'Disabled', values: ['False', 'True'] }
+];
+
+/**
+ * A picker is an Input wearing an icon at its end — a calendar for dates, a clock for times.
+ * Both inherit every input token rather than restating them, and only the icon is their own.
+ */
+function pickerVariant(
+  combo: Record<string, string>,
+  fontFamily: string,
+  icon: IconResolver,
+  // Four fields share this shape, and they share the token names too: every picker names its
+  // trailing glyph `fg-icon`, so the helper never has to know which one it is building.
+  family: 'date-picker' | 'time-picker' | 'cascader' | 'tree-select',
+  role: IconRole
+): RenderNode {
+  const disabled = combo.Disabled === 'True';
+  const field = inputVariant(combo, fontFamily, icon);
+
+  return {
+    ...field,
+    name: { 'date-picker': 'Date picker', 'time-picker': 'Time picker', cascader: 'Cascader', 'tree-select': 'Tree select' }[family],
+    children: [
+      // A field with a trailing glyph of its own has no room for antd's suffix slot, so both
+      // affixes are dropped and the glyph takes the end.
+      ...(field.children ?? []).filter((child) => child.name !== 'Prefix' && child.name !== 'Suffix'),
+      {
+        type: 'FRAME',
+        name: 'Icon',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        fills: [{ variable: disabled ? `${family}/base/fg-icon-disabled` : `${family}/base/fg-icon` }],
+        bind: { width: `${family}/base/icon-size`, height: `${family}/base/icon-size` },
+        instanceOf: icon(role)
+      }
+    ]
+  };
+}
+
+const UPLOAD_AXES: Axis[] = [
+  { name: 'Type', values: ['Button', 'Drag'] },
+  { name: 'Status', values: ['Default', 'Error'] }
+];
+
+function uploadVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const error = combo.Status === 'Error';
+
+  // The button form is a real Button instance with a file line under it; the drag form is an
+  // area you drop onto. Same component, two ways in, as antd has it.
+  if (combo.Type === 'Button') {
+    return {
+      type: 'FRAME',
+      name: 'Upload',
+      layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+      fills: [],
+      bind: { itemSpacing: 'upload/base/gap' },
+      children: [
+        {
+          type: 'FRAME',
+          name: 'Trigger',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+          fills: [],
+          instanceOf: variantRef('Button', BUTTON_AXES, {
+            Type: 'Default',
+            Danger: 'False',
+            Size: 'Middle',
+            Disabled: 'False'
+          }),
+          swapProperty: { name: 'Trigger' }
+        },
+        {
+          type: 'TEXT',
+          name: 'File',
+          characters: error ? 'report.pdf — upload failed' : 'report.pdf',
+          fontFamily,
+          fontStyle: 'Regular',
+          fills: [{ variable: error ? 'upload/base/fg-error' : 'upload/base/fg-file' }],
+          bind: { fontSize: 'upload/base/font-size' },
+          componentProperty: { name: 'File', type: 'TEXT' }
+        }
+      ]
+    };
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Upload',
+    layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 420,
+    fills: [{ variable: 'upload/base/bg' }],
+    strokes: [{ variable: error ? 'upload/base/fg-error' : 'upload/base/border' }],
+    // antd draws the drop area with a dashed edge, which is what says "put something here".
+    dashPattern: [6, 4],
+    bind: {
+      paddingLeft: 'upload/base/padding',
+      paddingRight: 'upload/base/padding',
+      paddingTop: 'upload/base/padding',
+      paddingBottom: 'upload/base/padding',
+      itemSpacing: 'upload/base/gap',
+      cornerRadius: 'upload/base/radius',
+      strokeWeight: 'upload/base/border-width'
+    },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Icon',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        fills: [{ variable: error ? 'upload/base/fg-error' : 'upload/base/fg' }],
+        bind: { width: 'upload/base/icon-size', height: 'upload/base/icon-size' },
+        instanceOf: icon('upload')
+      },
+      {
+        type: 'TEXT',
+        name: 'File',
+        characters: error ? 'That file would not go.' : 'Drop a file here',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: error ? 'upload/base/fg-error' : 'upload/base/fg' }],
+        bind: { fontSize: 'upload/base/font-size' },
+        componentProperty: { name: 'File', type: 'TEXT' }
+      }
+    ]
+  };
+}
+
+const LIST_AXES: Axis[] = [
+  { name: 'Avatar', values: ['True', 'False'] },
+  { name: 'Description', values: ['True', 'False'] },
+  { name: 'Action', values: ['False', 'True'] }
+];
+
+function listVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const children: RenderNode[] = [];
+
+  if (combo.Avatar === 'True') {
+    children.push({
+      type: 'FRAME',
+      name: 'Avatar',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+      fills: [],
+      // A real Avatar instance rather than a circle drawn again here.
+      instanceOf: variantRef('Avatar', AVATAR_AXES, { Size: 'Default', Shape: 'Circle' }),
+      swapProperty: { name: 'Avatar' }
+    });
+  }
+
+  const text: RenderNode[] = [
+    {
+      type: 'TEXT',
+      name: 'Title',
+      characters: 'List item',
+      fontFamily,
+      fontStyle: 'Medium',
+      fills: [{ variable: 'list/base/fg' }],
+      bind: { fontSize: 'list/base/font-size' },
+      componentProperty: { name: 'Title', type: 'TEXT' }
+    }
+  ];
+  if (combo.Description === 'True') {
+    text.push({
+      type: 'TEXT',
+      name: 'Description',
+      characters: 'A line about it.',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'list/base/fg-description' }],
+      bind: { fontSize: 'list/base/font-size-description' },
+      componentProperty: { name: 'Description', type: 'TEXT' }
+    });
+  }
+
+  children.push({
+    type: 'FRAME',
+    name: 'Content',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+    fills: [],
+    bind: { itemSpacing: 'list/base/gap-text' },
+    children: text
+  });
+
+  if (combo.Action === 'True') {
+    children.push({
+      type: 'FRAME',
+      name: 'Action',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: 'list/base/fg-action' }],
+      bind: { width: 'list/base/icon-size', height: 'list/base/icon-size' },
+      instanceOf: icon('more')
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'List item',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 480,
+    fills: [{ variable: 'list/base/bg' }],
+    strokes: [{ variable: 'list/base/border' }],
+    bind: {
+      paddingLeft: 'list/base/padding-x',
+      paddingRight: 'list/base/padding-x',
+      paddingTop: 'list/base/padding-y',
+      paddingBottom: 'list/base/padding-y',
+      itemSpacing: 'list/base/gap',
+      strokeWeight: 'list/base/border-width'
+    },
+    children
+  };
+}
+
+const DESCRIPTIONS_AXES: Axis[] = [
+  { name: 'Layout', values: ['Vertical', 'Horizontal'] },
+  { name: 'Bordered', values: ['False', 'True'] }
+];
+
+function descriptionsVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const horizontal = combo.Layout === 'Horizontal';
+  const bordered = combo.Bordered === 'True';
+
+  const label: RenderNode = {
+    type: 'FRAME',
+    name: 'Label',
+    layout: {
+      direction: 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'MIN',
+      horizontalSizing: horizontal ? 'FIXED' : 'HUG',
+      verticalSizing: 'HUG'
+    },
+    width: horizontal ? 140 : undefined,
+    // A bordered pair fills its label cell; an unbordered one is just two lines of text.
+    fills: bordered ? [{ variable: 'descriptions/base/bg-label' }] : [],
+    bind: bordered
+      ? {
+          paddingLeft: 'descriptions/base/padding-x',
+          paddingRight: 'descriptions/base/padding-x',
+          paddingTop: 'descriptions/base/padding-y',
+          paddingBottom: 'descriptions/base/padding-y'
+        }
+      : undefined,
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Text',
+        characters: 'Label',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'descriptions/base/fg-label' }],
+        bind: { fontSize: 'descriptions/base/font-size' },
+        componentProperty: { name: 'Label', type: 'TEXT' }
+      }
+    ]
+  };
+
+  const value: RenderNode = {
+    type: 'FRAME',
+    name: 'Value',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+    fills: [],
+    bind: bordered
+      ? {
+          paddingLeft: 'descriptions/base/padding-x',
+          paddingRight: 'descriptions/base/padding-x',
+          paddingTop: 'descriptions/base/padding-y',
+          paddingBottom: 'descriptions/base/padding-y'
+        }
+      : undefined,
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Text',
+        characters: 'Value',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'descriptions/base/fg' }],
+        bind: { fontSize: 'descriptions/base/font-size' },
+        componentProperty: { name: 'Value', type: 'TEXT' }
+      }
+    ]
+  };
+
+  return {
+    type: 'FRAME',
+    name: 'Descriptions item',
+    layout: {
+      direction: horizontal ? 'HORIZONTAL' : 'VERTICAL',
+      align: 'MIN',
+      justify: 'MIN',
+      horizontalSizing: 'FIXED',
+      verticalSizing: 'HUG'
+    },
+    width: 420,
+    fills: [{ variable: 'descriptions/base/bg' }],
+    strokes: bordered ? [{ variable: 'descriptions/base/border' }] : [],
+    bind: {
+      itemSpacing: bordered ? undefined : 'descriptions/base/gap',
+      strokeWeight: bordered ? 'descriptions/base/border-width' : undefined
+    },
+    children: [label, value]
+  };
+}
+
+const POPOVER_AXES: Axis[] = [
+  { name: 'Placement', values: ['Top', 'Right', 'Bottom', 'Left'] },
+  { name: 'Title', values: ['True', 'False'] }
+];
+
+function popoverVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const vertical = combo.Placement === 'Top' || combo.Placement === 'Bottom';
+  const arrowFirst = combo.Placement === 'Bottom' || combo.Placement === 'Right';
+
+  const content: RenderNode[] = [];
+  if (combo.Title === 'True') {
+    content.push({
+      type: 'TEXT',
+      name: 'Title',
+      characters: 'Title',
+      fontFamily,
+      fontStyle: 'Medium',
+      fills: [{ variable: 'popover/base/fg' }],
+      bind: { fontSize: 'popover/base/font-size-title' },
+      componentProperty: { name: 'Title', type: 'TEXT' }
+    });
+  }
+  content.push({
+    type: 'TEXT',
+    name: 'Body',
+    characters: 'Some more about it.',
+    fontFamily,
+    fontStyle: 'Regular',
+    fills: [{ variable: 'popover/base/fg-body' }],
+    bind: { fontSize: 'popover/base/font-size-body' },
+    componentProperty: { name: 'Body', type: 'TEXT' }
+  });
+
+  const bubble: RenderNode = {
+    type: 'FRAME',
+    name: 'Bubble',
+    elevation: 'popover/base/elevation',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 240,
+    fills: [{ variable: 'popover/base/bg' }],
+    bind: {
+      paddingLeft: 'popover/base/padding',
+      paddingRight: 'popover/base/padding',
+      paddingTop: 'popover/base/padding',
+      paddingBottom: 'popover/base/padding',
+      itemSpacing: 'popover/base/gap',
+      cornerRadius: 'popover/base/radius'
+    },
+    children: content
+  };
+
+  const arrow: RenderNode = {
+    type: 'FRAME',
+    name: 'Arrow',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    fills: [{ variable: 'popover/base/bg' }],
+    bind: { width: 'popover/base/arrow-size', height: 'popover/base/arrow-size' }
+  };
+
+  return {
+    type: 'FRAME',
+    name: 'Popover',
+    layout: {
+      direction: vertical ? 'VERTICAL' : 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'CENTER',
+      horizontalSizing: 'HUG',
+      verticalSizing: 'HUG'
+    },
+    fills: [],
+    children: arrowFirst ? [arrow, bubble] : [bubble, arrow]
+  };
+}
+
+const RATE_AXES: Axis[] = [
+  { name: 'Filled', values: ['True', 'False'] },
+  { name: 'Disabled', values: ['False', 'True'] }
+];
+
+function rateVariant(combo: Record<string, string>, icon: IconResolver): RenderNode {
+  const filled = combo.Filled === 'True';
+  const disabled = combo.Disabled === 'True';
+
+  return {
+    type: 'FRAME',
+    name: 'Star',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    // The set models one star; a rating is assembled from instances of it.
+    fills: [
+      { variable: disabled ? 'rate/base/fg-disabled' : filled ? 'rate/base/fg' : 'rate/base/fg-empty' }
+    ],
+    bind: { width: 'rate/base/icon-size', height: 'rate/base/icon-size' },
+    instanceOf: icon('star')
+  };
+}
+
+const TREE_AXES: Axis[] = [
+  { name: 'State', values: ['Default', 'Selected', 'Disabled'] },
+  { name: 'Expandable', values: ['True', 'False'] }
+];
+
+function treeVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const selected = combo.State === 'Selected';
+  const disabled = combo.State === 'Disabled';
+  const labelColour = disabled ? 'tree/base/fg-disabled' : selected ? 'tree/selected/fg' : 'tree/base/fg';
+
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Chevron',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      // A leaf keeps the box and loses the chevron, so every node in a tree lines up.
+      fills: combo.Expandable === 'True' ? [{ variable: labelColour }] : [],
+      bind: { width: 'tree/base/icon-size', height: 'tree/base/icon-size' },
+      instanceOf: combo.Expandable === 'True' ? icon('chevron-right') : null
+    },
+    {
+      type: 'FRAME',
+      name: 'Checkbox',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+      fills: [],
+      // A real Checkbox instance: a tree that drew its own box would drift from Checkbox.
+      instanceOf: variantRef('Checkbox', CHECKBOX_AXES, {
+        Checked: selected ? 'True' : 'False',
+        Disabled: disabled ? 'True' : 'False'
+      }),
+      swapProperty: { name: 'Checkbox' }
+    },
+    {
+      type: 'TEXT',
+      name: 'Label',
+      characters: 'Node',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: labelColour }],
+      bind: { fontSize: 'tree/base/font-size' },
+      componentProperty: { name: 'Label', type: 'TEXT' }
+    }
+  ];
+
+  return {
+    type: 'FRAME',
+    name: 'Tree node',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [{ variable: selected ? 'tree/selected/bg' : 'tree/base/bg' }],
+    bind: {
+      paddingLeft: 'tree/base/padding-x',
+      paddingRight: 'tree/base/padding-x',
+      paddingTop: 'tree/base/padding-y',
+      paddingBottom: 'tree/base/padding-y',
+      itemSpacing: 'tree/base/gap',
+      cornerRadius: 'tree/base/radius'
+    },
+    children
+  };
+}
+
+const ANCHOR_AXES: Axis[] = [{ name: 'Active', values: ['False', 'True'] }];
+
+function anchorVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const active = combo.Active === 'True';
+
+  return {
+    type: 'FRAME',
+    name: 'Anchor link',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 200,
+    fills: [],
+    bind: { itemSpacing: 'anchor/base/padding-y' },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Rail',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FILL' },
+        // The rail runs the whole way and only changes colour, so the links never shift sideways
+        // as you scroll past them.
+        fills: [{ variable: active ? 'anchor/active/rail' : 'anchor/base/rail' }],
+        bind: { width: 'anchor/base/rail-width' }
+      },
+      {
+        type: 'FRAME',
+        name: 'Content',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        bind: {
+          paddingLeft: 'anchor/base/padding-x',
+          paddingTop: 'anchor/base/padding-y',
+          paddingBottom: 'anchor/base/padding-y'
+        },
+        children: [
+          {
+            type: 'TEXT',
+            name: 'Label',
+            characters: 'Section',
+            fontFamily,
+            fontStyle: active ? 'Medium' : 'Regular',
+            fills: [{ variable: active ? 'anchor/active/fg' : 'anchor/base/fg' }],
+            bind: { fontSize: 'anchor/base/font-size' },
+            componentProperty: { name: 'Label', type: 'TEXT' }
+          }
+        ]
+      }
+    ]
+  };
+}
+
+const TYPOGRAPHY_AXES: Axis[] = [
+  { name: 'Type', values: ['Default', 'Secondary', 'Success', 'Warning', 'Danger', 'Disabled', 'Link'] },
+  { name: 'Strong', values: ['False', 'True'] }
+];
+
+function typographyVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const role = combo.Type === 'Default' ? 'base' : combo.Type.toLowerCase();
+
+  return {
+    type: 'TEXT',
+    name: 'Text',
+    characters: 'Text',
+    fontFamily,
+    fontStyle: combo.Strong === 'True' ? 'Medium' : 'Regular',
+    // Size and leading come from the text styles; what this set carries is what the text means.
+    fills: [{ variable: `typography/${role}/fg` }],
+    bind: { fontSize: 'typography/base/font-size' },
+    componentProperty: { name: 'Text', type: 'TEXT' }
+  };
+}
+
+const FLOAT_BUTTON_AXES: Axis[] = [
+  { name: 'Type', values: ['Default', 'Primary'] },
+  { name: 'Shape', values: ['Circle', 'Square'] }
+];
+
+function floatButtonVariant(combo: Record<string, string>, icon: IconResolver): RenderNode {
+  const role = combo.Type === 'Primary' ? 'primary' : 'base';
+
+  return {
+    type: 'FRAME',
+    name: 'Float button',
+    elevation: 'float-button/base/elevation',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    fills: [{ variable: `float-button/${role}/bg` }],
+    bind: {
+      width: 'float-button/base/size',
+      height: 'float-button/base/size',
+      cornerRadius: combo.Shape === 'Circle' ? 'float-button/base/radius' : 'float-button/base/radius-square'
+    },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Icon',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        fills: [{ variable: `float-button/${role}/fg` }],
+        bind: { width: 'float-button/base/icon-size', height: 'float-button/base/icon-size' },
+        instanceOf: icon('add'),
+        swapProperty: { name: 'Icon' }
+      }
+    ]
+  };
+}
+
+const CALENDAR_AXES: Axis[] = [
+  { name: 'State', values: ['Default', 'Today', 'Selected'] },
+  { name: 'Month', values: ['In', 'Out'] }
+];
+
+function calendarVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const selected = combo.State === 'Selected';
+  const today = combo.State === 'Today';
+  const outside = combo.Month === 'Out';
+
+  return {
+    type: 'FRAME',
+    name: 'Day',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    fills: [{ variable: selected ? 'calendar/selected/bg' : 'calendar/base/bg' }],
+    // Today is a ring rather than a fill, so it can be today *and* the day you picked at once.
+    strokes: today && !selected ? [{ variable: 'calendar/base/border-today' }] : [],
+    bind: {
+      width: 'calendar/base/size',
+      height: 'calendar/base/size',
+      cornerRadius: 'calendar/base/radius',
+      strokeWeight: today && !selected ? 'calendar/base/border-width' : undefined
+    },
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Date',
+        characters: '13',
+        fontFamily,
+        fontStyle: selected || today ? 'Medium' : 'Regular',
+        fills: [
+          { variable: selected ? 'calendar/selected/fg' : outside ? 'calendar/base/fg-outside' : 'calendar/base/fg' }
+        ],
+        bind: { fontSize: 'calendar/base/font-size' },
+        componentProperty: { name: 'Date', type: 'TEXT' }
+      }
+    ]
+  };
+}
+
+const CAROUSEL_AXES: Axis[] = [{ name: 'Active', values: ['False', 'True'] }];
+
+function carouselVariant(combo: Record<string, string>): RenderNode {
+  const active = combo.Active === 'True';
+
+  return {
+    type: 'FRAME',
+    name: 'Dot',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    // The active dot is wider rather than a different shape, which is how antd draws it.
+    width: active ? 24 : 16,
+    fills: [{ variable: active ? 'carousel/active/dot' : 'carousel/base/dot' }],
+    bind: { height: 'carousel/base/dot-height', cornerRadius: 'carousel/base/radius' }
+  };
+}
+
+const IMAGE_AXES: Axis[] = [{ name: 'State', values: ['Placeholder', 'Error'] }];
+
+function imageVariant(combo: Record<string, string>, icon: IconResolver): RenderNode {
+  const error = combo.State === 'Error';
+
+  return {
+    type: 'FRAME',
+    name: 'Image',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    width: 240,
+    height: 160,
+    fills: [{ variable: 'image/base/bg' }],
+    bind: { cornerRadius: 'image/base/radius' },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Stand-in',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        fills: [{ variable: error ? 'image/base/fg-error' : 'image/base/fg' }],
+        bind: { width: 'image/base/icon-size', height: 'image/base/icon-size' },
+        instanceOf: icon(error ? 'close' : 'image')
+      }
+    ]
+  };
+}
+
+const QRCODE_AXES: Axis[] = [{ name: 'State', values: ['Default', 'Expired'] }];
+
+function qrcodeVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const expired = combo.State === 'Expired';
+
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Code',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'FILL' },
+      // The code itself is generated, never drawn here: a fake one would scan to nothing.
+      fills: [{ variable: 'qrcode/base/fg' }]
+    }
+  ];
+
+  if (expired) {
+    children.push({
+      type: 'FRAME',
+      name: 'Mask',
+      layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'FILL' },
+      fills: [{ variable: 'qrcode/base/bg-mask' }],
+      bind: { itemSpacing: 'qrcode/base/gap' },
+      children: [
+        {
+          type: 'FRAME',
+          name: 'Reload',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+          fills: [{ variable: 'qrcode/base/fg-mask' }],
+          bind: { width: 'qrcode/base/icon-size', height: 'qrcode/base/icon-size' },
+          instanceOf: icon('reload')
+        },
+        {
+          type: 'TEXT',
+          name: 'Text',
+          characters: 'Expired — tap to refresh',
+          fontFamily,
+          fontStyle: 'Regular',
+          fills: [{ variable: 'qrcode/base/fg-mask' }],
+          bind: { fontSize: 'qrcode/base/font-size' },
+          componentProperty: { name: 'Text', type: 'TEXT' }
+        }
+      ]
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'QR code',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    width: 160,
+    height: 160,
+    fills: [{ variable: 'qrcode/base/bg' }],
+    strokes: [{ variable: 'qrcode/base/border' }],
+    bind: {
+      paddingLeft: 'qrcode/base/padding',
+      paddingRight: 'qrcode/base/padding',
+      paddingTop: 'qrcode/base/padding',
+      paddingBottom: 'qrcode/base/padding',
+      cornerRadius: 'qrcode/base/radius',
+      strokeWeight: 'qrcode/base/border-width'
+    },
+    children
+  };
+}
+
+const PAGE_HEADER_AXES: Axis[] = [
+  { name: 'Back', values: ['True', 'False'] },
+  { name: 'Subtitle', values: ['True', 'False'] }
+];
+
+function pageHeaderVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const heading: RenderNode[] = [];
+  if (combo.Back === 'True') {
+    heading.push({
+      type: 'FRAME',
+      name: 'Back',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: 'page-header/base/fg-back' }],
+      bind: { width: 'page-header/base/icon-size', height: 'page-header/base/icon-size' },
+      instanceOf: icon('chevron-left')
+    });
+  }
+  heading.push({
+    type: 'TEXT',
+    name: 'Title',
+    characters: 'Page title',
+    fontFamily,
+    fontStyle: 'Medium',
+    fills: [{ variable: 'page-header/base/fg' }],
+    bind: { fontSize: 'page-header/base/font-size-title' },
+    componentProperty: { name: 'Title', type: 'TEXT' }
+  });
+  if (combo.Subtitle === 'True') {
+    heading.push({
+      type: 'TEXT',
+      name: 'Subtitle',
+      characters: 'What this page is about',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'page-header/base/fg-subtitle' }],
+      bind: { fontSize: 'page-header/base/font-size-subtitle' },
+      componentProperty: { name: 'Subtitle', type: 'TEXT' }
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Page header',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'SPACE_BETWEEN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 720,
+    fills: [{ variable: 'page-header/base/bg' }],
+    strokes: [{ variable: 'page-header/base/border' }],
+    bind: {
+      paddingLeft: 'page-header/base/padding-x',
+      paddingRight: 'page-header/base/padding-x',
+      paddingTop: 'page-header/base/padding-y',
+      paddingBottom: 'page-header/base/padding-y',
+      itemSpacing: 'page-header/base/gap',
+      strokeWeight: 'page-header/base/border-width'
+    },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Heading',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: 'page-header/base/gap' },
+        children: heading
+      },
+      {
+        type: 'FRAME',
+        name: 'Actions',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MAX', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: 'page-header/base/gap' },
+        children: [
+          {
+            type: 'FRAME',
+            name: 'Action',
+            layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+            fills: [],
+            instanceOf: variantRef('Button', BUTTON_AXES, {
+              Type: 'Primary',
+              Danger: 'False',
+              Size: 'Middle',
+              Disabled: 'False'
+            }),
+            swapProperty: { name: 'Action' }
+          }
+        ]
+      }
+    ]
+  };
+}
+
+const TOUR_AXES: Axis[] = [{ name: 'Step', values: ['First', 'Middle', 'Last'] }];
+
+function tourVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const last = combo.Step === 'Last';
+  const first = combo.Step === 'First';
+
+  const actions: RenderNode[] = [];
+  // There is nowhere to go back to from the first stop, so it carries no Previous.
+  if (!first) {
+    actions.push({
+      type: 'FRAME',
+      name: 'Previous',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+      fills: [],
+      instanceOf: variantRef('Button', BUTTON_AXES, {
+        Type: 'Default',
+        Danger: 'False',
+        Size: 'Small',
+        Disabled: 'False'
+      }),
+      swapProperty: { name: 'Previous' }
+    });
+  }
+  actions.push({
+    type: 'FRAME',
+    name: 'Next',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [],
+    instanceOf: variantRef('Button', BUTTON_AXES, {
+      Type: 'Primary',
+      Danger: 'False',
+      Size: 'Small',
+      Disabled: 'False'
+    }),
+    swapProperty: { name: 'Next' }
+  });
+
+  return {
+    type: 'FRAME',
+    name: 'Tour',
+    elevation: 'tour/base/elevation',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 320,
+    fills: [{ variable: 'tour/base/bg' }],
+    bind: {
+      paddingLeft: 'tour/base/padding',
+      paddingRight: 'tour/base/padding',
+      paddingTop: 'tour/base/padding',
+      paddingBottom: 'tour/base/padding',
+      itemSpacing: 'tour/base/gap',
+      cornerRadius: 'tour/base/radius'
+    },
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Title',
+        characters: 'This is the thing',
+        fontFamily,
+        fontStyle: 'Medium',
+        fills: [{ variable: 'tour/base/fg' }],
+        bind: { fontSize: 'tour/base/font-size-title' },
+        componentProperty: { name: 'Title', type: 'TEXT' }
+      },
+      {
+        type: 'TEXT',
+        name: 'Body',
+        characters: 'And this is what it does.',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'tour/base/fg-body' }],
+        bind: { fontSize: 'tour/base/font-size-body' },
+        componentProperty: { name: 'Body', type: 'TEXT' }
+      },
+      {
+        type: 'FRAME',
+        name: 'Footer',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'SPACE_BETWEEN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: 'tour/base/gap' },
+        children: [
+          {
+            type: 'TEXT',
+            name: 'Step',
+            characters: last ? '3 of 3' : first ? '1 of 3' : '2 of 3',
+            fontFamily,
+            fontStyle: 'Regular',
+            fills: [{ variable: 'tour/base/fg-step' }],
+            bind: { fontSize: 'tour/base/font-size-body' },
+            componentProperty: { name: 'Step', type: 'TEXT' }
+          },
+          {
+            type: 'FRAME',
+            name: 'Actions',
+            layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MAX', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+            fills: [],
+            bind: { itemSpacing: 'tour/base/gap' },
+            children: actions
+          }
+        ]
+      }
+    ]
+  };
+}
+
+const COMMENT_AXES: Axis[] = [{ name: 'Actions', values: ['True', 'False'] }];
+
+function commentVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const content: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Author line',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+      fills: [],
+      bind: { itemSpacing: 'comment/base/gap-text' },
+      children: [
+        {
+          type: 'TEXT',
+          name: 'Author',
+          characters: 'Someone',
+          fontFamily,
+          fontStyle: 'Medium',
+          fills: [{ variable: 'comment/base/fg-author' }],
+          bind: { fontSize: 'comment/base/font-size-meta' },
+          componentProperty: { name: 'Author', type: 'TEXT' }
+        },
+        {
+          type: 'TEXT',
+          name: 'Meta',
+          characters: '2 hours ago',
+          fontFamily,
+          fontStyle: 'Regular',
+          fills: [{ variable: 'comment/base/fg-meta' }],
+          bind: { fontSize: 'comment/base/font-size-meta' },
+          componentProperty: { name: 'Meta', type: 'TEXT' }
+        }
+      ]
+    },
+    {
+      type: 'TEXT',
+      name: 'Body',
+      characters: 'What they said about it.',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'comment/base/fg' }],
+      bind: { fontSize: 'comment/base/font-size' },
+      componentProperty: { name: 'Body', type: 'TEXT' }
+    }
+  ];
+
+  if (combo.Actions === 'True') {
+    content.push({
+      type: 'TEXT',
+      name: 'Actions',
+      characters: 'Reply',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'comment/base/fg-action' }],
+      bind: { fontSize: 'comment/base/font-size-meta' },
+      componentProperty: { name: 'Actions', type: 'TEXT' }
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Comment',
+    layout: { direction: 'HORIZONTAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 480,
+    fills: [{ variable: 'comment/base/bg' }],
+    bind: { itemSpacing: 'comment/base/gap' },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Avatar',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+        fills: [],
+        instanceOf: variantRef('Avatar', AVATAR_AXES, { Size: 'Default', Shape: 'Circle' }),
+        swapProperty: { name: 'Avatar' }
+      },
+      {
+        type: 'FRAME',
+        name: 'Content',
+        layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: 'comment/base/gap-text' },
+        children: content
+      }
+    ]
+  };
+}
+
+const TRANSFER_AXES: Axis[] = [{ name: 'Disabled', values: ['False', 'True'] }];
+
+function transferVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const disabled = combo.Disabled === 'True';
+
+  const panel = (name: string, title: string): RenderNode => ({
+    type: 'FRAME',
+    name,
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 200,
+    fills: [{ variable: 'transfer/base/bg' }],
+    strokes: [{ variable: 'transfer/base/border' }],
+    bind: { cornerRadius: 'transfer/base/radius', strokeWeight: 'transfer/base/border-width' },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Header',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [{ variable: 'transfer/header/bg' }],
+        bind: {
+          paddingLeft: 'transfer/base/padding-x',
+          paddingRight: 'transfer/base/padding-x',
+          paddingTop: 'transfer/base/padding-y',
+          paddingBottom: 'transfer/base/padding-y'
+        },
+        children: [
+          {
+            type: 'TEXT',
+            name: 'Title',
+            characters: title,
+            fontFamily,
+            fontStyle: 'Regular',
+            fills: [{ variable: 'transfer/header/fg' }],
+            bind: { fontSize: 'transfer/base/font-size' }
+          }
+        ]
+      },
+      {
+        type: 'FRAME',
+        name: 'Row',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        bind: {
+          paddingLeft: 'transfer/base/padding-x',
+          paddingRight: 'transfer/base/padding-x',
+          paddingTop: 'transfer/base/padding-y',
+          paddingBottom: 'transfer/base/padding-y'
+        },
+        children: [
+          {
+            type: 'TEXT',
+            name: 'Text',
+            characters: 'Item',
+            fontFamily,
+            fontStyle: 'Regular',
+            fills: [{ variable: 'transfer/base/fg' }],
+            bind: { fontSize: 'transfer/base/font-size' }
+          }
+        ]
+      }
+    ]
+  });
+
+  const arrow = (name: string, type: string): RenderNode => ({
+    type: 'FRAME',
+    name,
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [],
+    // Real Buttons, at the disabled state the whole control is in.
+    instanceOf: variantRef('Button', BUTTON_AXES, {
+      Type: type,
+      Danger: 'False',
+      Size: 'Small',
+      Disabled: disabled ? 'True' : 'False'
+    })
+  });
+
+  return {
+    type: 'FRAME',
+    name: 'Transfer',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [],
+    bind: { itemSpacing: 'transfer/base/gap' },
+    children: [
+      panel('Source', 'Available'),
+      {
+        type: 'FRAME',
+        name: 'Arrows',
+        layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: 'transfer/base/padding-y' },
+        children: [arrow('To target', 'Primary'), arrow('To source', 'Default')]
+      },
+      panel('Target', 'Chosen')
+    ]
+  };
+}
+
+/**
+ * Which right-panel style, if any, already says what a Component-tier variable says.
+ *
+ * The chain is the library's own: a component variable aliases a Semantic role, and a style binds
+ * that same role. So the lookup is two hops, and it fails cleanly for every component variable the
+ * style sheet does not cover.
+ */
+function buildStyleResolver(library: TokenLibrary) {
+  const componentCollection = library.variables.collections.find((collection) => collection.role === 'COMPONENT');
+  const semanticOf = new Map<string, string>();
+  for (const variable of componentCollection?.variables ?? []) {
+    const value = Object.values(variable.valuesByMode)[0];
+    const alias = asAlias(value);
+    if (alias?.collectionName === 'Semantic') semanticOf.set(variable.name, alias.variableName);
+  }
+
+  const paintOf = new Map<string, string>();
+  const textOf = new Map<string, string>();
+  for (const binding of library.bindings) {
+    if (binding.styleKind === 'PAINT' && binding.property === 'paints[0].color') {
+      paintOf.set(binding.variableName, binding.styleName);
+    }
+    if (binding.styleKind === 'TEXT' && binding.property === 'fontSize') {
+      textOf.set(binding.variableName, binding.styleName);
+    }
+  }
+  const weightOf = new Map(library.styles.text.map((style) => [style.name, style.fontStyle]));
+  const effectNames = new Set(library.styles.effect.map((style) => style.name));
+
+  return {
+    paint(variable: string | undefined): string | undefined {
+      const semantic = variable ? semanticOf.get(variable) : undefined;
+      return semantic ? paintOf.get(semantic) : undefined;
+    },
+    /**
+     * Found by the level's own name rather than by a binding, because an effect style binds a blur
+     * and a colour — there is no "elevation level" field for it to bind. `elevation/surface/raised`
+     * is drawn by `Effect/Elevation/Raised`, and a level with no style simply casts no shadow.
+     */
+    effect(variable: string | undefined): string | undefined {
+      const semantic = variable ? semanticOf.get(variable) : undefined;
+      const level = semantic?.split('/').pop();
+      if (!level) return undefined;
+      const name = `Effect/Elevation/${level.charAt(0).toUpperCase()}${level.slice(1)}`;
+      return effectNames.has(name) ? name : undefined;
+    },
+    text(variable: string | undefined, fontStyle: string | undefined): string | undefined {
+      const semantic = variable ? semanticOf.get(variable) : undefined;
+      const style = semantic ? textOf.get(semantic) : undefined;
+      // Only when the weight matches. Wearing Typography/Body/M would turn a Medium label Regular,
+      // which is a worse answer than binding the size and keeping the weight.
+      return style && weightOf.get(style) === fontStyle ? style : undefined;
+    }
+  };
+}
+
+type StyleResolver = ReturnType<typeof buildStyleResolver>;
+
+/**
+ * Annotates a finished node tree with the styles that cover it.
+ *
+ * Done as a pass over the tree rather than inside each of the fifty-eight builders: whether a
+ * style exists is a property of the library, not of the component, and a builder that had to ask
+ * would be answering the same question fifty-eight times.
+ */
+function withStyles(node: RenderNode, styles: StyleResolver): RenderNode {
+  const paint = (fill: RenderFill): RenderFill => {
+    const style = styles.paint(fill.variable);
+    return style ? { ...fill, style } : fill;
+  };
+
+  const textStyle = node.type === 'TEXT' ? styles.text(node.bind?.fontSize, node.fontStyle) : undefined;
+
+  return {
+    ...node,
+    fills: node.fills?.map(paint),
+    strokes: node.strokes?.map(paint),
+    effectStyle: styles.effect(node.elevation),
+    textStyle,
+    children: node.children?.map((child) => withStyles(child, styles))
+  };
+}
+
+/** Runs the style pass over every variant of every set, once, at the point they are all built. */
+function applyStyles(styles: StyleResolver, sets: ComponentSetSpec[]): ComponentSetSpec[] {
+  return sets.map((set) => ({
+    ...set,
+    variants: set.variants.map((variant) => ({ ...variant, node: withStyles(variant.node, styles) }))
+  }));
+}
+
 export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExport {
   const fontFamily = deriveFontFamily(library);
+  const styles = buildStyleResolver(library);
   // The first adopted set is the one `icon-family/default` points at, so it is the one the
   // components draw from. With none adopted every slot stays the placeholder box it was, and no
   // swap property is declared — a swap with nothing to swap to is a control that cannot work.
@@ -2535,7 +3956,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
     format: 'hertls.figma-components/1',
     name: library.meta.name,
     categories: COMPONENT_CATEGORIES,
-    sets: [
+    sets: applyStyles(styles, [
       {
         name: 'Button',
         category: 'General',
@@ -2545,6 +3966,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         properties: [
           { name: 'Label', type: 'TEXT', defaultValue: 'Button' },
           { name: 'Show icon', type: 'BOOLEAN', defaultValue: false },
+          { name: 'Loading', type: 'BOOLEAN', defaultValue: false },
           ...swap('Icon', 'add')
         ],
         variants: expand(BUTTON_AXES).map((variant) => ({ variant, node: buttonVariant(variant, fontFamily, icon) }))
@@ -2558,7 +3980,9 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         properties: [
           { name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' },
           { name: 'Show prefix', type: 'BOOLEAN', defaultValue: false },
-          ...swap('Prefix', 'search')
+          { name: 'Show suffix', type: 'BOOLEAN', defaultValue: false },
+          ...swap('Prefix', 'search'),
+          ...swap('Suffix', 'close')
         ],
         variants: expand(INPUT_AXES).map((variant) => ({ variant, node: inputVariant(variant, fontFamily, icon) }))
       },
@@ -2569,7 +3993,8 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         axes: CARD_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Card title' },
-          { name: 'Body', type: 'TEXT', defaultValue: 'Card content goes here.' }
+          { name: 'Body', type: 'TEXT', defaultValue: 'Card content goes here.' },
+          { name: 'Show extra', type: 'BOOLEAN', defaultValue: false }
         ],
         variants: expand(CARD_AXES).map((variant) => ({ variant, node: cardVariant(variant, fontFamily) }))
       },
@@ -2579,7 +4004,11 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         description:
           'Ant Design Vue Tag. The colour presets, bordered and closable are props, so they are variant axes; the label is per-instance, so it is a component property.',
         axes: TAG_AXES,
-        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Tag' }],
+        properties: [
+          { name: 'Label', type: 'TEXT', defaultValue: 'Tag' },
+          { name: 'Show icon', type: 'BOOLEAN', defaultValue: false },
+          ...swap('Icon', 'success')
+        ],
         variants: expand(TAG_AXES).map((variant) => ({ variant, node: tagVariant(variant, fontFamily, icon) }))
       },
       {
@@ -2588,8 +4017,11 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         description:
           'Ant Design Vue Switch. checked, size and disabled are props, so they are variant axes. The switch carries no per-instance content, so it declares no component properties.',
         axes: SWITCH_AXES,
-        properties: [],
-        variants: expand(SWITCH_AXES).map((variant) => ({ variant, node: switchVariant(variant) }))
+        properties: [
+          { name: 'Loading', type: 'BOOLEAN', defaultValue: false },
+          { name: 'Label', type: 'BOOLEAN', defaultValue: false }
+        ],
+        variants: expand(SWITCH_AXES).map((variant) => ({ variant, node: switchVariant(variant, fontFamily, icon) }))
       },
       {
         name: 'Checkbox',
@@ -2667,6 +4099,217 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
           ...swap('Icon', 'add').map((property) => ({ ...property, optional: true }))
         ],
         variants: expand(DROPDOWN_AXES).map((variant) => ({ variant, node: dropdownVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Calendar',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Calendar. The set models one day; a month is assembled from instances of it. Today is a ring rather than a fill, so a day can be today and the day you picked at once.',
+        axes: CALENDAR_AXES,
+        properties: [{ name: 'Date', type: 'TEXT', defaultValue: '13' }],
+        variants: expand(CALENDAR_AXES).map((variant) => ({ variant, node: calendarVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Carousel',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Carousel. The set models one dot; the run of them says how many slides there are. The active dot is wider rather than a different shape, which is how antd draws it.',
+        axes: CAROUSEL_AXES,
+        properties: [],
+        variants: expand(CAROUSEL_AXES).map((variant) => ({ variant, node: carouselVariant(variant) }))
+      },
+      {
+        name: 'Image',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Image. What the library can ship is the box and what stands in for a picture that has not arrived, or will not.',
+        axes: IMAGE_AXES,
+        properties: [],
+        variants: expand(IMAGE_AXES).map((variant) => ({ variant, node: imageVariant(variant, icon) }))
+      },
+      {
+        name: 'QRCode',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue QRCode. The code itself is generated and never drawn here — a fake one would scan to nothing — so the set ships the square it lives in and the cover that says it has gone stale.',
+        axes: QRCODE_AXES,
+        properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Expired — tap to refresh', optional: true }],
+        variants: expand(QRCODE_AXES).map((variant) => ({ variant, node: qrcodeVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'PageHeader',
+        category: 'Navigation',
+        description:
+          'Ant Design Vue PageHeader. The actions are real Button instances, and the way back is the same chevron a Pagination uses.',
+        axes: PAGE_HEADER_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'Page title' },
+          { name: 'Subtitle', type: 'TEXT', defaultValue: 'What this page is about', optional: true },
+          { name: 'Action', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Primary', Danger: 'False', Size: 'Middle', Disabled: 'False' }) }
+        ],
+        variants: expand(PAGE_HEADER_AXES).map((variant) => ({
+          variant,
+          node: pageHeaderVariant(variant, fontFamily, icon)
+        }))
+      },
+      {
+        name: 'Tour',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Tour. There is nowhere to go back to from the first stop, so that row carries no Previous — which is why the step is an axis rather than a label.',
+        axes: TOUR_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'This is the thing' },
+          { name: 'Body', type: 'TEXT', defaultValue: 'And this is what it does.' },
+          { name: 'Step', type: 'TEXT', defaultValue: '1 of 3' },
+          { name: 'Next', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Primary', Danger: 'False', Size: 'Small', Disabled: 'False' }) },
+          { name: 'Previous', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Default', Danger: 'False', Size: 'Small', Disabled: 'False' }), optional: true }
+        ],
+        variants: expand(TOUR_AXES).map((variant) => ({ variant, node: tourVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Transfer',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue Transfer. Two panels with real Buttons between them, at the disabled state the whole control is in.',
+        axes: TRANSFER_AXES,
+        properties: [],
+        variants: expand(TRANSFER_AXES).map((variant) => ({ variant, node: transferVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Cascader',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue Cascader, closed. A Select by another name: the field is an Input wearing a chevron, and what differs is the panel it opens, which is a tree of Dropdown items.',
+        axes: PICKER_AXES,
+        properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
+        variants: expand(PICKER_AXES).map((variant) => ({
+          variant,
+          node: pickerVariant(variant, fontFamily, icon, 'cascader', 'chevron-down')
+        }))
+      },
+      {
+        name: 'TreeSelect',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue TreeSelect, closed. The same field again; the panel it opens is a Tree rather than a flat list.',
+        axes: PICKER_AXES,
+        properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
+        variants: expand(PICKER_AXES).map((variant) => ({
+          variant,
+          node: pickerVariant(variant, fontFamily, icon, 'tree-select', 'chevron-down')
+        }))
+      },
+      {
+        name: 'Tree',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Tree. The set models one node; a tree is assembled from instances, indented by tree/base/indent. The tick is a real Checkbox instance, and a leaf keeps the chevron box and loses the chevron so every node lines up.',
+        axes: TREE_AXES,
+        properties: [
+          { name: 'Label', type: 'TEXT', defaultValue: 'Node' },
+          { name: 'Checkbox', type: 'INSTANCE_SWAP', defaultValue: variantRef('Checkbox', CHECKBOX_AXES, { Checked: 'False', Disabled: 'False' }) }
+        ],
+        variants: expand(TREE_AXES).map((variant) => ({ variant, node: treeVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Anchor',
+        category: 'Navigation',
+        description:
+          'Ant Design Vue Anchor. The set models one link; a rail is assembled from instances of it. The rail runs the whole way and only changes colour, so the links never shift sideways as you scroll past them.',
+        axes: ANCHOR_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Section' }],
+        variants: expand(ANCHOR_AXES).map((variant) => ({ variant, node: anchorVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Typography',
+        category: 'General',
+        description:
+          'Ant Design Vue Typography. Size and leading come from the text styles, which every text node already uses; what this set carries is what the text means — secondary, success, danger, a link.',
+        axes: TYPOGRAPHY_AXES,
+        properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Text' }],
+        variants: expand(TYPOGRAPHY_AXES).map((variant) => ({ variant, node: typographyVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'FloatButton',
+        category: 'Other',
+        description:
+          'Ant Design Vue FloatButton. A button that floats over the page rather than sitting in it, which is why it carries its own elevation and not the button tokens.',
+        axes: FLOAT_BUTTON_AXES,
+        properties: [...swap('Icon', 'add')],
+        variants: expand(FLOAT_BUTTON_AXES).map((variant) => ({ variant, node: floatButtonVariant(variant, icon) }))
+      },
+      {
+        name: 'DatePicker',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue DatePicker, closed. The field is an Input wearing a calendar, so it inherits every input token rather than restating them. The panel it opens is a calendar, which is its own component.',
+        axes: PICKER_AXES,
+        properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
+        variants: expand(PICKER_AXES).map((variant) => ({
+          variant,
+          node: pickerVariant(variant, fontFamily, icon, 'date-picker', 'calendar')
+        }))
+      },
+      {
+        name: 'TimePicker',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue TimePicker, closed. The same field as a DatePicker wearing a clock instead of a calendar.',
+        axes: PICKER_AXES,
+        properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
+        variants: expand(PICKER_AXES).map((variant) => ({
+          variant,
+          node: pickerVariant(variant, fontFamily, icon, 'time-picker', 'clock')
+        }))
+      },
+      {
+        name: 'Upload',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue Upload. Two ways in, as antd has it: a real Button instance with a file line under it, or an area you drop onto with the dashed edge that says so.',
+        axes: UPLOAD_AXES,
+        properties: [
+          { name: 'File', type: 'TEXT', defaultValue: 'report.pdf' },
+          { name: 'Trigger', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Default', Danger: 'False', Size: 'Middle', Disabled: 'False' }), optional: true }
+        ],
+        variants: expand(UPLOAD_AXES).map((variant) => ({ variant, node: uploadVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Rate',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue Rate. The set models one star; a rating is assembled from instances of it, which is also how a half star is drawn.',
+        axes: RATE_AXES,
+        properties: [],
+        variants: expand(RATE_AXES).map((variant) => ({ variant, node: rateVariant(variant, icon) }))
+      },
+      {
+        name: 'Descriptions',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Descriptions. The set models one label-and-value pair. A bordered pair fills its label cell and pads both halves; an unbordered one is two lines of text with a gap.',
+        axes: DESCRIPTIONS_AXES,
+        properties: [
+          { name: 'Label', type: 'TEXT', defaultValue: 'Label' },
+          { name: 'Value', type: 'TEXT', defaultValue: 'Value' }
+        ],
+        variants: expand(DESCRIPTIONS_AXES).map((variant) => ({
+          variant,
+          node: descriptionsVariant(variant, fontFamily)
+        }))
+      },
+      {
+        name: 'Popover',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Popover. A Tooltip with room for a title, which is why it sits on a raised surface rather than the inverted one a tooltip uses.',
+        axes: POPOVER_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'Title', optional: true },
+          { name: 'Body', type: 'TEXT', defaultValue: 'Some more about it.' }
+        ],
+        variants: expand(POPOVER_AXES).map((variant) => ({ variant, node: popoverVariant(variant, fontFamily) }))
       },
       {
         name: 'Drawer',
@@ -2897,6 +4540,34 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         variants: expand(AVATAR_AXES).map((variant) => ({ variant, node: avatarVariant(variant, fontFamily) }))
       },
       {
+        name: 'List',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue List. The set models one row; a list is assembled from instances of it. The avatar is a real Avatar instance rather than a circle drawn here again.',
+        axes: LIST_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'List item' },
+          { name: 'Description', type: 'TEXT', defaultValue: 'A line about it.', optional: true },
+          { name: 'Avatar', type: 'INSTANCE_SWAP', defaultValue: variantRef('Avatar', AVATAR_AXES, { Size: 'Default', Shape: 'Circle' }), optional: true }
+        ],
+        variants: expand(LIST_AXES).map((variant) => ({ variant, node: listVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Comment',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Comment. The avatar is a real Avatar instance, and a comment sits on the page rather than in a box — the surface token is there so a threaded view can tint it.',
+        axes: COMMENT_AXES,
+        properties: [
+          { name: 'Author', type: 'TEXT', defaultValue: 'Someone' },
+          { name: 'Meta', type: 'TEXT', defaultValue: '2 hours ago' },
+          { name: 'Body', type: 'TEXT', defaultValue: 'What they said about it.' },
+          { name: 'Actions', type: 'TEXT', defaultValue: 'Reply', optional: true },
+          { name: 'Avatar', type: 'INSTANCE_SWAP', defaultValue: variantRef('Avatar', AVATAR_AXES, { Size: 'Default', Shape: 'Circle' }) }
+        ],
+        variants: expand(COMMENT_AXES).map((variant) => ({ variant, node: commentVariant(variant, fontFamily) }))
+      },
+      {
         name: 'Badge',
         category: 'Data Display',
         description:
@@ -2936,11 +4607,14 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
             type: 'TEXT',
             defaultValue: 'Further detail about this alert, on its own line.',
             optional: true
-          }
+          },
+          { name: 'Show icon', type: 'BOOLEAN', defaultValue: true },
+          { name: 'Show action', type: 'BOOLEAN', defaultValue: false },
+          { name: 'Action', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Text', Danger: 'False', Size: 'Small', Disabled: 'False' }) }
         ],
         variants: expand(ALERT_AXES).map((variant) => ({ variant, node: alertVariant(variant, fontFamily, icon) }))
       }
-    ]
+    ])
   };
 }
 
@@ -2961,6 +4635,7 @@ export function referencedVariables(spec: FigmaComponentsExport): string[] {
     for (const value of Object.values(node.bind ?? {})) {
       if (typeof value === 'string') names.add(value);
     }
+    if (node.elevation) names.add(node.elevation);
     for (const child of node.children ?? []) walk(child);
   };
   for (const set of spec.sets) for (const variant of set.variants) walk(variant.node);

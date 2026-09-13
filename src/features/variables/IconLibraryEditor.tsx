@@ -81,7 +81,14 @@ export type IconRole =
   | 'spinner'
   | 'empty'
   | 'chevron-left'
-  | 'ellipsis';
+  | 'ellipsis'
+  | 'calendar'
+  | 'clock'
+  | 'star'
+  | 'upload'
+  | 'more'
+  | 'image'
+  | 'reload';
 
 /**
  * Versions are pinned rather than floating: the token records a font family, and a set that
@@ -124,7 +131,14 @@ export const ICON_SETS: IconSet[] = [
       spinner: 'spinner-gap',
       empty: 'tray',
       'chevron-left': 'caret-left',
-      ellipsis: 'dots-three'
+      ellipsis: 'dots-three',
+      calendar: 'calendar-blank',
+      clock: 'clock',
+      star: 'star',
+      upload: 'upload-simple',
+      more: 'dots-three-vertical',
+      image: 'image',
+      reload: 'arrow-clockwise'
     }
   },
   {
@@ -156,7 +170,14 @@ export const ICON_SETS: IconSet[] = [
       spinner: 'loader-circle',
       empty: 'inbox',
       'chevron-left': 'chevron-left',
-      ellipsis: 'ellipsis'
+      ellipsis: 'ellipsis',
+      calendar: 'calendar',
+      clock: 'clock',
+      star: 'star',
+      upload: 'upload',
+      more: 'ellipsis-vertical',
+      image: 'image',
+      reload: 'refresh-cw'
     }
   }
 ];

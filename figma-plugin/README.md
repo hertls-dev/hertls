@@ -53,15 +53,13 @@ Components, from `components.json`, **one page per component** (the Cover page i
   named `—— Data Entry ——` is what divides one group from the next
 - A separator is only created for a group that has something under it, and the Icons Library stays
   last: it is a reference shelf, not a step in the reading order
-- One component set per spec, with the variant matrix already expanded: Button 60, Tag 24, Alert 16,
-  Input 12, InputNumber 12, Select 12, Pagination 12, Badge 10, Switch 8, Steps 8, Timeline 8,
-  Notification 8, Result 8, Form 8, Dropdown 8, Checkbox 6, Spin 6, Avatar 6, Progress 6,
-  Skeleton 6, Menu 6, Message 5, Card 4, Radio 4, Collapse 4, Segmented 4, Tabs 4, Tooltip 4,
-  Divider 4, Modal 4, Drawer 4, Table 4, Statistic 3, Breadcrumb 2, Slider 2, Empty 2,
-  Popconfirm 2
+- One component set per spec, with the variant matrix already expanded: 58 sets, 451 variants in
+  all — Button 60 at the top, a dozen at 2 — each on its own page
 - A component made of repeated parts — Tabs, Breadcrumb, Steps, Timeline, Segmented, Skeleton,
-  Pagination, Menu, Dropdown, Table, Form — ships as the *part*: one tab, one crumb, one step, one
-  cell, one field. The bar, the trail, the table and the form are assembled from instances.
+  Pagination, Menu, Dropdown, Table, Form, List, Descriptions, Rate, Tree, Anchor, Calendar,
+  Carousel — ships as the *part*: one tab, one crumb, one step, one cell, one field, one star, one
+  node, one day, one dot. The bar, the trail, the table, the form, the rating, the tree and the
+  month are assembled from instances.
   The bar or the trail is assembled from instances, which is the only thing a set can be until a
   component can hold an instance of another component
 - Variant axes are the props Ant Design Vue actually exposes — `type`, `danger`, `size`, `disabled`,
@@ -83,8 +81,26 @@ Components, from `components.json`, **one page per component** (the Cover page i
   stacked at 0,0 until something says otherwise
 - Hover and pressed are deliberately not variant axes. They are interaction states, not props, and the
   Spec Gate's review checklist rejects modelling them as variants
-- Every fill, stroke, radius, padding, gap, height and font size binds a Component-tier variable — the
-  components carry no hardcoded colour or measurement
+- A colour reaches for the **right-panel style** first and the variable underneath it second. Both
+  end at the same value; the style is the one a designer finds in the panel and can change in one
+  place. Where no style covers a value — and the component tier is wider than the style sheet, and
+  always will be — the variable is bound directly, so nothing is ever a bare colour
+- A text node wears a text style only when the style's weight matches its own. The ramp ships
+  Regular and Bold, so a Medium label keeps its bound font size rather than being flattened into a
+  weight it is not
+- A shadow is an effect style or it is nothing: Figma has no field to bind an elevation level to,
+  so the token names the level and `Effect/Elevation/Raised` draws it
+- Every fill, stroke, radius, padding, gap, height and font size therefore ends at a style or a
+  variable — the components carry no hardcoded colour or measurement
+- A prop that changes the *arrangement* is an axis, and a prop that changes what is *shown* is a
+  property. No property can turn a row into a column, a tab under a rule into a tab in a box, or a
+  centred caption into a left-hand one — so `type`, `direction` and `orientation` are axes, while
+  `loading`, `showIcon`, `suffix` and `extra` are properties. The one exception is Button's
+  `loading`, which is a prop and should be an axis by that rule; the rule capping a matrix wins,
+  because Button is already at sixty variants
+- A Component-tier token that no component reaches for has to say why it exists. Hover, pressed and
+  focus are interaction states rather than props; the gap between two instances belongs to whoever
+  assembles them. Anything unreferenced and unexplained is an orphan, and a test says so
 
 **Regenerating replaces a set, and replacing a component set in Figma detaches its instances.** So an
 existing set is left alone and reported, unless you tick *Replace existing component sets*.

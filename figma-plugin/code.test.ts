@@ -80,6 +80,7 @@ interface StubGrid {
 
 interface StubStyle {
   kind: 'PAINT' | 'TEXT' | 'EFFECT' | 'GRID';
+  id: string;
   name: string;
   description: string;
   paints?: StubPaint[];
@@ -113,6 +114,14 @@ interface StubNode {
   layoutSizingVertical?: string;
   fills: StubPaint[];
   childrenWhenLaidOut?: number;
+  fillStyleId: string;
+  strokeStyleId: string;
+  textStyleId: string;
+  effectStyleId: string;
+  setEffectStyleIdAsync(id: string): Promise<void>;
+  setFillStyleIdAsync(id: string): Promise<void>;
+  setStrokeStyleIdAsync(id: string): Promise<void>;
+  setTextStyleIdAsync(id: string): Promise<void>;
   key: string;
   mainComponent?: StubNode;
   createInstance(): StubNode;
@@ -180,8 +189,11 @@ function createStub({
   // Phosphor is in the default inventory because the bundle now ships an icon-font family:
   // the ordinary case is a designer who installed it, and the case where they have not is its
   // own test rather than the baseline every other test has to work around.
-  availableFonts = ['Inter', 'Poppins', 'Phosphor']
-}: { modeLimit?: number; missingFonts?: boolean; availableFonts?: string[] } = {}) {
+  availableFonts = ['Inter', 'Poppins', 'Phosphor'],
+  // Unpublished is the ordinary state of a file being set up, and the state in which every
+  // component key is empty.
+  published = false
+}: { modeLimit?: number; missingFonts?: boolean; availableFonts?: string[]; published?: boolean } = {}) {
   let uid = 0;
   const collections: StubCollection[] = [];
   const variables: StubVariable[] = [];
@@ -217,6 +229,9 @@ function createStub({
     'visible',
     'characters'
   ];
+
+  // Every node ever made, so a swap property can be checked against what the file actually holds.
+  const allNodes: StubNode[] = [];
 
   function createNode(type: StubNode['type'], name = ''): StubNode {
     const node: StubNode = {
@@ -260,6 +275,21 @@ function createStub({
       },
       addComponentProperty(propertyName: string, propertyType: string, defaultValue: string | boolean) {
         if (this.type !== 'COMPONENT_SET') throw new Error('component properties belong on the set');
+        if (propertyType === 'INSTANCE_SWAP') {
+          // The error a real import produced for every swap property: an empty key is not a
+          // component, and Figma says so in terms of the type rather than the value.
+          // An empty value names nothing. Without this it matches every unpublished component,
+          // whose key is also empty — which is how the guard came to pass on the bug it was
+          // written to catch.
+          const names =
+            typeof defaultValue === 'string' &&
+            defaultValue !== '' &&
+            allNodes.some(
+              (candidate) =>
+                candidate.type === 'COMPONENT' && (candidate.key === defaultValue || candidate.id === defaultValue)
+            );
+          if (!names) throw new Error('in addComponentProperty: Property value is incompatible with component property type');
+        }
         this.componentProperties = { ...this.componentProperties, [propertyName]: { type: propertyType, defaultValue } };
         return `${propertyName}#${(uid += 1)}:0`;
       },
@@ -281,8 +311,9 @@ function createStub({
         this.width *= factor;
         this.height *= factor;
       },
-      // Figma gives every component a key, which is what a swap property's default actually is.
-      key: `key-${(uid += 1)}`,
+      // Figma only fills a component's key once the file has been published, so in an
+      // unpublished file — which is what every first import is — the key is the empty string.
+      key: published ? `key-${(uid += 1)}` : '',
       createInstance(): StubNode {
         const instance = createNode('INSTANCE');
         instance.name = this.name;
@@ -294,6 +325,27 @@ function createStub({
       },
       findAllWithCriteria({ types }: { types: string[] }) {
         return this.findAll((candidate: StubNode) => types.indexOf(candidate.type) !== -1);
+      },
+      fillStyleId: '',
+      strokeStyleId: '',
+      textStyleId: '',
+      effectStyleId: '',
+      async setEffectStyleIdAsync(id: string) {
+        if (!styles.some((style) => style.id === id)) throw new Error('no such effect style');
+        this.effectStyleId = id;
+      },
+      async setFillStyleIdAsync(id: string) {
+        if (!styles.some((style) => style.id === id)) throw new Error('no such paint style');
+        this.fillStyleId = id;
+      },
+      async setStrokeStyleIdAsync(id: string) {
+        if (!styles.some((style) => style.id === id)) throw new Error('no such paint style');
+        this.strokeStyleId = id;
+      },
+      async setTextStyleIdAsync(id: string) {
+        if (this.type !== 'TEXT') throw new Error('text styles belong on text');
+        if (!styles.some((style) => style.id === id)) throw new Error('no such text style');
+        this.textStyleId = id;
       },
       clone(): StubNode {
         // Deep, and detached: Figma hands back a copy with no parent, which is what lets the
@@ -327,6 +379,8 @@ function createStub({
         throw new Error('HUG can only be set on auto-layout frames or text children of auto-layout frames');
       }
     };
+
+    allNodes.push(node);
 
     Object.defineProperty(node, 'layoutMode', {
       configurable: true,
@@ -374,6 +428,8 @@ function createStub({
   function createStyle(kind: StubStyle['kind']): StubStyle {
     const style: StubStyle = {
       kind,
+      // Figma gives every style an id, and it is what a node holds to say it wears one.
+      id: `s${(uid += 1)}`,
       name: '',
       description: '',
       setBoundVariable(field: string, variable: StubVariable) {
@@ -566,6 +622,9 @@ function createStub({
     loadedFonts,
     get svgParses() {
       return svgParses;
+    },
+    styleName(id: string) {
+      return styles.find((style) => style.id === id)?.name ?? '';
     },
     componentSet(name: string) {
       const page = pages.find((candidate) => candidate.name === name)!;
@@ -1044,10 +1103,10 @@ describe('figma-plugin/code.js', () => {
 
     expect(error).toBeUndefined();
     // A page each, so a component can be opened without scrolling past the other seven.
-    const names = ["Button", "Input", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "Badge", "Divider", "Progress", "Alert"];
+    const names = ["Button", "Input", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Calendar", "Carousel", "Image", "QRCode", "PageHeader", "Tour", "Transfer", "Cascader", "TreeSelect", "Tree", "Anchor", "Typography", "FloatButton", "DatePicker", "TimePicker", "Upload", "Rate", "Descriptions", "Popover", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "List", "Comment", "Badge", "Divider", "Progress", "Alert"];
     expect(names.map((name) => stub.componentSet(name).name)).toEqual(names);
-    expect(names.map((name) => stub.componentSet(name).children.length)).toEqual([60, 12, 4, 24, 8, 6, 4, 4, 8, 4, 6, 8, 4, 2, 12, 12, 2, 8, 3, 5, 8, 6, 2, 8, 8, 4, 4, 12, 2, 4, 4, 6, 6, 10, 4, 6, 16]);
-    expect(done.log.join(' ')).toContain('Built 37 component sets');
+    expect(names.map((name) => stub.componentSet(name).children.length)).toEqual([60, 12, 4, 24, 8, 6, 4, 4, 8, 4, 6, 8, 6, 2, 2, 2, 4, 3, 2, 12, 12, 6, 2, 14, 4, 12, 12, 4, 4, 4, 8, 4, 2, 12, 12, 2, 8, 3, 5, 8, 6, 2, 16, 8, 4, 4, 12, 2, 8, 4, 6, 6, 8, 2, 10, 12, 6, 16]);
+    expect(done.log.join(' ')).toContain('Built 58 component sets');
   });
 
   it('groups the pages the way Ant Design Vue groups its documentation', async () => {
@@ -1055,7 +1114,7 @@ describe('figma-plugin/code.js', () => {
     await stub.run(buildBundle());
 
     // Figma has no page groups, so an empty page named like a heading is what divides the list.
-    expect(stub.pages.map((page) => page.name)).toEqual(["Cover", "—— General ——", "Button", "—— Layout ——", "Divider", "—— Navigation ——", "Menu", "Dropdown", "Pagination", "Steps", "Breadcrumb", "—— Data Entry ——", "Input", "Switch", "Checkbox", "Radio", "Form", "Select", "Slider", "InputNumber", "—— Data Display ——", "Card", "Tag", "Table", "Empty", "Statistic", "Timeline", "Collapse", "Segmented", "Tabs", "Tooltip", "Avatar", "Badge", "—— Feedback ——", "Modal", "Drawer", "Popconfirm", "Result", "Message", "Notification", "Skeleton", "Spin", "Progress", "Alert"]);
+    expect(stub.pages.map((page) => page.name)).toEqual(["Cover", "—— General ——", "Button", "Typography", "—— Layout ——", "Divider", "—— Navigation ——", "Menu", "Dropdown", "PageHeader", "Anchor", "Pagination", "Steps", "Breadcrumb", "—— Data Entry ——", "Input", "Switch", "Checkbox", "Radio", "Form", "Transfer", "Cascader", "TreeSelect", "DatePicker", "TimePicker", "Upload", "Rate", "Select", "Slider", "InputNumber", "—— Data Display ——", "Card", "Tag", "Table", "Calendar", "Carousel", "Image", "QRCode", "Tour", "Tree", "Descriptions", "Popover", "Empty", "Statistic", "Timeline", "Collapse", "Segmented", "Tabs", "Tooltip", "Avatar", "List", "Comment", "Badge", "—— Feedback ——", "Modal", "Drawer", "Popconfirm", "Result", "Message", "Notification", "Skeleton", "Spin", "Progress", "Alert", "—— Other ——", "FloatButton"]);
   });
 
   it('puts exactly one component set on each component page', async () => {
@@ -1137,23 +1196,58 @@ describe('figma-plugin/code.js', () => {
     expect(label.characters).toBe('Button');
   });
 
-  it('binds every fill and stroke to a variable rather than baking a colour in', async () => {
+  it('wears a style where one exists and binds the variable where none does', async () => {
     const stub = createStub();
     await stub.run(buildBundle());
 
     const button = stub.componentSet('Button');
     const primary = button.children.find((child) => child.name === 'Type=Primary, Danger=False, Size=Middle, Disabled=False')!;
-    const bg = stub.variables.find((candidate) => candidate.name === 'button/primary/bg')!;
 
-    expect(primary.fills[0].boundVariables!.color).toEqual({ type: 'VARIABLE_ALIAS', id: bg.id });
+    // A primary button's surface is a colour the style sheet already names, so it wears the style
+    // rather than binding the variable underneath it.
+    expect(stub.styleName(primary.fillStyleId)).toBe('Color/Action/Primary/Bg');
+    expect(primary.fills).toEqual([]);
+
+    // Its label is Medium, and the ramp ships Regular and Bold — so there is no text style to
+    // wear, and the bound font size is what carries the size instead.
+    const label = primary.children.find((child) => child.name === 'Label')!;
+    expect(label.textStyleId).toBe('');
+    expect(label.boundFields.fontSize).toBe('button/base/font-size');
 
     const dashed = button.children.find((child) => child.name === 'Type=Dashed, Danger=False, Size=Middle, Disabled=False')!;
     expect(dashed.dashPattern).toEqual([4, 4]);
-    expect(dashed.strokes).toHaveLength(1);
+    expect(stub.styleName(dashed.strokeStyleId)).toBe('Color/Border/Default');
 
     const link = button.children.find((child) => child.name === 'Type=Link, Danger=False, Size=Middle, Disabled=False')!;
     expect(link.fills).toEqual([]);
     expect(link.strokes).toEqual([]);
+    expect(link.fillStyleId).toBe('');
+  });
+
+  it('never bakes a colour in: every paint is a style or a bound variable', async () => {
+    // The rule the style pass must not weaken. A literal colour with neither a style nor a
+    // binding is a value nothing can change from one place.
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const offenders: string[] = [];
+    for (const page of stub.pages) {
+      for (const set of page.children.filter((child) => child.type === 'COMPONENT_SET')) {
+        for (const variant of set.children) {
+          for (const node of [variant, ...variant.findAll(() => true)]) {
+            // An icon instance arrives already coloured by the component it instantiates.
+            if (node.type === 'INSTANCE' || node.type === 'VECTOR') continue;
+            if (node.fills.length > 0 && !node.fillStyleId && !(node.fills[0] as StubPaint).boundVariables) {
+              offenders.push(`${set.name}/${variant.name}/${node.name} fill`);
+            }
+            if (node.strokes.length > 0 && !node.strokeStyleId && !(node.strokes[0] as StubPaint).boundVariables) {
+              offenders.push(`${set.name}/${variant.name}/${node.name} stroke`);
+            }
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
   it('binds a component icon slot to the icon library, when the library is there', async () => {
@@ -1174,8 +1268,45 @@ describe('figma-plugin/code.js', () => {
 
     const swap = button.componentProperties!.Icon;
     expect(swap.type).toBe('INSTANCE_SWAP');
-    expect(swap.defaultValue).toBe(stub.iconComponent('Phosphor/24/plus').key);
+    // Unpublished, so the component has no key yet and the id is what names it.
+    expect(swap.defaultValue).toBe(stub.iconComponent('Phosphor/24/plus').id);
     expect(slot.componentPropertyReferences!.mainComponent).toMatch(/^Icon#/);
+  });
+
+  it('names a swap default by key once the file has one', async () => {
+    // A key survives the component being rebuilt and an id does not, so the key is preferred
+    // wherever it exists — the id is the fallback for the unpublished file, not the norm.
+    const stub = createStub({ published: true });
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    const icon = stub.iconComponent('Phosphor/24/plus');
+    expect(icon.key).not.toBe('');
+    expect(stub.componentSet('Button').componentProperties!.Icon.defaultValue).toBe(icon.key);
+  });
+
+  it('adds every swap property an unpublished file asks for', async () => {
+    // The whole crop failed on the first real import: an empty key is not a component, and Figma
+    // rejects it in terms of the property type rather than the value, so nothing pointed at the
+    // cause. Every set that declares a swap must come back with it.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    const { done } = await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    expect(done.warnings.join(' ')).not.toContain('incompatible with component property type');
+    for (const [set, property] of [
+      ['Button', 'Icon'],
+      ['Input', 'Prefix'],
+      ['Modal', 'Cancel'],
+      ['Modal', 'Confirm'],
+      ['Form', 'Control'],
+      ['Menu', 'Icon'],
+      ['Dropdown', 'Icon'],
+      ['Drawer', 'Submit'],
+      ['Popconfirm', 'Confirm']
+    ] as const) {
+      expect(Object.keys(stub.componentSet(set).componentProperties!), `${set}/${property}`).toContain(property);
+    }
   });
 
   it('nests one component inside another, built in dependency order', async () => {
@@ -1263,7 +1394,7 @@ describe('figma-plugin/code.js', () => {
     const button = stub.componentSet('Button');
     // Without an Icons Library in the file there is nothing to swap to, so the set declares the
     // two properties that still work and leaves the swap out rather than offering a dead control.
-    expect(Object.keys(button.componentProperties!)).toEqual(['Label', 'Show icon']);
+    expect(Object.keys(button.componentProperties!)).toEqual(['Label', 'Show icon', 'Loading']);
     expect(button.componentProperties!['Show icon'].defaultValue).toBe(false);
 
     const variant = button.children[0];
@@ -1296,10 +1427,10 @@ describe('figma-plugin/code.js', () => {
     bundle.replaceComponents = true;
     const { done } = await stub.run(bundle);
 
-    expect(done.log.join(' ')).toContain('Built 37 component sets');
+    expect(done.log.join(' ')).toContain('Built 58 component sets');
     // One set per page now, and the rebuilt one replaced the old rather than joining it.
     expect(page.children.filter((child) => child.type === 'COMPONENT_SET').map((set) => set.name)).toEqual(['Button']);
-    for (const name of ["Alert", "Avatar", "Badge", "Breadcrumb", "Card", "Checkbox", "Collapse", "Divider", "Drawer", "Dropdown", "Empty", "Form", "Input", "InputNumber", "Menu", "Message", "Modal", "Notification", "Pagination", "Popconfirm", "Progress", "Radio", "Result", "Segmented", "Select", "Skeleton", "Slider", "Spin", "Statistic", "Steps", "Switch", "Table", "Tabs", "Tag", "Timeline", "Tooltip"]) {
+    for (const name of ["Alert", "Anchor", "Avatar", "Badge", "Breadcrumb", "Calendar", "Card", "Carousel", "Cascader", "Checkbox", "Collapse", "Comment", "DatePicker", "Descriptions", "Divider", "Drawer", "Dropdown", "Empty", "FloatButton", "Form", "Image", "Input", "InputNumber", "List", "Menu", "Message", "Modal", "Notification", "PageHeader", "Pagination", "Popconfirm", "Popover", "Progress", "QRCode", "Radio", "Rate", "Result", "Segmented", "Select", "Skeleton", "Slider", "Spin", "Statistic", "Steps", "Switch", "Table", "Tabs", "Tag", "TimePicker", "Timeline", "Tooltip", "Tour", "Transfer", "Tree", "TreeSelect", "Typography", "Upload"]) {
       expect(stub.componentSet(name).name, name).toBe(name);
     }
   });

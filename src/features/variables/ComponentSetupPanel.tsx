@@ -11,6 +11,16 @@ interface ComponentTokenDefinition {
   /** Component tokens alias the consumable tier: Semantic or Brand. */
   source: 'Semantic' | 'Brand';
   target: string;
+  /**
+   * Why no component spec reaches for this one.
+   *
+   * Some values exist for prototyping and for code rather than for a variant — hover and pressed
+   * are interaction states, not props, and the review checklist rejects modelling them as variants.
+   * Others are spacing between *instances*, applied when a designer assembles a list or a tree out
+   * of the parts the library ships. Either way the token is real; what would be wrong is an
+   * orphan nobody meant, which is what this field exists to tell apart.
+   */
+  standalone?: string;
 }
 
 /**
@@ -22,25 +32,25 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
   // Button
   { name: 'button/primary/bg', description: 'Primary button background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/bg' },
   { name: 'button/primary/fg', description: 'Primary button label and icon.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/primary/fg' },
-  { name: 'button/primary/bg-hover', description: 'Primary button hover background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/hover' },
-  { name: 'button/primary/bg-pressed', description: 'Primary button pressed background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/pressed' },
+  { name: 'button/primary/bg-hover', description: 'Primary button hover background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/hover', standalone: 'Hover is an interaction state, not a prop — it exists for prototyping and for code.' },
+  { name: 'button/primary/bg-pressed', description: 'Primary button pressed background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/pressed', standalone: 'Pressed is an interaction state, not a prop.' },
   { name: 'button/primary/bg-disabled', description: 'Primary button disabled background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/disabled' },
   { name: 'button/secondary/bg', description: 'Secondary button background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/secondary/bg' },
   { name: 'button/secondary/fg', description: 'Secondary button label and icon.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/secondary/fg' },
   { name: 'button/danger/bg', description: 'Destructive button background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/danger/bg' },
   { name: 'button/danger/fg', description: 'Destructive button label and icon.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/danger/fg' },
-  { name: 'button/base/border-focus', description: 'Button focus ring colour.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/focus' },
+  { name: 'button/base/border-focus', description: 'Button focus ring colour.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/focus', standalone: 'The focus ring is drawn by the browser and by a prototype, never by a variant.' },
   { name: 'button/base/radius', description: 'Button corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
   { name: 'button/base/padding-x', description: 'Button horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
   { name: 'button/base/gap', description: 'Gap between button icon and label.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-xs' },
   { name: 'button/base/height', description: 'Button height.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/md' },
   { name: 'button/base/font-size', description: 'Button label size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
-  { name: 'button/base/border-width-focus', description: 'Button focus ring thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/focus' },
+  { name: 'button/base/border-width-focus', description: 'Button focus ring thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/focus', standalone: 'Thickness of that same focus ring.' },
 
   // Button types antd exposes that the base set did not cover: a bordered default, a text
   // button and a link button. Dashed reuses the default tokens and changes only the dash.
   { name: 'button/secondary/border', description: 'Default button border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/default' },
-  { name: 'button/text/bg', description: 'Text button background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/ghost/bg' },
+  { name: 'button/text/bg', description: 'Text button background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/ghost/bg', standalone: 'A text button has no fill at rest; this is what a prototype paints on hover.' },
   { name: 'button/text/fg', description: 'Text button label.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/ghost/fg' },
   { name: 'button/link/fg', description: 'Link button label.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/link' },
   { name: 'button/base/fg-disabled', description: 'Disabled button label, on every type.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
@@ -59,10 +69,10 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
 
   // Input
   { name: 'input/base/bg', description: 'Input background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/input/bg' },
-  { name: 'input/base/fg', description: 'Input value text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/input/fg' },
+  { name: 'input/base/fg', description: 'Input value text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/input/fg', standalone: 'The colour of a value that has been typed. The sample shows a placeholder.' },
   { name: 'input/base/fg-placeholder', description: 'Input placeholder text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/input/placeholder' },
   { name: 'input/base/border', description: 'Input border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/input/border' },
-  { name: 'input/base/border-focus', description: 'Focused input border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/input/focus' },
+  { name: 'input/base/border-focus', description: 'Focused input border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/input/focus', standalone: 'Focus is an interaction state, not a prop.' },
   { name: 'input/base/border-error', description: 'Invalid input border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/input/error' },
   { name: 'input/base/bg-disabled', description: 'Disabled input background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/input/disabled-bg' },
   { name: 'input/base/fg-disabled', description: 'Disabled input text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/input/disabled-fg' },
@@ -86,7 +96,7 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
 
   // Card
   { name: 'card/base/bg', description: 'Card background.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/raised' },
-  { name: 'card/base/fg', description: 'Card body text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'card/base/fg', description: 'Card body text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary', standalone: 'Superseded inside the component by fg-title and fg-body; kept as the role a card body text takes.' },
   { name: 'card/base/border', description: 'Card border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle' },
   { name: 'card/base/radius', description: 'Card corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/lg' },
   { name: 'card/base/padding', description: 'Card padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
@@ -210,8 +220,8 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
   // Avatar. A circle or a square holding an initial, an icon or an image.
   { name: 'avatar/base/bg', description: 'Avatar background when it holds an initial rather than an image.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/secondary/bg' },
   { name: 'avatar/base/fg', description: 'Avatar initial.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
-  { name: 'avatar/base/border', description: 'Avatar ring, used when avatars overlap.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/surface/default' },
-  { name: 'avatar/base/border-width', description: 'Avatar ring thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/emphasis' },
+  { name: 'avatar/base/border', description: 'Avatar ring, used when avatars overlap.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/surface/default', standalone: 'The ring an avatar wears only when avatars overlap, which is a composition.' },
+  { name: 'avatar/base/border-width', description: 'Avatar ring thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/emphasis', standalone: 'Thickness of that same ring.' },
   { name: 'avatar/base/radius', description: 'Corner radius of a square avatar.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
   { name: 'avatar/base/radius-circle', description: 'A circular avatar is fully rounded.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/pill' },
   { name: 'avatar/size-sm/size', description: 'Small avatar.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/sm' },
@@ -440,11 +450,11 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
 
   // Skeleton
   { name: 'skeleton/base/bg', description: 'A block standing in for content still loading.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/sunken' },
-  { name: 'skeleton/base/fg', description: 'The lighter sweep that runs across it.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/secondary/bg' },
+  { name: 'skeleton/base/fg', description: 'The lighter sweep that runs across it.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/secondary/bg', standalone: 'The lighter sweep, which is an animation rather than a state.' },
   { name: 'skeleton/base/radius', description: 'Skeleton block corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/sm' },
   { name: 'skeleton/base/radius-round', description: 'Skeleton avatar and button blocks are fully rounded.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/pill' },
   { name: 'skeleton/base/line-height', description: 'A skeleton line of text.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'space/component/padding-md' },
-  { name: 'skeleton/base/gap', description: 'Gap between skeleton lines.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm' },
+  { name: 'skeleton/base/gap', description: 'Gap between skeleton lines.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm', standalone: 'Gap between skeleton blocks, applied when a loading layout is assembled.' },
   { name: 'skeleton/base/avatar-size', description: 'A skeleton avatar.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/md' },
 
   // Modal. The footer holds real Button instances, so no button token is restated here.
@@ -462,7 +472,7 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
   { name: 'modal/base/font-size-body', description: 'Modal body size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
   { name: 'modal/base/icon-size', description: 'Modal close icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/md' },
   { name: 'modal/base/elevation', description: 'Modal elevation level.', scopes: ['EFFECT_FLOAT'], source: 'Semantic', target: 'elevation/surface/modal' },
-  { name: 'modal/base/scrim', description: 'The page behind a modal, dimmed.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/overlay' },
+  { name: 'modal/base/scrim', description: 'The page behind a modal, dimmed.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/overlay', standalone: 'The page behind a modal, which is not part of the modal.' },
 
   // Select. The field is an Input wearing a chevron, so only the chevron is new.
   { name: 'select/base/fg-arrow', description: 'The chevron at the end of a select.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
@@ -561,7 +571,240 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
   { name: 'dropdown/base/padding-y', description: 'Dropdown item vertical padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-sm' },
   { name: 'dropdown/base/gap', description: 'Gap between a dropdown icon and its label.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm' },
   { name: 'dropdown/base/font-size', description: 'Dropdown item label size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
-  { name: 'dropdown/base/icon-size', description: 'Dropdown icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' }
+  { name: 'dropdown/base/icon-size', description: 'Dropdown icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+
+  // DatePicker and TimePicker. Both are an Input wearing an icon, so only the icon is theirs.
+  { name: 'date-picker/base/fg-icon', description: 'The calendar at the end of a date field.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'date-picker/base/fg-icon-disabled', description: 'That calendar on a field nobody can open.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'date-picker/base/icon-size', description: 'Calendar box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+  { name: 'time-picker/base/fg-icon', description: 'The clock at the end of a time field.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'time-picker/base/fg-icon-disabled', description: 'That clock on a field nobody can open.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'time-picker/base/icon-size', description: 'Clock box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+
+  // Upload. The trigger is a real Button instance, so no button token is restated here.
+  { name: 'upload/base/bg', description: 'Drag-and-drop area.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/sunken' },
+  { name: 'upload/base/fg', description: 'What the drop area says.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'upload/base/fg-file', description: 'The name of a file already picked.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'upload/base/fg-error', description: 'The name of a file that would not go.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/status/danger/fg' },
+  { name: 'upload/base/border', description: 'The dashed edge of a drop area.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/default' },
+  { name: 'upload/base/border-width', description: 'Thickness of that edge.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
+  { name: 'upload/base/radius', description: 'Drop area corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
+  { name: 'upload/base/padding', description: 'Drop area padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-lg' },
+  { name: 'upload/base/gap', description: 'Gap between an upload icon and its text.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm' },
+  { name: 'upload/base/font-size', description: 'Upload text size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+  { name: 'upload/base/icon-size', description: 'Upload icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/md' },
+
+  // List. The set models one row; a list is assembled from instances of it.
+  { name: 'list/base/bg', description: 'List row.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'list/base/fg', description: 'Row title.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'list/base/fg-description', description: 'Row description.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'list/base/fg-action', description: 'Row action.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'list/base/border', description: 'Rule between rows.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle' },
+  { name: 'list/base/border-width', description: 'Thickness of that rule.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/divider' },
+  { name: 'list/base/padding-x', description: 'Row horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'list/base/padding-y', description: 'Row vertical padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-sm' },
+  { name: 'list/base/gap', description: 'Gap between a row avatar, its text and its action.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md' },
+  { name: 'list/base/gap-text', description: 'Gap between a row title and its description.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-xs' },
+  { name: 'list/base/font-size', description: 'Row title size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+  { name: 'list/base/font-size-description', description: 'Row description size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+  { name: 'list/base/icon-size', description: 'Row action box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+
+  // Descriptions. The set models one label-and-value pair.
+  { name: 'descriptions/base/bg', description: 'A pair, which is unfilled unless it is bordered.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'descriptions/base/fg', description: 'The value.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'descriptions/base/fg-label', description: 'What the value is of.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'descriptions/base/bg-label', description: 'The label cell of a bordered pair.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/sunken' },
+  { name: 'descriptions/base/border', description: 'Rule around a bordered pair.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle' },
+  { name: 'descriptions/base/border-width', description: 'Thickness of that rule.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/divider' },
+  { name: 'descriptions/base/padding-x', description: 'Pair horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'descriptions/base/padding-y', description: 'Pair vertical padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-sm' },
+  { name: 'descriptions/base/gap', description: 'Gap between a label and its value.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-xs' },
+  { name: 'descriptions/base/font-size', description: 'Pair text size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+
+  // Popover. A tooltip with room for a title and a body, so it sits on a raised surface rather
+  // than the inverted one a tooltip uses.
+  { name: 'popover/base/bg', description: 'Popover bubble.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/raised' },
+  { name: 'popover/base/fg', description: 'Popover title.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'popover/base/fg-body', description: 'Popover body.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'popover/base/border', description: 'Rule under a popover title.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle', standalone: 'The rule under a popover title, drawn when the body is long enough to want one.' },
+  { name: 'popover/base/border-width', description: 'Thickness of that rule.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/divider', standalone: 'Thickness of that same rule.' },
+  { name: 'popover/base/radius', description: 'Popover corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
+  { name: 'popover/base/padding', description: 'Popover padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'popover/base/gap', description: 'Gap between a popover title and its body.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm' },
+  { name: 'popover/base/arrow-size', description: 'Popover arrow.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'space/component/padding-sm' },
+  { name: 'popover/base/font-size-title', description: 'Popover title size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+  { name: 'popover/base/font-size-body', description: 'Popover body size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+  { name: 'popover/base/elevation', description: 'Popover elevation level.', scopes: ['EFFECT_FLOAT'], source: 'Semantic', target: 'elevation/surface/overlay' },
+
+  // Rate
+  { name: 'rate/base/fg', description: 'A star already given.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/status/warning/fg' },
+  { name: 'rate/base/fg-empty', description: 'A star not yet given.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/border/strong' },
+  { name: 'rate/base/fg-disabled', description: 'A star nobody can give.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'rate/base/gap', description: 'Gap between stars.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-xs', standalone: 'Gap between stars, applied when a rating is assembled from them.' },
+  { name: 'rate/base/icon-size', description: 'Star box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/md' },
+
+  // Cascader and TreeSelect. Both are a Select by another name, so only the chevron is theirs.
+  { name: 'cascader/base/fg-icon', description: 'The chevron at the end of a cascader.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'cascader/base/fg-icon-disabled', description: 'That chevron on a cascader nobody can open.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'cascader/base/icon-size', description: 'Chevron box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+  { name: 'tree-select/base/fg-icon', description: 'The chevron at the end of a tree select.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'tree-select/base/fg-icon-disabled', description: 'That chevron on a tree select nobody can open.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'tree-select/base/icon-size', description: 'Chevron box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+
+  // Tree. The set models one node; a tree is assembled from instances of it, indented.
+  { name: 'tree/base/bg', description: 'Resting tree node.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'tree/base/fg', description: 'Node label.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'tree/selected/bg', description: 'The node you are on.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/selection/bg' },
+  { name: 'tree/selected/fg', description: 'Label of the node you are on.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/selection/fg' },
+  { name: 'tree/base/fg-disabled', description: 'Label of a node that cannot be picked.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'tree/base/radius', description: 'Node corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/sm' },
+  { name: 'tree/base/padding-x', description: 'Node horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-sm' },
+  { name: 'tree/base/padding-y', description: 'Node vertical padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-xs' },
+  { name: 'tree/base/gap', description: 'Gap between a chevron, a checkbox and a label.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm' },
+  { name: 'tree/base/indent', description: 'How far a child sits in from its parent.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-lg', standalone: 'How far a child sits in from its parent, applied when a tree is assembled.' },
+  { name: 'tree/base/font-size', description: 'Node label size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+  { name: 'tree/base/icon-size', description: 'Chevron box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm' },
+
+  // Anchor. The set models one link; a rail is assembled from instances of it.
+  { name: 'anchor/base/fg', description: 'A section you are not in.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'anchor/active/fg', description: 'The section you are in.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/primary/bg' },
+  { name: 'anchor/base/rail', description: 'The line the links hang off.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/border/subtle' },
+  { name: 'anchor/active/rail', description: 'That line beside the section you are in.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/bg' },
+  { name: 'anchor/base/rail-width', description: 'Rail thickness.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'border-width/component/emphasis' },
+  { name: 'anchor/base/padding-x', description: 'Link horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'anchor/base/padding-y', description: 'Link vertical padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-xs' },
+  { name: 'anchor/base/font-size', description: 'Link size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+
+  // Typography. The text styles carry size and leading; these carry what the text means.
+  { name: 'typography/base/fg', description: 'Ordinary running text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'typography/secondary/fg', description: 'Text that matters less than what is around it.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'typography/success/fg', description: 'Text that reports something went well.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/status/success/fg' },
+  { name: 'typography/warning/fg', description: 'Text worth pausing over.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/status/warning/fg' },
+  { name: 'typography/danger/fg', description: 'Text that reports something went wrong.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/status/danger/fg' },
+  { name: 'typography/disabled/fg', description: 'Text that is there but not in play.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'typography/link/fg', description: 'Text you can follow.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/link' },
+  { name: 'typography/base/font-size', description: 'Running text size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+
+  // FloatButton. A button that floats over the page rather than sitting in it.
+  { name: 'float-button/base/bg', description: 'Resting float button.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/raised' },
+  { name: 'float-button/base/fg', description: 'Resting float button icon.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'float-button/primary/bg', description: 'A float button that is the main thing to do.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/bg' },
+  { name: 'float-button/primary/fg', description: 'Its icon.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/primary/fg' },
+  { name: 'float-button/base/radius', description: 'A round float button.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/pill' },
+  { name: 'float-button/base/radius-square', description: 'A square one.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
+  { name: 'float-button/base/size', description: 'Float button diameter.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/lg' },
+  { name: 'float-button/base/icon-size', description: 'Float button icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/md' },
+  { name: 'float-button/base/elevation', description: 'Float button elevation level.', scopes: ['EFFECT_FLOAT'], source: 'Semantic', target: 'elevation/surface/overlay' },
+
+  // Calendar. The set models one day; a month is assembled from instances of it.
+  { name: 'calendar/base/bg', description: 'A day you have not picked.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'calendar/base/fg', description: 'The date of such a day.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'calendar/selected/bg', description: 'The day you picked.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/bg' },
+  { name: 'calendar/selected/fg', description: 'Its date.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/action/primary/fg' },
+  { name: 'calendar/base/fg-outside', description: 'A day belonging to the month either side.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'calendar/base/border-today', description: 'The ring that marks today.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/action/primary/bg' },
+  { name: 'calendar/base/border-width', description: 'Thickness of that ring.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
+  { name: 'calendar/base/radius', description: 'Day corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/sm' },
+  { name: 'calendar/base/size', description: 'A day, which is square.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/sm' },
+  { name: 'calendar/base/font-size', description: 'Date size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+
+  // Carousel. The set models one dot; the run of them says how many slides there are.
+  { name: 'carousel/base/dot', description: 'A slide you are not on.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/border/strong' },
+  { name: 'carousel/active/dot', description: 'The slide you are on.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/bg' },
+  { name: 'carousel/base/dot-height', description: 'Dot thickness.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'space/component/padding-xs' },
+  { name: 'carousel/base/radius', description: 'A dot is fully rounded.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/pill' },
+  { name: 'carousel/base/gap', description: 'Gap between dots.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-xs', standalone: 'Gap between dots, applied when the run of them is assembled.' },
+
+  // Image
+  { name: 'image/base/bg', description: 'The box an image will fill.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/sunken' },
+  { name: 'image/base/fg', description: 'What stands in for it meanwhile.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'image/base/fg-error', description: 'What stands in for an image that will not come.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/status/danger/fg' },
+  { name: 'image/base/radius', description: 'Image corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
+  { name: 'image/base/icon-size', description: 'Stand-in icon box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/control/lg' },
+
+  // QRCode
+  { name: 'qrcode/base/bg', description: 'The square a code is drawn in.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'qrcode/base/fg', description: 'The code itself.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'qrcode/base/bg-mask', description: 'What covers a code that has gone stale.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/overlay' },
+  { name: 'qrcode/base/fg-mask', description: 'What that cover says.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/inverse' },
+  { name: 'qrcode/base/border', description: 'Rule around the code.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle' },
+  { name: 'qrcode/base/border-width', description: 'Thickness of that rule.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
+  { name: 'qrcode/base/radius', description: 'Code corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
+  { name: 'qrcode/base/padding', description: 'Quiet zone around the code.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-sm' },
+  { name: 'qrcode/base/gap', description: 'Gap between the cover text and its action.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm' },
+  { name: 'qrcode/base/font-size', description: 'Cover text size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+  { name: 'qrcode/base/icon-size', description: 'Cover action box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/md' },
+
+  // PageHeader. The actions are real Button instances.
+  { name: 'page-header/base/bg', description: 'Page header surface.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'page-header/base/fg', description: 'Page title.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'page-header/base/fg-subtitle', description: 'What the page is about.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'page-header/base/fg-back', description: 'The way back.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'page-header/base/border', description: 'Rule under the header.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle' },
+  { name: 'page-header/base/border-width', description: 'Thickness of that rule.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/divider' },
+  { name: 'page-header/base/padding-x', description: 'Header horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-lg' },
+  { name: 'page-header/base/padding-y', description: 'Header vertical padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'page-header/base/gap', description: 'Gap between the way back, the title and the actions.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md' },
+  { name: 'page-header/base/font-size-title', description: 'Page title size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/heading/sm' },
+  { name: 'page-header/base/font-size-subtitle', description: 'Subtitle size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+  { name: 'page-header/base/icon-size', description: 'Back arrow box.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/md' },
+
+  // Tour. A popover that walks someone through the page, with real Buttons in it.
+  { name: 'tour/base/bg', description: 'Tour card.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/raised' },
+  { name: 'tour/base/fg', description: 'Tour title.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'tour/base/fg-body', description: 'Tour body.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'tour/base/fg-step', description: 'Which stop of how many.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'tour/base/radius', description: 'Tour card corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/lg' },
+  { name: 'tour/base/padding', description: 'Tour card padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'tour/base/gap', description: 'Gap between a tour title, its body and its actions.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md' },
+  { name: 'tour/base/font-size-title', description: 'Tour title size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/lg' },
+  { name: 'tour/base/font-size-body', description: 'Tour body size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+  { name: 'tour/base/elevation', description: 'Tour card elevation level.', scopes: ['EFFECT_FLOAT'], source: 'Semantic', target: 'elevation/surface/modal' },
+
+  // Comment. The avatar is a real Avatar instance.
+  { name: 'comment/base/bg', description: 'A comment, which sits on the page rather than in a box.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'comment/base/fg', description: 'What was said.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'comment/base/fg-author', description: 'Who said it.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'comment/base/fg-meta', description: 'When.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'comment/base/fg-action', description: 'What you can do about it.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/link' },
+  { name: 'comment/base/gap', description: 'Gap between the avatar and what was said.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md' },
+  { name: 'comment/base/gap-text', description: 'Gap between the author line, the body and the actions.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-xs' },
+  { name: 'comment/base/font-size', description: 'Comment body size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+  { name: 'comment/base/font-size-meta', description: 'Author line size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+
+  // Transfer. Two panels with real Buttons between them.
+  { name: 'transfer/base/bg', description: 'A transfer panel.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'transfer/base/fg', description: 'A row in it.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+  { name: 'transfer/header/bg', description: 'The panel header.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/sunken' },
+  { name: 'transfer/header/fg', description: 'What the header says.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'transfer/base/border', description: 'Panel border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/default' },
+  { name: 'transfer/base/border-width', description: 'Panel border thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
+  { name: 'transfer/base/radius', description: 'Panel corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
+  { name: 'transfer/base/padding-x', description: 'Row horizontal padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'transfer/base/padding-y', description: 'Row vertical padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-sm' },
+  { name: 'transfer/base/gap', description: 'Gap between the two panels and the buttons between them.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md' },
+  { name: 'transfer/base/font-size', description: 'Row text size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+
+  // Props the components were missing. antd exposes each of these, and a set that leaves one out
+  // is a set a designer has to fake.
+  { name: 'switch/base/fg', description: 'The word a switch carries inside its track.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/inverse' },
+  { name: 'switch/base/font-size', description: 'Size of that word.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+  { name: 'switch/base/padding-x', description: 'Room for it beside the thumb.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-xs' },
+  { name: 'card/base/fg-extra', description: 'The link a card carries in its top corner.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/link' },
+  { name: 'card/base/font-size-extra', description: 'Size of that link.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+  { name: 'input/base/fg-suffix', description: 'The affix at the end of a field — a clear button, a unit, a count.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/placeholder' },
+
+  // A card tab is a tab in a box rather than a tab under a rule, which needs a surface of its own.
+  { name: 'tabs/card/bg', description: 'A resting card tab.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/sunken' },
+  { name: 'tabs/card/fg', description: 'Its label.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'tabs/card/bg-selected', description: 'The card tab you are on, which reads as part of the panel below it.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'tabs/card/border', description: 'Card tab border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle' },
+  { name: 'tabs/card/border-width', description: 'Its thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
+  { name: 'tabs/card/radius', description: 'Card tab corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/sm' },
+
+  // A vertical stepper runs its connector down rather than across.
+  { name: 'steps/base/connector-width', description: 'Connector thickness when a stepper runs downwards.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'border-width/component/default' },
+  { name: 'steps/base/connector-length', description: 'How far a vertical connector reaches to the next step.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'space/component/padding-lg' }
 ];
 
 const COMPONENT_MODE = { id: 'default', name: 'Default' };
