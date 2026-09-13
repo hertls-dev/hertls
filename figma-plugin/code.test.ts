@@ -258,14 +258,47 @@ function createStub({
       findChildren(predicate: (candidate: StubNode) => boolean) {
         return this.children.filter(predicate);
       },
+      findAll(predicate: (candidate: StubNode) => boolean) {
+        const out: StubNode[] = [];
+        const walk = (node: StubNode) => {
+          for (const child of node.children) {
+            if (predicate(child)) out.push(child);
+            walk(child);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      rescale(factor: number) {
+        this.width *= factor;
+        this.height *= factor;
+      },
       async loadAsync() {}
+    };
+
+    /**
+     * Figma's real rule, which the looser "needs auto layout" check used to let through: FILL is
+     * about the *parent*, HUG is about the node. Modelling only the node is how a whole release
+     * of Alerts shipped with their content frame unsized.
+     */
+    const guardSizing = (value: string) => {
+      if (value === 'FILL') {
+        const parent = node.parent;
+        if (!parent || !parent.layoutMode || parent.layoutMode === 'NONE') {
+          throw new Error('in set_layoutSizingHorizontal: FILL can only be set on children of auto-layout frames');
+        }
+        return;
+      }
+      if (value === 'HUG' && node.type !== 'TEXT' && node.layoutMode === 'NONE') {
+        throw new Error('HUG can only be set on auto-layout frames or text children of auto-layout frames');
+      }
     };
 
     Object.defineProperty(node, 'layoutSizingHorizontal', {
       configurable: true,
       get: () => (node as unknown as { _h?: string })._h,
       set(value: string) {
-        if (node.type !== 'TEXT' && node.layoutMode === 'NONE') throw new Error('sizing needs auto layout');
+        guardSizing(value);
         (node as unknown as { _h?: string })._h = value;
       }
     });
@@ -273,7 +306,7 @@ function createStub({
       configurable: true,
       get: () => (node as unknown as { _v?: string })._v,
       set(value: string) {
-        if (node.type !== 'TEXT' && node.layoutMode === 'NONE') throw new Error('sizing needs auto layout');
+        guardSizing(value);
         (node as unknown as { _v?: string })._v = value;
       }
     });
@@ -333,6 +366,28 @@ function createStub({
     createFrame: () => createNode('FRAME'),
     createText: () => createNode('TEXT'),
     createComponent: () => createNode('COMPONENT'),
+    createNodeFromSvg: (svg: string) => {
+      // Enough of Figma's parser to hold the contract that matters: a wrapper sized to its
+      // viewBox, one child per shape, and a throw on markup that would draw nothing.
+      const viewBox = /viewBox="0 0 (\d+) (\d+)"/.exec(svg);
+      if (!viewBox) throw new Error('svg has no viewBox');
+      const shapes = svg.match(/<(path|circle|rect|line|polyline|polygon|ellipse)\b/g) || [];
+      if (shapes.length === 0) throw new Error('svg has no shapes');
+      const frame = createNode('FRAME');
+      frame.width = Number(viewBox[1]);
+      frame.height = Number(viewBox[2]);
+      // Figma hands the root `fill` to the wrapper as well as to the shapes, which is what makes
+      // painting the wrapper a real risk rather than a hypothetical one.
+      if (!svg.includes('fill="none"')) frame.fills = [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }];
+      for (const shape of shapes) {
+        const vector = createNode('VECTOR');
+        vector.name = shape.slice(1);
+        vector.fills = svg.includes('fill="none"') ? [] : [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }];
+        vector.strokes = svg.includes('stroke="#000000"') ? [{ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }] : [];
+        frame.appendChild(vector);
+      }
+      return frame;
+    },
     createPage: () => {
       const page = createNode('PAGE');
       pages.push(page);
@@ -697,14 +752,35 @@ describe('figma-plugin/code.js', () => {
     const page = stub.pages.find((candidate) => candidate.name === 'Icons Library')!;
     expect(page).toBeDefined();
 
+    // One group per size, because the system draws icons at 16 and at 24.
     const frames = page.children.filter((child) => child.type === 'FRAME');
-    expect(frames.map((frame) => frame.name)).toEqual(['Phosphor — Phosphor']);
+    expect(frames.map((frame) => frame.name)).toEqual([
+      'Phosphor · 16 — Phosphor',
+      'Phosphor · 24 — Phosphor'
+    ]);
 
     const components = frames[0].children.filter((child) => child.type === 'COMPONENT');
     expect(components).toHaveLength(iconCount('phosphor'));
     // The slash is what gives the assets panel its folders.
-    expect(components.map((component) => component.name)).toContain('Phosphor/house');
+    expect(components.map((component) => component.name)).toContain('Phosphor/16/house');
+    expect(frames[1].children.map((component) => component.name)).toContain('Phosphor/24/house');
     expect(done.log.join(' ')).toContain('on the "Icons Library" page');
+  });
+
+  it('sizes each icon through the size token rather than a literal', async () => {
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library')!;
+    const small = page.children[0].children[0];
+    const large = page.children[1].children[0];
+    expect(small.boundFields.width).toBe('size/icon/sm');
+    expect(large.boundFields.width).toBe('size/icon/lg');
+
+    // And the artwork is scaled to the box, not left at its 256px viewBox.
+    expect(small.children[0].width).toBeCloseTo(16, 5);
+    expect(large.children[0].width).toBeCloseTo(24, 5);
   });
 
   it('lands on the same page name the studio declares, even without one in the file', async () => {
@@ -761,16 +837,40 @@ describe('figma-plugin/code.js', () => {
     expect(icons.sets.map((set) => set.selected)).toEqual([true, false]);
   });
 
-  it('skips an icon set whose font is not installed, naming what to install', async () => {
-    // Tofu on 1,530 components is worse than an empty page and a sentence saying why.
+  it('draws the icons on a machine with neither icon font installed', async () => {
+    // The reason the artwork travels as geometry rather than as codepoints: a setup step between
+    // a designer and their icons is a step that does not happen, and skipping it used to produce
+    // an empty page and a warning instead of icons.
     const stub = createStub({ availableFonts: ['Inter', 'Poppins'] });
     const bundle = await buildBundleWithIcons();
-    const { error, done } = await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+    const { error, done } = await stub.run({ ...bundle, importIcons: true, iconSets: ['lucide'] });
 
     expect(error).toBeUndefined();
-    expect(done.warnings.join(' ')).toContain('@phosphor-icons/web@2.1.2');
-    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library');
-    expect(page ? page.children.filter((child) => child.type === 'FRAME') : []).toHaveLength(0);
+    expect(done.warnings.join(' ')).not.toContain('lucide');
+    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library')!;
+    expect(page.children.filter((child) => child.type === 'FRAME')).toHaveLength(2);
+    expect(page.children[0].children.length).toBe(iconCount('lucide'));
+  });
+
+  it('keeps a stroked set stroked and a filled set filled', async () => {
+    // Lucide draws with strokes and no fill; handing Figma bare paths would have drawn nothing.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['lucide', 'phosphor'] });
+
+    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library')!;
+    const byName = (name: string) => page.children.find((child) => child.name.startsWith(name))!;
+    const lucideShape = byName('Lucide · 16').children[0].children[0].children[0];
+    const phosphorShape = byName('Phosphor · 16').children[0].children[0].children[0];
+
+    expect(lucideShape.strokes).toHaveLength(1);
+    expect(lucideShape.fills).toHaveLength(0);
+    expect(phosphorShape.fills).toHaveLength(1);
+    expect(phosphorShape.boundFields).toBeDefined();
+
+    // And the wrapper frame stays unpainted, or every filled icon sits on a solid square.
+    const wrapper = byName('Phosphor · 16').children[0].children[0];
+    expect(wrapper.fills).toHaveLength(0);
   });
 
   it('applies the rest of a text style when the font is missing, and says so', async () => {
@@ -796,6 +896,31 @@ describe('figma-plugin/code.js', () => {
     expect(sets.map((set) => set.name)).toEqual(['Button', 'Input', 'Card', 'Tag', 'Switch', 'Checkbox', 'Radio', 'Alert']);
     expect(sets.map((set) => set.children.length)).toEqual([60, 12, 4, 24, 8, 6, 4, 16]);
     expect(done.log.join(' ')).toContain('Built 8 component sets');
+  });
+
+  it('spreads a set into a grid instead of stacking every variant on one spot', async () => {
+    // combineAsVariants leaves all 60 variants at 0,0 unless the set is told to lay them out.
+    const stub = createStub();
+    await stub.run(buildBundle());
+    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    const button = page.children.find((child) => child.name === 'Button')!;
+
+    expect(button.layoutMode).toBe('HORIZONTAL');
+    expect(button.layoutWrap).toBe('WRAP');
+    expect(button.paddingLeft).toBeGreaterThan(0);
+  });
+
+  it('sizes a nested FILL frame, which needs its parent to exist first', async () => {
+    // Alert's content frame fills the row. Setting that before the append made Figma reject it,
+    // and the alert shipped with an unsized content frame and a warning nobody could act on.
+    const stub = createStub();
+    const { done } = await stub.run(buildBundle());
+    expect(done.warnings.join(' ')).not.toContain('Could not set sizing');
+
+    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    const alert = page.children.find((child) => child.name === 'Alert')!;
+    const content = alert.children[0].children.find((child) => child.name === 'Content')!;
+    expect(content.layoutSizingHorizontal).toBe('FILL');
   });
 
   it('names each variant the way Figma parses axes', () => {

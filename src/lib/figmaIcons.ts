@@ -6,7 +6,7 @@ import {
   findIconWeight,
   ICON_SETS,
   iconFamilyVariable,
-  loadIconGlyphs
+  loadIconArtwork
 } from '../features/variables/IconLibraryEditor';
 
 /**
@@ -20,9 +20,10 @@ import {
  * It also travels alone: `icons.json` needs no manifest, because it creates a page rather than
  * variables. Choosing an icon set after the system is already in Figma is the ordinary case.
  *
- * What it carries is glyph data — a name and the codepoint that draws it. The plugin renders each
- * one as a text node in the set's family, which is the whole reason both shipped sets are icon
- * *fonts*: an SVG bundle could neither travel as a Figma variable nor be drawn from a codepoint.
+ * What it carries is geometry — the markup inside each icon's `<svg>`, plus the wrapper attributes
+ * that make it draw. Vectors rather than glyphs, so the page builds on any machine: asking a
+ * designer to install two fonts before they can see an icon is a setup step that will be skipped,
+ * and skipping it produced an empty page and a warning rather than icons.
  */
 
 export const ICONS_EXPORT_FILENAME = 'icons.json';
@@ -43,13 +44,39 @@ export interface IconsExportSet {
   selected: boolean;
   /** The Scale primitive holding this family, present only for an adopted set. */
   familyVariable: string | null;
-  icons: Array<{ name: string; codepoint: string }>;
+  /**
+   * Where the geometry came from. Phosphor ships its artwork in `@phosphor-icons/core` and its
+   * font in `@phosphor-icons/web`; reporting one version for both would misstate provenance.
+   */
+  artworkPackage: string;
+  artworkVersion: string;
+  /** Attributes for the `<svg>` the plugin wraps each icon's markup in. */
+  svgAttributes: string;
+  icons: Array<{ name: string; markup: string }>;
 }
 
 export interface FigmaIconsExport {
   format: 'hertls.figma-icons/1';
   page: string;
   sets: IconsExportSet[];
+}
+
+/**
+ * Figma needs the attributes the source `<svg>` carried, not just its children: Lucide's shapes are
+ * strokes with no fill, and handing `createNodeFromSvg` bare paths would draw nothing at all.
+ */
+function svgAttributesFor(artwork: { viewBox: string; render: string; strokeWidth?: number }): string {
+  if (artwork.render === 'stroke') {
+    return [
+      `viewBox="${artwork.viewBox}"`,
+      'fill="none"',
+      'stroke="#000000"',
+      `stroke-width="${artwork.strokeWidth ?? 2}"`,
+      'stroke-linecap="round"',
+      'stroke-linejoin="round"'
+    ].join(' ');
+  }
+  return `viewBox="${artwork.viewBox}" fill="#000000"`;
 }
 
 export async function buildIconsExport(library: TokenLibrary): Promise<FigmaIconsExport> {
@@ -62,10 +89,10 @@ export async function buildIconsExport(library: TokenLibrary): Promise<FigmaIcon
       ICON_SETS.map(async (candidate) => {
         const set = findIconSet(candidate.id);
         const choice = adopted.get(set.id);
-        // An unadopted set still needs a family to be drawn in, so it falls back to the weight the
+        // An unadopted set still needs a weight to be drawn at, so it falls back to the one the
         // set itself calls default rather than to nothing.
         const weight = findIconWeight(set, choice?.weight ?? set.defaultWeight);
-        const glyphs = await loadIconGlyphs(set.id);
+        const artwork = await loadIconArtwork(set.id, weight.id);
 
         return {
           id: set.id,
@@ -78,9 +105,12 @@ export async function buildIconsExport(library: TokenLibrary): Promise<FigmaIcon
           repository: set.repository,
           selected: Boolean(choice),
           familyVariable: choice ? iconFamilyVariable(set.id) : null,
-          icons: Object.keys(glyphs)
+          artworkPackage: artwork.package,
+          artworkVersion: artwork.version,
+          svgAttributes: svgAttributesFor(artwork),
+          icons: Object.keys(artwork.icons)
             .sort()
-            .map((name) => ({ name, codepoint: glyphs[name] }))
+            .map((name) => ({ name, markup: artwork.icons[name] }))
         };
       })
     )

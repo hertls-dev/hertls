@@ -49,23 +49,29 @@ Icons, from `icons.json`, onto a page named **Icons Library** (created if absent
 import dialog asks for it**:
 
 - The dialog shows a *Build the Icons Library page* switch and a checkbox per set, each labelled
-  with how many components it would create and which font it needs. Nothing is built unless the
-  switch is on, because a set is thousands of components and the person who should weigh that is
-  the one looking at the file
+  with how many components it would create. Nothing is built unless the switch is on, because a set
+  is thousands of components and the person who should weigh that is the one looking at the file
 - The boxes arrive pre-ticked on what the studio adopted, but every export carries *both* sets, so
   a set nobody picked can still be built later without going back to the studio
-- One component per glyph, named `Phosphor/house` — the slash is what gives the Figma assets panel
-  its folders, so a set arrives as one browsable group rather than 1,530 loose components
-- Each component is a 24px box holding a text node set in the icon font, so the glyph is real type
-  rather than an outline: recolouring it is a fill change, and its fill binds `color/content/primary`
-  when that variable is in the file
-- **The font has to be installed locally.** Without it the set is skipped and the warning names the
-  package to install, rather than filling a page with tofu
+- One component per icon **at each of the system's icon sizes**, 16 and 24, each sized by
+  `size/icon/sm` and `size/icon/lg` rather than by a literal — so retuning the token moves every
+  icon at once. Named `Phosphor/16/house`, because a slash is what gives the Figma assets panel its
+  folders
+- The icons are drawn as **vectors from the sets' own artwork**, not as type. Rendering them as
+  glyphs meant the icon font had to be installed locally first, and a setup step between a designer
+  and their icons is a step that does not happen — what happened instead was an empty page and a
+  warning. Nothing needs installing now
+- Lucide is stroked and Phosphor is filled, so each set carries the `<svg>` attributes it is drawn
+  with; handing Figma bare paths would have drawn nothing at all
 
 `icons.json` is also a complete run on its own: drop just that one file — the switch ticks itself,
 since an icons-only drop can only mean one thing — and the page is built without a single variable
 being touched. That is the ordinary case rather than the exception: the icon set is usually chosen
 after the system is already in Figma, which is what **Download icons only** in the studio is for.
+
+The `icon-family/*` variables are a separate matter from the page: they name the icon *font* for
+code that consumes the design system, and Figma will say it cannot load that font. That warning is
+about the token, not about the icons on the page.
 
 ### What styles cannot carry
 

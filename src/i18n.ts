@@ -74,7 +74,7 @@ export const translations = {
           'Tick as many icon sets as the system uses, or none at all. Both ship as icon fonts, so each choice is a font family — a Figma STRING variable scoped to FONT_FAMILY. The first set ticked is what icon-family/default resolves to.',
         previewLabel: 'sample icons',
         countLabel: 'icons',
-        note: 'Phosphor registers a separate family per weight, so the weight is part of the family name. Ticking a set here creates its token; whether Figma also gets a page of icon components is a switch in the import dialog.',
+        note: 'Phosphor registers a separate family per weight, so the weight is part of the family name. Ticking a set here creates its token; whether Figma also gets a page of icon components is a switch in the import dialog. The page draws vectors, so no font install is needed.',
         emptyNote: 'No icon set chosen, so the library carries no icon token. Both sets still travel in every export, so you can build the "Icons Library" page from the import dialog anyway, and adopt a set here later.'
       },
       title: '1. Variables Manager',
@@ -395,7 +395,7 @@ export const translations = {
           '按需勾选图标库，可多选，也可以一个都不选。两个库都以字体图标形式发布，所以每个选择本质上是一个字体名——一个 scope 为 FONT_FAMILY 的 Figma STRING 变量。第一个勾选的库就是 icon-family/default 指向的那个。',
         previewLabel: '示例图标',
         countLabel: '个图标',
-        note: 'Phosphor 每个字重是独立的字体名，所以字重包含在字体名里。在这里勾选只决定生成哪些 token；要不要在 Figma 里再建一页图标组件，是导入对话框里的开关。',
+        note: 'Phosphor 每个字重是独立的字体名，所以字重包含在字体名里。在这里勾选只决定生成哪些 token；要不要在 Figma 里再建一页图标组件，是导入对话框里的开关。该页画的是矢量，无需安装字体。',
         emptyNote: '当前没有选图标库，所以库里不会有图标 token。但两个库在每次导出里都会带上，所以照样可以在导入对话框里建出「Icons Library」页，之后再回来勾选采用哪个。'
       },
       title: '1. Variables 管理',

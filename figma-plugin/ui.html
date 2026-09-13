@@ -226,8 +226,9 @@
           // Pre-ticked on what the studio adopted, but still the operator's call.
           box.checked = set.selected === true;
           row.appendChild(box);
+          const count = (set.icons || []).length;
           row.appendChild(
-            document.createTextNode(set.name + ' — ' + (set.icons || []).length + ' components, needs the "' + set.family + '" font')
+            document.createTextNode(set.name + ' — ' + count + ' icons at 16 and 24px = ' + count * 2 + ' components')
           );
           list.appendChild(row);
         }

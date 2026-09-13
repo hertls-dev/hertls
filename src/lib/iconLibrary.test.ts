@@ -9,8 +9,7 @@ import {
   ICON_SETS,
   iconCount,
   iconFamilyVariable,
-  loadIconCatalogue,
-  loadIconGlyphs,
+  loadIconArtwork,
   resolveIconFamily,
   type IconLibrarySelection
 } from '../features/variables/IconLibraryEditor';
@@ -93,32 +92,43 @@ describe('choosing none, one or several icon sets', () => {
   });
 });
 
-describe('the icon catalogue', () => {
-  it.each(ICON_SETS)('was built from the version $name is pinned to', async (set) => {
-    // The token records a family, so a catalogue built from another version would name glyphs
-    // the installed font draws differently.
-    const catalogue = await loadIconCatalogue();
-    expect(catalogue[set.id]?.version).toBe(set.version);
+describe('the icon artwork', () => {
+  const EVERY_ARTWORK = ICON_SETS.flatMap((set) => set.weights.map((weight) => [set, weight] as const));
+
+  it.each(EVERY_ARTWORK)('ships $0.name at every weight it offers, here %s', async (set, weight) => {
+    // A weight the panel offers but the artwork lacks would draw the wrong icon, silently.
+    const artwork = await loadIconArtwork(set.id, weight.id);
+    expect(artwork.set).toBe(set.id);
+    expect(artwork.weight).toBe(weight.id);
+    expect(Object.keys(artwork.icons)).toHaveLength(set.iconCount);
   });
 
-  it.each(ICON_SETS)('has exactly the $name icon count the panel states', async (set) => {
-    // The count is stated on the set so the panel need not pull in 100KB of glyph data to show it.
-    const glyphs = await loadIconGlyphs(set.id);
-    expect(Object.keys(glyphs)).toHaveLength(set.iconCount);
+  it.each(ICON_SETS)('matches the $name count the panel states without loading the artwork', (set) => {
     expect(iconCount(set.id)).toBe(set.iconCount);
   });
 
-  it.each(ICON_SETS)('gives $name a codepoint for every icon it lists', async (set) => {
-    const glyphs = await loadIconGlyphs(set.id);
-    for (const [name, codepoint] of Object.entries(glyphs)) {
+  it.each(ICON_SETS)('gives $name drawable markup for every icon', async (set) => {
+    const artwork = await loadIconArtwork(set.id, set.defaultWeight);
+    for (const [name, markup] of Object.entries(artwork.icons)) {
       expect(name, `${set.id}/${name}`).toMatch(/^[a-z0-9-]+$/);
-      expect(codepoint, `${set.id}/${name}`).toMatch(/^[0-9a-f]{4,5}$/);
+      // Bare path data would have dropped every Lucide icon drawn with a circle, line or rect.
+      expect(markup, `${set.id}/${name}`).toMatch(/^<(path|circle|rect|line|polyline|polygon|ellipse)\b/);
     }
   });
 
-  it.each(ICON_SETS)('has every $name preview icon in the catalogue', async (set) => {
-    const glyphs = await loadIconGlyphs(set.id);
-    for (const icon of set.sample) expect(glyphs[icon], `${set.id}/${icon}`).toBeTruthy();
+  it.each(ICON_SETS)('has every $name preview icon in the artwork', async (set) => {
+    const artwork = await loadIconArtwork(set.id, set.defaultWeight);
+    for (const icon of set.sample) expect(artwork.icons[icon], `${set.id}/${icon}`).toBeTruthy();
+  });
+
+  it('keeps the two packages apart: the font names the token, the core draws the icon', async () => {
+    const phosphor = await loadIconArtwork('phosphor', 'regular');
+    expect(phosphor.package).toBe('@phosphor-icons/core');
+    expect(findIconSet('phosphor').package).toBe('@phosphor-icons/web');
+  });
+
+  it('refuses a weight it has no artwork for rather than drawing the wrong one', async () => {
+    await expect(loadIconArtwork('phosphor', 'nonesuch')).rejects.toThrow(/build-icon-catalog/);
   });
 });
 
@@ -155,12 +165,26 @@ describe('the icons export', () => {
     expect(neither.sets.every((set) => set.selected === false)).toBe(true);
   });
 
-  it('sorts the glyphs and says which package draws them', async () => {
+  it('sorts the icons and reports both packages', async () => {
     for (const set of (await buildIconsExport(withIcons(BOTH))).sets) {
       expect(set.icons).toEqual([...set.icons].sort((a, b) => a.name.localeCompare(b.name)));
       expect(set.package).toMatch(/\S/);
       expect(set.version).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(set.artworkPackage).toMatch(/\S/);
+      expect(set.artworkVersion).toMatch(/^\d+\.\d+\.\d+$/);
       expect(set.license).toMatch(/\S/);
     }
+  });
+
+  it('gives a stroked set the attributes without which Figma draws nothing', async () => {
+    const exported = await buildIconsExport(withIcons(BOTH));
+    const lucide = exported.sets.find((set) => set.id === 'lucide')!;
+    const phosphor = exported.sets.find((set) => set.id === 'phosphor')!;
+
+    expect(lucide.svgAttributes).toContain('fill="none"');
+    expect(lucide.svgAttributes).toContain('stroke-width="2"');
+    expect(lucide.svgAttributes).toContain('viewBox="0 0 24 24"');
+    expect(phosphor.svgAttributes).toContain('fill="#000000"');
+    expect(phosphor.svgAttributes).toContain('viewBox="0 0 256 256"');
   });
 });

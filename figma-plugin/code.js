@@ -414,12 +414,6 @@ async function preloadFonts(bundle, warn, post) {
     }
   }
 
-  // An icons-only bundle has no manifest at all, so its families are named nowhere else.
-  const iconsFile = files[ICONS_FILENAME];
-  for (const set of (iconsFile && iconsFile.sets) || []) {
-    if (set && typeof set.family === 'string') families.add(set.family);
-  }
-
   for (const style of await figma.getLocalTextStylesAsync()) {
     if (!style.fontName || !style.fontName.family) continue;
     families.add(style.fontName.family);
@@ -511,6 +505,23 @@ function boundPaint(variable, label, warn) {
  * the variant matrix — so there is no conditional logic here beyond what Figma's own API requires
  * about ordering: layout mode before sizing, sizing before resize, font loaded before characters.
  */
+/**
+ * Resize first, then sizing mode. `resize()` pins a node to FIXED, so doing it the other way round
+ * quietly undoes a HUG the spec asked for.
+ */
+function applySizing(node, spec, warn) {
+  if (spec.width !== undefined || spec.height !== undefined) {
+    node.resize(spec.width === undefined ? node.width : spec.width, spec.height === undefined ? node.height : spec.height);
+  }
+  if (!spec.layout) return;
+  try {
+    node.layoutSizingHorizontal = spec.layout.horizontalSizing;
+    node.layoutSizingVertical = spec.layout.verticalSizing;
+  } catch (error) {
+    warn('Could not set sizing on ' + spec.name + ': ' + (error && error.message ? error.message : String(error)));
+  }
+}
+
 async function renderNode(spec, resolveVariable, warn, propertyNodes) {
   let node;
 
@@ -537,20 +548,11 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes) {
   node.name = spec.name;
 
   for (const child of spec.children || []) {
-    node.appendChild(await renderNode(child, resolveVariable, warn, propertyNodes));
-  }
-
-  // Sizing after the children, so a HUG frame measures something.
-  if (spec.layout) {
-    try {
-      node.layoutSizingHorizontal = spec.layout.horizontalSizing;
-      node.layoutSizingVertical = spec.layout.verticalSizing;
-    } catch (error) {
-      warn('Could not set sizing on ' + spec.name + ': ' + (error && error.message ? error.message : String(error)));
-    }
-  }
-  if (spec.width !== undefined || spec.height !== undefined) {
-    node.resize(spec.width === undefined ? node.width : spec.width, spec.height === undefined ? node.height : spec.height);
+    const rendered = await renderNode(child, resolveVariable, warn, propertyNodes);
+    node.appendChild(rendered);
+    // Sizing waits for the append: FILL is only legal on a node that is *already* a child of an
+    // auto-layout frame, so setting it while the node is still loose threw on every Alert.
+    applySizing(rendered, child, warn);
   }
 
   const fills = [];
@@ -625,6 +627,9 @@ async function findOrCreatePage(name) {
  * Regenerating replaces a set, and replacing a component set in Figma detaches its instances — so
  * an existing set is left alone unless the run explicitly asks to replace it.
  */
+/** Wide enough that the widest variant (a 480px Alert) still wraps two to a row. */
+const SET_WIDTH = 1400;
+
 async function importComponents(file, resolveVariable, warn, post, replaceExisting) {
   const page = await findOrCreatePage(file.page || 'Components');
   const existingSets = page.findChildren
@@ -664,16 +669,8 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
       if (root.dashPattern && root.dashPattern.length > 0) component.dashPattern = root.dashPattern;
       component.strokeWeight = root.strokeWeight;
 
-      // Re-apply what lived on the stand-in frame: sizing, then bindings.
-      if (variant.node.layout) {
-        try {
-          component.layoutSizingHorizontal = variant.node.layout.horizontalSizing;
-          component.layoutSizingVertical = variant.node.layout.verticalSizing;
-        } catch (error) {
-          warn('Could not set sizing on ' + component.name + ': ' + (error && error.message ? error.message : String(error)));
-        }
-      }
-      if (variant.node.width !== undefined) component.resize(variant.node.width, component.height);
+      // Re-apply what lived on the stand-in frame, resize before sizing for the same reason.
+      applySizing(component, variant.node, warn);
 
       for (const field of Object.keys(variant.node.bind || {})) {
         const variableName = variant.node.bind[field];
@@ -694,6 +691,22 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
     const componentSet = figma.combineAsVariants(components, page);
     componentSet.name = set.name;
     if (set.description) componentSet.description = set.description;
+
+    // Combining leaves every variant stacked at 0,0 — Figma lays a set out only if something
+    // tells it to, and a 60-variant Button with nothing said is 60 buttons on one spot. A
+    // wrapping auto-layout is what spreads them into the grid the set is meant to read as.
+    componentSet.layoutMode = 'HORIZONTAL';
+    componentSet.layoutWrap = 'WRAP';
+    componentSet.primaryAxisSizingMode = 'FIXED';
+    componentSet.counterAxisSizingMode = 'AUTO';
+    componentSet.itemSpacing = 24;
+    componentSet.counterAxisSpacing = 24;
+    componentSet.paddingLeft = 32;
+    componentSet.paddingRight = 32;
+    componentSet.paddingTop = 32;
+    componentSet.paddingBottom = 32;
+    componentSet.resize(SET_WIDTH, componentSet.height);
+
     componentSet.x = 0;
     componentSet.y = cursorY;
     cursorY += componentSet.height + 120;
@@ -725,99 +738,139 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
 }
 
 /**
- * The Icons Library page: one component per glyph, per chosen set.
+ * The Icons Library page: one component per icon, at each of the system's icon sizes.
+ *
+ * The icons are drawn as vectors from the sets' own artwork, not as type. Rendering them as glyphs
+ * meant the font had to be installed locally first, and a setup step between a designer and their
+ * icons is a step that does not happen — what happened instead was an empty page and a warning.
  *
  * This runs from `icons.json` alone as readily as from a full bundle, because choosing an icon set
  * is normally something that happens after the system is already in Figma. It creates no variables
  * and needs no manifest.
- *
- * The glyphs are drawn as text in the set's own font, so the font has to be installed locally.
- * Without it the set is skipped with the name to install, rather than filling a page with tofu.
  */
+
+/** The two sizes the system draws icons at, and the Semantic roles that carry them. */
+const ICON_SIZES = [
+  { label: '16', px: 16, variable: 'size/icon/sm' },
+  { label: '24', px: 24, variable: 'size/icon/lg' }
+];
+
+/** Wide enough for a row of 24px icons to read as a grid rather than a column. */
+const ICON_GRID_WIDTH = 1040;
+
+function paintIconNode(node, set, paint) {
+  // Descendants only. The wrapper frame Figma builds around an SVG also answers to `fills`, and
+  // painting it would put a solid square behind every filled icon.
+  const shapes = node.findAll ? node.findAll((child) => 'fills' in child || 'strokes' in child) : [];
+  for (const shape of shapes) {
+    if (set.render === 'stroke') {
+      if ('strokes' in shape && shape.strokes.length > 0) shape.strokes = [paint];
+    } else if ('fills' in shape && Array.isArray(shape.fills) && shape.fills.length > 0) {
+      shape.fills = [paint];
+    }
+  }
+}
+
 async function importIcons(file, resolveVariable, warn, post, replaceExisting, wantedSets) {
   // Only the sets the import dialog ticked. The bundle carries every set it knows so that the
   // choice can be made here, in front of the file, rather than back in the studio.
   const sets = (file.sets || []).filter((set) => !wantedSets || wantedSets.indexOf(set.id) !== -1);
   if (sets.length === 0) return { page: null, created: 0, skipped: 0 };
 
+  const ink = resolveVariable ? resolveVariable('color/content/primary') : null;
+  const inkPaint = ink ? boundPaint(ink, 'icon', warn) : null;
+
   const page = await findOrCreatePage(file.page || 'Icons Library');
   const existingFrames = page.findChildren ? page.findChildren((child) => child.type === 'FRAME') : [];
-
-  // Icon geometry is a pixel grid, not a spacing decision: the glyph box is deliberately literal.
-  const BOX = 24;
-  const ink = resolveVariable ? resolveVariable('color/content/primary') : null;
 
   let created = 0;
   let skipped = 0;
   let cursorY = 0;
 
   for (const set of sets) {
-    const frameName = set.name + ' — ' + set.family;
-    const already = existingFrames.find((candidate) => candidate.name === frameName);
-    if (already && !replaceExisting) {
-      warn('"' + set.name + '" is already on the ' + page.name + ' page and was left alone. Tick "replace existing components" to rebuild it.');
-      skipped += (set.icons || []).length;
-      cursorY = Math.max(cursorY, already.y + already.height + 120);
-      continue;
-    }
-    if (already) already.remove();
-
-    const fontName = { family: set.family, style: 'Regular' };
-    try {
-      await figma.loadFontAsync(fontName);
-    } catch (error) {
-      warn(
-        'The "' + set.family + '" font is not installed for this file, so the ' + set.name +
-        ' icons were skipped. Install ' + set.package + '@' + set.version + ' locally, then run this import again.'
-      );
-      skipped += (set.icons || []).length;
-      continue;
-    }
-
-    post('Drawing ' + set.name + ' — ' + (set.icons || []).length + ' icons');
-
-    const frame = figma.createFrame();
-    frame.name = frameName;
-    frame.layoutMode = 'HORIZONTAL';
-    frame.layoutWrap = 'WRAP';
-    frame.primaryAxisSizingMode = 'FIXED';
-    frame.counterAxisSizingMode = 'AUTO';
-    frame.itemSpacing = 16;
-    frame.counterAxisSpacing = 16;
-    frame.paddingLeft = 32;
-    frame.paddingRight = 32;
-    frame.paddingTop = 32;
-    frame.paddingBottom = 32;
-    page.appendChild(frame);
-    frame.resize(1280, frame.height);
-    frame.x = 0;
-    frame.y = cursorY;
-
-    for (const icon of set.icons || []) {
-      const component = figma.createComponent();
-      // A slash in a component name is what gives the assets panel its folders, so every set
-      // lands as one browsable group rather than 1,530 loose components.
-      component.name = set.name + '/' + icon.name;
-      component.layoutMode = 'HORIZONTAL';
-      component.primaryAxisAlignItems = 'CENTER';
-      component.counterAxisAlignItems = 'CENTER';
-      component.fills = [];
-      frame.appendChild(component);
-      component.resize(BOX, BOX);
-
-      const glyph = figma.createText();
-      glyph.name = icon.name;
-      glyph.fontName = fontName;
-      glyph.characters = String.fromCodePoint(parseInt(icon.codepoint, 16));
-      glyph.fontSize = BOX;
-      if (ink) {
-        glyph.fills = [boundPaint(ink, component.name, warn)];
+    for (const size of ICON_SIZES) {
+      const frameName = set.name + ' · ' + size.label + ' — ' + set.family;
+      const already = existingFrames.find((candidate) => candidate.name === frameName);
+      if (already && !replaceExisting) {
+        warn('"' + frameName + '" is already on the ' + page.name + ' page and was left alone. Tick "replace existing components" to rebuild it.');
+        skipped += (set.icons || []).length;
+        cursorY = Math.max(cursorY, already.y + already.height + 120);
+        continue;
       }
-      component.appendChild(glyph);
-      created += 1;
-    }
+      if (already) already.remove();
 
-    cursorY += frame.height + 120;
+      post('Drawing ' + set.name + ' at ' + size.label + 'px — ' + (set.icons || []).length + ' icons');
+
+      const frame = figma.createFrame();
+      frame.name = frameName;
+      frame.layoutMode = 'HORIZONTAL';
+      frame.layoutWrap = 'WRAP';
+      frame.primaryAxisSizingMode = 'FIXED';
+      frame.counterAxisSizingMode = 'AUTO';
+      frame.itemSpacing = 16;
+      frame.counterAxisSpacing = 16;
+      frame.paddingLeft = 32;
+      frame.paddingRight = 32;
+      frame.paddingTop = 32;
+      frame.paddingBottom = 32;
+      page.appendChild(frame);
+      frame.resize(ICON_GRID_WIDTH, frame.height);
+      frame.x = 0;
+      frame.y = cursorY;
+
+      const sizeVariable = resolveVariable ? resolveVariable(size.variable) : null;
+
+      for (const icon of set.icons || []) {
+        let artwork;
+        try {
+          artwork = figma.createNodeFromSvg(
+            '<svg xmlns="http://www.w3.org/2000/svg" ' + set.svgAttributes + '>' + icon.markup + '</svg>'
+          );
+        } catch (error) {
+          warn('Could not draw ' + set.name + '/' + icon.name + ': ' + (error && error.message ? error.message : String(error)));
+          skipped += 1;
+          continue;
+        }
+
+        const component = figma.createComponent();
+        // A slash in a component name is what gives the assets panel its folders, so a set lands
+        // as one browsable group per size rather than thousands of loose components.
+        component.name = set.name + '/' + size.label + '/' + icon.name;
+        component.fills = [];
+        frame.appendChild(component);
+        component.resize(size.px, size.px);
+        // Stated rather than inherited: a bound width belongs to a node whose sizing is its own,
+        // and the grid around it would otherwise be free to reinterpret it.
+        try {
+          component.layoutSizingHorizontal = 'FIXED';
+          component.layoutSizingVertical = 'FIXED';
+        } catch (error) {
+          warn('Could not fix the size of ' + component.name + ': ' + (error && error.message ? error.message : String(error)));
+        }
+
+        // The size is a token, not a literal: retuning size/icon/sm moves every 16px icon at once.
+        if (sizeVariable) {
+          bindField(component, 'width', sizeVariable, component.name, warn);
+          bindField(component, 'height', sizeVariable, component.name, warn);
+        }
+
+        artwork.name = icon.name;
+        // The root `fill` the wrapper inherits from the source `<svg>` would render as a solid
+        // square behind the icon. The colour belongs to the shapes, never to the box around them.
+        if ('fills' in artwork) artwork.fills = [];
+        component.appendChild(artwork);
+        // The artwork arrives at its viewBox size — 24 for Lucide, 256 for Phosphor — so it is
+        // scaled rather than resized, which would stretch the frame and leave the paths behind.
+        if (artwork.width > 0 && Math.abs(artwork.width - size.px) > 0.01) artwork.rescale(size.px / artwork.width);
+        artwork.x = 0;
+        artwork.y = 0;
+        if (inkPaint) paintIconNode(artwork, set, inkPaint);
+
+        created += 1;
+      }
+
+      cursorY += frame.height + 120;
+    }
   }
 
   return { page: page.name, created: created, skipped: skipped };

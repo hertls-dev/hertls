@@ -72,7 +72,7 @@ export const ICON_SETS: IconSet[] = [
     version: '2.1.2',
     license: 'MIT',
     repository: 'https://github.com/phosphor-icons/homepage',
-    iconCount: 1530,
+    iconCount: 1512,
     weights: [
       { id: 'thin', label: 'Thin', family: 'Phosphor-Thin', className: 'ph-thin' },
       { id: 'light', label: 'Light', family: 'Phosphor-Light', className: 'ph-light' },
@@ -93,43 +93,48 @@ export const ICON_SETS: IconSet[] = [
     version: '1.45.0',
     license: 'ISC',
     repository: 'https://github.com/lucide-icons/lucide',
-    iconCount: 2098,
+    iconCount: 1834,
     // Lucide draws one stroke-based style, so its weight axis has a single value. Keeping the
     // shape means the panel needs no special case for a set with one weight.
     weights: [{ id: 'regular', label: 'Regular', family: 'lucide', className: '' }],
     defaultWeight: 'regular',
     stylesheet: () => 'https://cdn.jsdelivr.net/npm/lucide-static@1.45.0/font/lucide.css',
     iconClass: (_weight, icon) => `icon-${icon}`,
-    sample: ['house', 'search', 'user', 'settings', 'bell', 'circle-check', 'trash-2', 'arrow-right']
+    sample: ['house', 'search', 'user', 'settings', 'bell', 'circle-check', 'trash', 'arrow-right']
   }
 ];
 
-interface CatalogueSet {
+/** One set at one weight, as the geometry the plugin draws. */
+export interface IconArtwork {
+  set: string;
+  weight: string;
+  /** The artwork package and its version, which is not the font package the token records. */
+  package: string;
   version: string;
+  viewBox: string;
+  /** Phosphor is filled artwork; Lucide is strokes of a constant width. */
+  render: 'fill' | 'stroke';
+  strokeWidth?: number;
   source: string;
+  /** Icon name to the markup that lives inside its `<svg>`, verbatim. */
   icons: Record<string, string>;
 }
 
 /**
- * The glyph catalogue, fetched only when something actually needs the codepoints.
+ * The artwork, one file per set *and* weight, fetched only when something needs the geometry.
  *
- * It is 100KB of name-to-codepoint pairs, and the only thing that reads it is the export. Loading
- * it eagerly put all of that in the first chunk a designer downloads to look at a colour ramp, so
- * it is a dynamic import and the panel makes do with the counts stated on the sets above.
+ * Together they are megabytes; separately, adopting Phosphor Bold loads one file and never touches
+ * the other five. `import.meta.glob` is what keeps them separate chunks rather than one import that
+ * drags in every weight.
  */
-let cataloguePromise: Promise<Record<string, CatalogueSet>> | undefined;
+const ARTWORK = import.meta.glob('../../domain/icons/*.json');
 
-export async function loadIconCatalogue(): Promise<Record<string, CatalogueSet>> {
-  cataloguePromise ??= import('../../domain/iconCatalog.json').then(
-    (module) => module.default.sets as Record<string, CatalogueSet>
-  );
-  return cataloguePromise;
-}
-
-/** Name to codepoint for one set, straight from the font that draws it. */
-export async function loadIconGlyphs(setId: string): Promise<Record<string, string>> {
-  const catalogue = await loadIconCatalogue();
-  return catalogue[setId]?.icons ?? {};
+export async function loadIconArtwork(setId: string, weightId: string): Promise<IconArtwork> {
+  const suffix = `/${setId}-${weightId}.json`;
+  const path = Object.keys(ARTWORK).find((candidate) => candidate.endsWith(suffix));
+  if (!path) throw new Error(`No icon artwork for ${setId} ${weightId}. Run scripts/build-icon-catalog.mjs.`);
+  const loaded = (await ARTWORK[path]()) as { default: IconArtwork };
+  return loaded.default;
 }
 
 export function iconCount(setId: string): number {
