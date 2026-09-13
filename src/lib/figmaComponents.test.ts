@@ -25,7 +25,16 @@ function walk(node: RenderNode, visit: (node: RenderNode) => void): void {
 
 describe('component specs', () => {
   it('covers the components the token layer supports', () => {
-    expect(spec.sets.map((set) => set.name)).toEqual(["Button", "Input", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Calendar", "Carousel", "Image", "QRCode", "PageHeader", "Tour", "Transfer", "Cascader", "TreeSelect", "Tree", "Anchor", "Typography", "FloatButton", "DatePicker", "TimePicker", "Upload", "Rate", "Descriptions", "Popover", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "List", "Comment", "Badge", "Divider", "Progress", "Alert"]);
+    expect(spec.sets.map((set) => set.name)).toEqual([
+      "Button", "Input", "AutoComplete", "ColorPicker", "Mentions", "Card", "Tag", "Switch", "Checkbox",
+      "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Calendar", "Carousel", "Image", "QRCode",
+      "PageHeader", "Tour", "Transfer", "Cascader", "TreeSelect", "Tree", "Anchor", "Typography", "FloatButton",
+      "DatePicker", "TimePicker", "Upload", "Rate", "Descriptions", "Popover", "Drawer", "Popconfirm", "Select",
+      "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps",
+      "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar",
+      "List", "Comment", "Badge", "Divider", "Flex", "Grid", "Layout", "Space", "Splitter", "Progress", "Alert",
+      "Watermark", "Affix", "App", "ConfigProvider", "Util"
+    ]);
     expect(spec.categories).toEqual(['General', 'Layout', 'Navigation', 'Data Entry', 'Data Display', 'Feedback', 'Other']);
   });
 

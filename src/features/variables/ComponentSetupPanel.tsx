@@ -23,6 +23,22 @@ interface ComponentTokenDefinition {
   standalone?: string;
 }
 
+function serviceComponentTokens(family: string, label: string): ComponentTokenDefinition[] {
+  return [
+    { name: `${family}/base/bg`, description: `${label} card surface.`, scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/raised' },
+    { name: `${family}/base/fg`, description: `${label} title.`, scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/primary' },
+    { name: `${family}/base/fg-secondary`, description: `${label} supporting text.`, scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+    { name: `${family}/base/border`, description: `${label} border.`, scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle' },
+    { name: `${family}/base/border-width`, description: `${label} border thickness.`, scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
+    { name: `${family}/base/radius`, description: `${label} corner radius.`, scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
+    { name: `${family}/base/padding`, description: `${label} padding.`, scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+    { name: `${family}/base/gap`, description: `${label} internal gap.`, scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-sm' },
+    { name: `${family}/base/font-size-title`, description: `${label} title size.`, scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+    { name: `${family}/base/font-size-body`, description: `${label} body size.`, scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+    { name: `${family}/base/elevation`, description: `${label} elevation level.`, scopes: ['EFFECT_FLOAT'], source: 'Semantic', target: 'elevation/surface/raised' }
+  ];
+}
+
 /**
  * The component layer stays intentionally narrow: it exists only for components whose
  * internals are reused often enough that a designer would otherwise re-pick the same
@@ -804,7 +820,41 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
 
   // A vertical stepper runs its connector down rather than across.
   { name: 'steps/base/connector-width', description: 'Connector thickness when a stepper runs downwards.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'border-width/component/default' },
-  { name: 'steps/base/connector-length', description: 'How far a vertical connector reaches to the next step.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'space/component/padding-lg' }
+  { name: 'steps/base/connector-length', description: 'How far a vertical connector reaches to the next step.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'space/component/padding-lg' },
+
+  // Ant Design Vue overview completion. These sets are lightweight primitives or service
+  // components, but they still need named internals so designers do not rebuild them by hand.
+  { name: 'layout/base/bg', description: 'Layout container surface.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/default' },
+  { name: 'layout/base/fg', description: 'Layout label text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary' },
+  { name: 'layout/accent/bg', description: 'Layout region preview surface.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/sunken' },
+  { name: 'layout/accent/fg', description: 'Text on a layout region preview.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/secondary', standalone: 'layout/base/fg already draws the sample text; this keeps the bg/fg role pair complete for code consumers.' },
+  { name: 'layout/base/border', description: 'Layout primitive border.', scopes: ['STROKE_COLOR'], source: 'Semantic', target: 'color/border/subtle' },
+  { name: 'layout/base/border-width', description: 'Layout primitive border thickness.', scopes: ['STROKE_FLOAT'], source: 'Semantic', target: 'border-width/component/default' },
+  { name: 'layout/base/radius', description: 'Layout primitive corner radius.', scopes: ['CORNER_RADIUS'], source: 'Semantic', target: 'radius/component/md' },
+  { name: 'layout/base/padding', description: 'Layout primitive padding.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-md' },
+  { name: 'layout/base/gap', description: 'Gap between layout regions.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md' },
+  { name: 'layout/base/font-size', description: 'Layout primitive label size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
+  { name: 'layout/splitter/line', description: 'Splitter divider line.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/border/default' },
+  { name: 'layout/splitter/handle', description: 'Splitter handle.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/bg' },
+  { name: 'layout/splitter/size', description: 'Splitter line thickness.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'border-width/component/emphasis' },
+
+  { name: 'flex/base/gap', description: 'Default gap used by Flex compositions.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md', standalone: 'Flex reuses layout/base/gap in the sample; this family token is consumed by app code when mapping AntDV props.' },
+  { name: 'grid/base/gap', description: 'Default gutter used by Grid compositions.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md', standalone: 'Grid reuses layout/base/gap in the sample; this family token is consumed by app code when mapping AntDV props.' },
+  { name: 'space/base/gap', description: 'Default Space gap.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/gap-md', standalone: 'Space composes children; designers apply this gap between instances.' },
+  { name: 'splitter/base/size', description: 'Default Splitter handle thickness.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'border-width/component/emphasis', standalone: 'The preview uses layout/splitter/size for backward compatibility; app code maps Splitter to this family token.' },
+  { name: 'auto-complete/base/icon-size', description: 'AutoComplete trailing icon slot.', scopes: ['WIDTH_HEIGHT'], source: 'Semantic', target: 'size/icon/sm', standalone: 'AutoComplete reuses Select anatomy in the Figma set; this keeps the component family explicit for code.' },
+  { name: 'mentions/base/trigger', description: 'Mentions trigger text colour.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/link', standalone: 'The base set reuses Input anatomy; mention triggers are styled in composed text and code.' },
+
+  { name: 'color-picker/base/swatch', description: 'Colour preview swatch.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/action/primary/bg' },
+  { name: 'color-picker/base/checker', description: 'Transparency checker surface.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], source: 'Semantic', target: 'color/surface/sunken' },
+
+  { name: 'watermark/base/fg', description: 'Watermark text.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/disabled' },
+  { name: 'watermark/base/font-size', description: 'Watermark text size.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/md' },
+
+  ...serviceComponentTokens('affix', 'Affix'),
+  ...serviceComponentTokens('app', 'App'),
+  ...serviceComponentTokens('config-provider', 'ConfigProvider'),
+  ...serviceComponentTokens('util', 'Util')
 ];
 
 const COMPONENT_MODE = { id: 'default', name: 'Default' };

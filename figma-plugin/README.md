@@ -53,7 +53,7 @@ Components, from `components.json`, **one page per component** (the Cover page i
   named `—— Data Entry ——` is what divides one group from the next
 - A separator is only created for a group that has something under it, and the Icons Library stays
   last: it is a reference shelf, not a step in the reading order
-- One component set per spec, with the variant matrix already expanded: 58 sets, 451 variants in
+- One component set per spec, with the variant matrix already expanded: 71 sets, 520 variants in
   all — Button 60 at the top, a dozen at 2 — each on its own page
 - A component made of repeated parts — Tabs, Breadcrumb, Steps, Timeline, Segmented, Skeleton,
   Pagination, Menu, Dropdown, Table, Form, List, Descriptions, Rate, Tree, Anchor, Calendar,
@@ -115,7 +115,8 @@ import dialog asks for it**:
   a set nobody picked can still be built later without going back to the studio
 - One component per icon **at each of the system's icon sizes**, 16 and 24, each sized by
   `size/icon/sm` and `size/icon/lg` rather than by a literal — so retuning the token moves every
-  icon at once. Named `Phosphor/16/house`, because a slash is what gives the Figma assets panel its
+  icon slot at once. The SVG artwork is inset inside that slot — about 14px inside a 16px slot and
+  20px inside a 24px slot — so icons do not visually fill the whole frame. Named `Phosphor/16/house`, because a slash is what gives the Figma assets panel its
   folders
 - Each grid sits on `color/surface/default` and every icon is drawn in `color/content/primary`,
   both bound rather than literal — a theme switch moves the icons and the sheet under them together

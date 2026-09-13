@@ -3850,6 +3850,314 @@ function transferVariant(combo: Record<string, string>, fontFamily: string): Ren
   };
 }
 
+const FLEX_AXES: Axis[] = [
+  { name: 'Direction', values: ['Horizontal', 'Vertical'] },
+  { name: 'Align', values: ['Start', 'Center'] },
+  { name: 'Justify', values: ['Start', 'Between'] }
+];
+
+function layoutLabel(name: string, characters: string, fontFamily: string): RenderNode {
+  return {
+    type: 'TEXT',
+    name,
+    characters,
+    fontFamily,
+    fontStyle: 'Regular',
+    fills: [{ variable: 'layout/base/fg' }],
+    bind: { fontSize: 'layout/base/font-size' }
+  };
+}
+
+function layoutChip(name: string, label: string, fontFamily: string): RenderNode {
+  return {
+    type: 'FRAME',
+    name,
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    width: 72,
+    height: 40,
+    fills: [{ variable: 'layout/accent/bg' }],
+    strokes: [{ variable: 'layout/base/border' }],
+    bind: {
+      cornerRadius: 'layout/base/radius',
+      strokeWeight: 'layout/base/border-width',
+      paddingLeft: 'layout/base/padding',
+      paddingRight: 'layout/base/padding'
+    },
+    children: [layoutLabel('Label', label, fontFamily)]
+  };
+}
+
+function flexVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  return {
+    type: 'FRAME',
+    name: 'Flex',
+    layout: {
+      direction: combo.Direction === 'Vertical' ? 'VERTICAL' : 'HORIZONTAL',
+      align: combo.Align === 'Center' ? 'CENTER' : 'MIN',
+      justify: combo.Justify === 'Between' ? 'SPACE_BETWEEN' : 'MIN',
+      horizontalSizing: 'FIXED',
+      verticalSizing: 'HUG'
+    },
+    width: 280,
+    fills: [{ variable: 'layout/base/bg' }],
+    strokes: [{ variable: 'layout/base/border' }],
+    bind: {
+      paddingLeft: 'layout/base/padding',
+      paddingRight: 'layout/base/padding',
+      paddingTop: 'layout/base/padding',
+      paddingBottom: 'layout/base/padding',
+      itemSpacing: 'layout/base/gap',
+      cornerRadius: 'layout/base/radius',
+      strokeWeight: 'layout/base/border-width'
+    },
+    children: [layoutChip('Item 1', '1', fontFamily), layoutChip('Item 2', '2', fontFamily), layoutChip('Item 3', '3', fontFamily)]
+  };
+}
+
+const GRID_AXES: Axis[] = [
+  { name: 'Columns', values: ['2', '3', '4'] },
+  { name: 'Gap', values: ['Compact', 'Default'] }
+];
+
+function gridVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const count = Number(combo.Columns);
+  return {
+    type: 'FRAME',
+    name: 'Grid',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 360,
+    fills: [{ variable: 'layout/base/bg' }],
+    strokes: [{ variable: 'layout/base/border' }],
+    bind: {
+      paddingLeft: 'layout/base/padding',
+      paddingRight: 'layout/base/padding',
+      paddingTop: 'layout/base/padding',
+      paddingBottom: 'layout/base/padding',
+      itemSpacing: combo.Gap === 'Compact' ? 'tree/base/gap' : 'layout/base/gap',
+      cornerRadius: 'layout/base/radius',
+      strokeWeight: 'layout/base/border-width'
+    },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Row',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: combo.Gap === 'Compact' ? 'tree/base/gap' : 'layout/base/gap' },
+        children: Array.from({ length: count }, (_, index) => layoutChip(`Col ${index + 1}`, `${index + 1}`, fontFamily))
+      }
+    ]
+  };
+}
+
+const LAYOUT_AXES: Axis[] = [{ name: 'Region', values: ['Header', 'Sider', 'Content', 'Footer'] }];
+
+function layoutVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const vertical = combo.Region === 'Sider';
+  return {
+    type: 'FRAME',
+    name: 'Layout',
+    layout: { direction: vertical ? 'VERTICAL' : 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    width: vertical ? 96 : 280,
+    height: vertical ? 180 : 72,
+    fills: [{ variable: combo.Region === 'Content' ? 'layout/base/bg' : 'layout/accent/bg' }],
+    strokes: [{ variable: 'layout/base/border' }],
+    bind: {
+      paddingLeft: 'layout/base/padding',
+      paddingRight: 'layout/base/padding',
+      paddingTop: 'layout/base/padding',
+      paddingBottom: 'layout/base/padding',
+      cornerRadius: 'layout/base/radius',
+      strokeWeight: 'layout/base/border-width'
+    },
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Region',
+        characters: combo.Region,
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'layout/base/fg' }],
+        bind: { fontSize: 'layout/base/font-size' },
+        componentProperty: { name: 'Region', type: 'TEXT' }
+      }
+    ]
+  };
+}
+
+const SPACE_AXES: Axis[] = [
+  { name: 'Direction', values: ['Horizontal', 'Vertical'] },
+  { name: 'Size', values: ['Small', 'Middle', 'Large'] }
+];
+
+function spaceVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const gap = combo.Size === 'Small' ? 'tree/base/gap' : combo.Size === 'Large' ? 'layout/base/padding' : 'layout/base/gap';
+  return {
+    type: 'FRAME',
+    name: 'Space',
+    layout: {
+      direction: combo.Direction === 'Vertical' ? 'VERTICAL' : 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'MIN',
+      horizontalSizing: 'HUG',
+      verticalSizing: 'HUG'
+    },
+    fills: [],
+    bind: { itemSpacing: gap },
+    children: [layoutChip('Item 1', 'A', fontFamily), layoutChip('Item 2', 'B', fontFamily), layoutChip('Item 3', 'C', fontFamily)]
+  };
+}
+
+const SPLITTER_AXES: Axis[] = [{ name: 'Direction', values: ['Horizontal', 'Vertical'] }];
+
+function splitterVariant(combo: Record<string, string>): RenderNode {
+  const horizontal = combo.Direction === 'Horizontal';
+  return {
+    type: 'FRAME',
+    name: 'Splitter',
+    layout: { direction: horizontal ? 'HORIZONTAL' : 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    width: horizontal ? 240 : 120,
+    height: horizontal ? 96 : 160,
+    fills: [{ variable: 'layout/base/bg' }],
+    strokes: [{ variable: 'layout/base/border' }],
+    bind: { cornerRadius: 'layout/base/radius', strokeWeight: 'layout/base/border-width', itemSpacing: 'layout/base/gap' },
+    children: [
+      { type: 'FRAME', name: 'Pane A', layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'FILL' }, fills: [{ variable: 'layout/accent/bg' }] },
+      {
+        type: 'FRAME',
+        name: 'Handle',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        width: horizontal ? 12 : 72,
+        height: horizontal ? 72 : 12,
+        fills: [{ variable: 'layout/splitter/line' }],
+        bind: horizontal ? { width: 'layout/splitter/size' } : { height: 'layout/splitter/size' },
+        children: [{ type: 'FRAME', name: 'Grip', width: horizontal ? 4 : 40, height: horizontal ? 40 : 4, fills: [{ variable: 'layout/splitter/handle' }], bind: { cornerRadius: 'float-button/base/radius' } }]
+      },
+      { type: 'FRAME', name: 'Pane B', layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'FILL' }, fills: [{ variable: 'layout/accent/bg' }] }
+    ]
+  };
+}
+
+const COLOR_PICKER_AXES: Axis[] = [
+  { name: 'Size', values: ['Large', 'Middle', 'Small'] },
+  { name: 'Disabled', values: ['False', 'True'] }
+];
+
+function autocompleteVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const node = selectVariant(combo, fontFamily, icon);
+  return { ...node, name: 'AutoComplete' };
+}
+
+function mentionsVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const node = inputVariant(combo, fontFamily, icon);
+  return { ...node, name: 'Mentions' };
+}
+
+function colorPickerVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const field = inputVariant({ Size: combo.Size, Status: 'Default', Disabled: combo.Disabled }, fontFamily, () => null);
+  const value = field.children?.find((child) => child.name === 'Value');
+  return {
+    ...field,
+    name: 'ColorPicker',
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Swatch',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        width: 20,
+        height: 20,
+        fills: [{ variable: combo.Disabled === 'True' ? 'color-picker/base/checker' : 'color-picker/base/swatch' }],
+        strokes: [{ variable: 'input/base/border' }],
+        bind: { cornerRadius: 'input/base/radius', strokeWeight: 'input/base/border-width' }
+      },
+      ...(value ? [{ ...value, componentProperty: { name: 'Value' as const, type: 'TEXT' as const } }] : [])
+    ]
+  };
+}
+
+const WATERMARK_AXES: Axis[] = [{ name: 'Blocked', values: ['False', 'True'] }];
+
+function watermarkVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  return {
+    type: 'FRAME',
+    name: 'Watermark',
+    layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    width: 240,
+    height: 120,
+    fills: [{ variable: 'layout/base/bg' }],
+    strokes: [{ variable: 'layout/base/border' }],
+    bind: {
+      paddingLeft: 'layout/base/padding',
+      paddingRight: 'layout/base/padding',
+      paddingTop: 'layout/base/padding',
+      paddingBottom: 'layout/base/padding',
+      itemSpacing: 'layout/base/gap',
+      cornerRadius: 'layout/base/radius',
+      strokeWeight: 'layout/base/border-width'
+    },
+    children: [
+      layoutLabel('Content', 'Protected content', fontFamily),
+      {
+        type: 'TEXT',
+        name: 'Mark',
+        characters: combo.Blocked === 'True' ? 'CONFIDENTIAL' : 'HERTLS',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'watermark/base/fg' }],
+        bind: { fontSize: 'watermark/base/font-size' },
+        componentProperty: { name: 'Text', type: 'TEXT' }
+      }
+    ]
+  };
+}
+
+const AFFIX_AXES: Axis[] = [{ name: 'Offset', values: ['Top', 'Bottom'] }];
+const APP_AXES: Axis[] = [{ name: 'Scope', values: ['Global', 'Scoped'] }];
+const CONFIG_PROVIDER_AXES: Axis[] = [{ name: 'Theme', values: ['Light', 'Dark', 'Compact'] }];
+const UTIL_AXES: Axis[] = [{ name: 'API', values: ['Theme', 'Token', 'Message', 'Version'] }];
+
+function utilityVariant(name: string, family: string, value: string, fontFamily: string): RenderNode {
+  return {
+    type: 'FRAME',
+    name,
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 240,
+    fills: [{ variable: `${family}/base/bg` }],
+    strokes: [{ variable: `${family}/base/border` }],
+    elevation: `${family}/base/elevation`,
+    bind: {
+      paddingLeft: `${family}/base/padding`,
+      paddingRight: `${family}/base/padding`,
+      paddingTop: `${family}/base/padding`,
+      paddingBottom: `${family}/base/padding`,
+      itemSpacing: `${family}/base/gap`,
+      cornerRadius: `${family}/base/radius`,
+      strokeWeight: `${family}/base/border-width`
+    },
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Title',
+        characters: name,
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: `${family}/base/fg` }],
+        bind: { fontSize: `${family}/base/font-size-title` }
+      },
+      {
+        type: 'TEXT',
+        name: 'Value',
+        characters: value,
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: `${family}/base/fg-secondary` }],
+        bind: { fontSize: `${family}/base/font-size-body` },
+        componentProperty: { name: 'Label', type: 'TEXT' }
+      }
+    ]
+  };
+}
+
 /**
  * Which right-panel style, if any, already says what a Component-tier variable says.
  *
@@ -3985,6 +4293,39 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
           ...swap('Suffix', 'close')
         ],
         variants: expand(INPUT_AXES).map((variant) => ({ variant, node: inputVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'AutoComplete',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue AutoComplete, closed. It is a searchable input with a selection panel, so it reuses the Select/Input anatomy instead of inventing parallel tokens.',
+        axes: PICKER_AXES,
+        properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Search or select' }],
+        variants: expand(PICKER_AXES).map((variant) => ({ variant, node: autocompleteVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'ColorPicker',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue ColorPicker. The field inherits Input sizing and adds a variable-bound swatch so brand colour changes are visible immediately.',
+        axes: COLOR_PICKER_AXES,
+        properties: [{ name: 'Value', type: 'TEXT', defaultValue: '#1677FF' }],
+        variants: expand(COLOR_PICKER_AXES).map((variant) => ({ variant, node: colorPickerVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Mentions',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue Mentions. It is an input-like text field whose trigger and suggestions are instance content, so the base set follows Input states and sizes.',
+        axes: INPUT_AXES,
+        properties: [
+          { name: 'Placeholder', type: 'TEXT', defaultValue: '@name' },
+          { name: 'Show prefix', type: 'BOOLEAN', defaultValue: false },
+          { name: 'Show suffix', type: 'BOOLEAN', defaultValue: false },
+          ...swap('Prefix', 'search'),
+          ...swap('Suffix', 'close')
+        ],
+        variants: expand(INPUT_AXES).map((variant) => ({ variant, node: mentionsVariant(variant, fontFamily, icon) }))
       },
       {
         name: 'Card',
@@ -4232,7 +4573,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
       },
       {
         name: 'FloatButton',
-        category: 'Other',
+        category: 'General',
         description:
           'Ant Design Vue FloatButton. A button that floats over the page rather than sitting in it, which is why it carries its own elevation and not the button tokens.',
         axes: FLOAT_BUTTON_AXES,
@@ -4586,6 +4927,51 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         variants: expand(DIVIDER_AXES).map((variant) => ({ variant, node: dividerVariant(variant, fontFamily) }))
       },
       {
+        name: 'Flex',
+        category: 'Layout',
+        description:
+          'Ant Design Vue Flex. Direction, alignment and distribution are layout props, so they become variants over the same token-bound container.',
+        axes: FLEX_AXES,
+        properties: [],
+        variants: expand(FLEX_AXES).map((variant) => ({ variant, node: flexVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Grid',
+        category: 'Layout',
+        description:
+          'Ant Design Vue Grid. The set models a row preview with column count and gutter variants; production layouts are assembled from instances.',
+        axes: GRID_AXES,
+        properties: [],
+        variants: expand(GRID_AXES).map((variant) => ({ variant, node: gridVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Layout',
+        category: 'Layout',
+        description:
+          'Ant Design Vue Layout. Header, Sider, Content and Footer are the regions designers combine into application shells.',
+        axes: LAYOUT_AXES,
+        properties: [{ name: 'Region', type: 'TEXT', defaultValue: 'Content' }],
+        variants: expand(LAYOUT_AXES).map((variant) => ({ variant, node: layoutVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Space',
+        category: 'Layout',
+        description:
+          'Ant Design Vue Space. Direction and size are the props that determine how a run of child instances breathes.',
+        axes: SPACE_AXES,
+        properties: [],
+        variants: expand(SPACE_AXES).map((variant) => ({ variant, node: spaceVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Splitter',
+        category: 'Layout',
+        description:
+          'Ant Design Vue Splitter. The component previews the two-pane composition and its drag handle in horizontal or vertical orientation.',
+        axes: SPLITTER_AXES,
+        properties: [],
+        variants: expand(SPLITTER_AXES).map((variant) => ({ variant, node: splitterVariant(variant) }))
+      },
+      {
         name: 'Progress',
         category: 'Feedback',
         description:
@@ -4613,6 +4999,54 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
           { name: 'Action', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Text', Danger: 'False', Size: 'Small', Disabled: 'False' }) }
         ],
         variants: expand(ALERT_AXES).map((variant) => ({ variant, node: alertVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Watermark',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue Watermark. The mark text is an instance property; the blocked axis covers the heavier compliance state without baking colour into the component.',
+        axes: WATERMARK_AXES,
+        properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'HERTLS' }],
+        variants: expand(WATERMARK_AXES).map((variant) => ({ variant, node: watermarkVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Affix',
+        category: 'Other',
+        description:
+          'Ant Design Vue Affix. It is a positioning service around content, so the set represents the pinned container and its top/bottom offset mode.',
+        axes: AFFIX_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Affixed content' }],
+        variants: expand(AFFIX_AXES).map((variant) => ({ variant, node: utilityVariant('Affix', 'affix', variant.Offset, fontFamily) }))
+      },
+      {
+        name: 'App',
+        category: 'Other',
+        description:
+          'Ant Design Vue App. It provides the context host for message, modal and notification APIs; the variants distinguish file-wide and local scopes.',
+        axes: APP_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'App provider' }],
+        variants: expand(APP_AXES).map((variant) => ({ variant, node: utilityVariant('App', 'app', variant.Scope, fontFamily) }))
+      },
+      {
+        name: 'ConfigProvider',
+        category: 'Other',
+        description:
+          'Ant Design Vue ConfigProvider. Theme mode is surfaced as variants because designers use it to test how tokens flow through a subtree.',
+        axes: CONFIG_PROVIDER_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Theme provider' }],
+        variants: expand(CONFIG_PROVIDER_AXES).map((variant) => ({
+          variant,
+          node: utilityVariant('ConfigProvider', 'config-provider', variant.Theme, fontFamily)
+        }))
+      },
+      {
+        name: 'Util',
+        category: 'Other',
+        description:
+          'Ant Design Vue Util. The documented helper APIs are represented as service cards so teams can include them in design-system maps.',
+        axes: UTIL_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Utility API' }],
+        variants: expand(UTIL_AXES).map((variant) => ({ variant, node: utilityVariant('Util', 'util', variant.API, fontFamily) }))
       }
     ])
   };

@@ -988,8 +988,8 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
 
 /** The two sizes the system draws icons at, and the Semantic roles that carry them. */
 const ICON_SIZES = [
-  { label: '16', px: 16, variable: 'size/icon/sm' },
-  { label: '24', px: 24, variable: 'size/icon/lg' }
+  { label: '16', px: 16, artworkPx: 14, variable: 'size/icon/sm' },
+  { label: '24', px: 24, artworkPx: 20, variable: 'size/icon/lg' }
 ];
 
 /** Wide enough for a row of 24px icons to read as a grid rather than a column. */
@@ -1144,8 +1144,11 @@ async function importIcons(file, resolveVariable, warn, post, replaceExisting, w
         component.appendChild(artwork);
         // The artwork arrives at its viewBox size — 24 for Lucide, 256 for Phosphor — so it is
         // scaled rather than resized, which would stretch the frame and leave the paths behind.
-        if (artwork.width > 0 && Math.abs(artwork.width - target.size.px) > 0.01) {
-          artwork.rescale(target.size.px / artwork.width);
+        // It stays slightly inset inside the token-sized component box, matching how icons sit in
+        // Ant-style controls instead of filling the entire slot.
+        const artworkSize = target.size.artworkPx;
+        if (artwork.width > 0 && Math.abs(artwork.width - artworkSize) > 0.01) {
+          artwork.rescale(artworkSize / artwork.width);
         }
 
         created += 1;

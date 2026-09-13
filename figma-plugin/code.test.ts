@@ -932,9 +932,9 @@ describe('figma-plugin/code.js', () => {
     expect(small.boundFields.width).toBe('size/icon/sm');
     expect(large.boundFields.width).toBe('size/icon/lg');
 
-    // And the artwork is scaled to the box, not left at its 256px viewBox.
-    expect(small.children[0].width).toBeCloseTo(16, 5);
-    expect(large.children[0].width).toBeCloseTo(24, 5);
+    // And the artwork is scaled inside the box, not left at its 256px viewBox or stretched edge to edge.
+    expect(small.children[0].width).toBeCloseTo(14, 5);
+    expect(large.children[0].width).toBeCloseTo(20, 5);
   });
 
   it('lands on the same page name the studio declares, even without one in the file', async () => {
@@ -1121,10 +1121,10 @@ describe('figma-plugin/code.js', () => {
 
     expect(error).toBeUndefined();
     // A page each, so a component can be opened without scrolling past the other seven.
-    const names = ["Button", "Input", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Calendar", "Carousel", "Image", "QRCode", "PageHeader", "Tour", "Transfer", "Cascader", "TreeSelect", "Tree", "Anchor", "Typography", "FloatButton", "DatePicker", "TimePicker", "Upload", "Rate", "Descriptions", "Popover", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "List", "Comment", "Badge", "Divider", "Progress", "Alert"];
+    const names = ["Button", "Input", "AutoComplete", "ColorPicker", "Mentions", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Calendar", "Carousel", "Image", "QRCode", "PageHeader", "Tour", "Transfer", "Cascader", "TreeSelect", "Tree", "Anchor", "Typography", "FloatButton", "DatePicker", "TimePicker", "Upload", "Rate", "Descriptions", "Popover", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "List", "Comment", "Badge", "Divider", "Flex", "Grid", "Layout", "Space", "Splitter", "Progress", "Alert", "Watermark", "Affix", "App", "ConfigProvider", "Util"];
     expect(names.map((name) => stub.componentSet(name).name)).toEqual(names);
-    expect(names.map((name) => stub.componentSet(name).children.length)).toEqual([60, 12, 4, 24, 8, 6, 4, 4, 8, 4, 6, 8, 6, 2, 2, 2, 4, 3, 2, 12, 12, 6, 2, 14, 4, 12, 12, 4, 4, 4, 8, 4, 2, 12, 12, 2, 8, 3, 5, 8, 6, 2, 16, 8, 4, 4, 12, 2, 8, 4, 6, 6, 8, 2, 10, 12, 6, 16]);
-    expect(done.log.join(' ')).toContain('Built 58 component sets');
+    expect(names.map((name) => stub.componentSet(name).children.length)).toEqual([60, 12, 12, 6, 12, 4, 24, 8, 6, 4, 4, 8, 4, 6, 8, 6, 2, 2, 2, 4, 3, 2, 12, 12, 6, 2, 14, 4, 12, 12, 4, 4, 4, 8, 4, 2, 12, 12, 2, 8, 3, 5, 8, 6, 2, 16, 8, 4, 4, 12, 2, 8, 4, 6, 6, 8, 2, 10, 12, 8, 6, 4, 6, 2, 6, 16, 2, 2, 2, 3, 4]);
+    expect(done.log.join(' ')).toContain('Built 71 component sets');
   });
 
   it('groups the pages the way Ant Design Vue groups its documentation', async () => {
@@ -1132,7 +1132,7 @@ describe('figma-plugin/code.js', () => {
     await stub.run(buildBundle());
 
     // Figma has no page groups, so an empty page named like a heading is what divides the list.
-    expect(stub.pages.map((page) => page.name)).toEqual(["Cover", "—— General ——", "Button", "Typography", "—— Layout ——", "Divider", "—— Navigation ——", "Menu", "Dropdown", "PageHeader", "Anchor", "Pagination", "Steps", "Breadcrumb", "—— Data Entry ——", "Input", "Switch", "Checkbox", "Radio", "Form", "Transfer", "Cascader", "TreeSelect", "DatePicker", "TimePicker", "Upload", "Rate", "Select", "Slider", "InputNumber", "—— Data Display ——", "Card", "Tag", "Table", "Calendar", "Carousel", "Image", "QRCode", "Tour", "Tree", "Descriptions", "Popover", "Empty", "Statistic", "Timeline", "Collapse", "Segmented", "Tabs", "Tooltip", "Avatar", "List", "Comment", "Badge", "—— Feedback ——", "Modal", "Drawer", "Popconfirm", "Result", "Message", "Notification", "Skeleton", "Spin", "Progress", "Alert", "—— Other ——", "FloatButton"]);
+    expect(stub.pages.map((page) => page.name)).toEqual(["Cover", "—— General ——", "Button", "Typography", "FloatButton", "—— Layout ——", "Divider", "Flex", "Grid", "Layout", "Space", "Splitter", "—— Navigation ——", "Menu", "Dropdown", "PageHeader", "Anchor", "Pagination", "Steps", "Breadcrumb", "—— Data Entry ——", "Input", "AutoComplete", "ColorPicker", "Mentions", "Switch", "Checkbox", "Radio", "Form", "Transfer", "Cascader", "TreeSelect", "DatePicker", "TimePicker", "Upload", "Rate", "Select", "Slider", "InputNumber", "—— Data Display ——", "Card", "Tag", "Table", "Calendar", "Carousel", "Image", "QRCode", "Tour", "Tree", "Descriptions", "Popover", "Empty", "Statistic", "Timeline", "Collapse", "Segmented", "Tabs", "Tooltip", "Avatar", "List", "Comment", "Badge", "—— Feedback ——", "Modal", "Drawer", "Popconfirm", "Result", "Message", "Notification", "Skeleton", "Spin", "Progress", "Alert", "Watermark", "—— Other ——", "Affix", "App", "ConfigProvider", "Util"]);
   });
 
   it('walks past a page that has been deleted out from under it', async () => {
@@ -1148,7 +1148,7 @@ describe('figma-plugin/code.js', () => {
     const { error, done } = await stub.run({ ...buildBundle(), replaceComponents: true });
 
     expect(error).toBeUndefined();
-    expect(done.log.join(' ')).toContain('Built 58 component sets');
+    expect(done.log.join(' ')).toContain('Built 71 component sets');
     // The stale one is still in the list; what matters is that a live page took its place.
     const live = stub.pages.filter((page) => !page.removed && page.name === 'Tag');
     expect(live).toHaveLength(1);
@@ -1464,7 +1464,7 @@ describe('figma-plugin/code.js', () => {
     bundle.replaceComponents = true;
     const { done } = await stub.run(bundle);
 
-    expect(done.log.join(' ')).toContain('Built 58 component sets');
+    expect(done.log.join(' ')).toContain('Built 71 component sets');
     // One set per page now, and the rebuilt one replaced the old rather than joining it.
     expect(page.children.filter((child) => child.type === 'COMPONENT_SET').map((set) => set.name)).toEqual(['Button']);
     for (const name of ["Alert", "Anchor", "Avatar", "Badge", "Breadcrumb", "Calendar", "Card", "Carousel", "Cascader", "Checkbox", "Collapse", "Comment", "DatePicker", "Descriptions", "Divider", "Drawer", "Dropdown", "Empty", "FloatButton", "Form", "Image", "Input", "InputNumber", "List", "Menu", "Message", "Modal", "Notification", "PageHeader", "Pagination", "Popconfirm", "Popover", "Progress", "QRCode", "Radio", "Rate", "Result", "Segmented", "Select", "Skeleton", "Slider", "Spin", "Statistic", "Steps", "Switch", "Table", "Tabs", "Tag", "TimePicker", "Timeline", "Tooltip", "Tour", "Transfer", "Tree", "TreeSelect", "Typography", "Upload"]) {
