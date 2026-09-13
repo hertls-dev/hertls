@@ -1,6 +1,7 @@
 import type { TokenLibrary } from '../domain/types';
 import type { FigmaExportFile } from './figmaDtcg';
 import { deriveFontFamily } from '../features/variables/FontFamilyEditor';
+import { deriveIconLibrary, iconComponentName, type IconRole } from '../features/variables/IconLibraryEditor';
 
 /**
  * Component specs for the Figma library, modelled on Ant Design Vue's component API.
@@ -65,6 +66,15 @@ export interface RenderNode {
   visible?: boolean;
   /** Attaches this node to a component property on the set. */
   componentProperty?: { name: string; type: 'TEXT' | 'BOOLEAN' };
+  /**
+   * The component this node is an instance of, addressed by the key the plugin indexes by: an icon
+   * is its own component (`Phosphor/24/plus`), a variant of a set is its set and its variant name
+   * (`Button/Type=Primary, …`). Null when the thing it names is not available — no icon set
+   * adopted — and the node stays the placeholder box it was.
+   */
+  instanceOf?: string | null;
+  /** An INSTANCE_SWAP property on the set, so an instance can be pointed at something else. */
+  swapProperty?: { name: string };
   children?: RenderNode[];
 }
 
@@ -74,13 +84,30 @@ export interface ComponentVariant {
   node: RenderNode;
 }
 
+/** Ant Design Vue's own grouping, in its own order. The pages follow it so the file reads the way
+ * the documentation does. */
+export const COMPONENT_CATEGORIES = [
+  'General',
+  'Layout',
+  'Navigation',
+  'Data Entry',
+  'Data Display',
+  'Feedback',
+  'Other'
+] as const;
+
+export type ComponentCategory = (typeof COMPONENT_CATEGORIES)[number];
+
 export interface ComponentSetSpec {
   name: string;
   description: string;
+  /** Which antd group this belongs to, which is the page it lands under. */
+  category: ComponentCategory;
   axes: Axis[];
   properties: Array<{
     name: string;
-    type: 'TEXT' | 'BOOLEAN';
+    type: 'TEXT' | 'BOOLEAN' | 'INSTANCE_SWAP';
+    /** For INSTANCE_SWAP this is a component name; the plugin resolves it to a key on import. */
     defaultValue: string | boolean;
     /**
      * Set when an axis removes the node the property drives, so the property is attached on
@@ -95,8 +122,28 @@ export interface ComponentSetSpec {
 export interface FigmaComponentsExport {
   format: 'hertls.figma-components/1';
   name: string;
-  page: string;
+  /**
+   * The category order the pages are arranged in. Declared here rather than known by the plugin,
+   * so the grouping is a property of the spec and not of the renderer.
+   */
+  categories: readonly ComponentCategory[];
   sets: ComponentSetSpec[];
+}
+
+/**
+ * Resolves a role to the Icons Library component that plays it, or null when no set is adopted.
+ * Components name the meaning, never the spelling: the two sets disagree on four of seven names.
+ */
+type IconResolver = (role: IconRole) => string | null;
+
+/**
+ * The key a variant of a set is indexed by, which is the set's name and Figma's own variant name.
+ *
+ * Spelling that string into a spec by hand would be a second copy of the naming contract, and the
+ * one that silently rots when an axis is added.
+ */
+export function variantRef(setName: string, axes: Axis[], combo: Record<string, string>): string {
+  return `${setName}/${axes.map((axis) => `${axis.name}=${combo[axis.name]}`).join(', ')}`;
 }
 
 /** Every combination of the axes, in declaration order, so the grid reads the way it is written. */
@@ -170,7 +217,7 @@ function buttonSurface(type: string, danger: boolean, disabled: boolean) {
   };
 }
 
-function buttonVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+function buttonVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
   const disabled = combo.Disabled === 'True';
   const size = buttonSizeTokens(combo.Size);
   const surface = buttonSurface(combo.Type, combo.Danger === 'True', disabled);
@@ -213,7 +260,10 @@ function buttonVariant(combo: Record<string, string>, fontFamily: string): Rende
         bind: { width: size.iconSize, height: size.iconSize },
         fills: [{ variable: surface.label }],
         visible: false,
-        componentProperty: { name: 'Icon', type: 'BOOLEAN' }
+        instanceOf: icon('add'),
+        swapProperty: { name: 'Icon' },
+        // Renamed from `Icon`, which now names the icon itself rather than whether one shows.
+        componentProperty: { name: 'Show icon', type: 'BOOLEAN' }
       },
       {
         type: 'TEXT',
@@ -245,7 +295,7 @@ function inputSizeTokens(size: string) {
   };
 }
 
-function inputVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+function inputVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
   const disabled = combo.Disabled === 'True';
   const size = inputSizeTokens(combo.Size);
   // Error outranks disabled on the border: a disabled field that failed validation still reads as
@@ -287,7 +337,9 @@ function inputVariant(combo: Record<string, string>, fontFamily: string): Render
         bind: { width: size.iconSize, height: size.iconSize },
         fills: [{ variable: 'input/base/fg-placeholder' }],
         visible: false,
-        componentProperty: { name: 'Prefix', type: 'BOOLEAN' }
+        instanceOf: icon('search'),
+        swapProperty: { name: 'Prefix' },
+        componentProperty: { name: 'Show prefix', type: 'BOOLEAN' }
       },
       {
         type: 'TEXT',
@@ -367,7 +419,7 @@ const TAG_AXES: Axis[] = [
   { name: 'Closable', values: ['False', 'True'] }
 ];
 
-function tagVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+function tagVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
   const role = combo.Color.toLowerCase();
   const bordered = combo.Bordered === 'True';
   const children: RenderNode[] = [
@@ -390,7 +442,9 @@ function tagVariant(combo: Record<string, string>, fontFamily: string): RenderNo
       layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
       bind: { width: 'tag/base/icon-size', height: 'tag/base/icon-size' },
       fills: [{ variable: `tag/${role}/fg` }],
-      fixed: { cornerRadius: 2 }
+      fixed: { cornerRadius: 2 },
+      // Fixed by the axis that shows it, so it needs no swap property of its own.
+      instanceOf: icon('close')
     });
   }
 
@@ -605,7 +659,7 @@ const ALERT_AXES: Axis[] = [
   { name: 'Closable', values: ['False', 'True'] }
 ];
 
-function alertVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+function alertVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
   const role = combo.Type.toLowerCase();
   const withDescription = combo.Description === 'True';
 
@@ -643,7 +697,9 @@ function alertVariant(combo: Record<string, string>, fontFamily: string): Render
       layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
       bind: { width: 'alert/base/icon-size', height: 'alert/base/icon-size' },
       fills: [{ variable: `alert/${role}/fg` }],
-      fixed: { cornerRadius: 9999 }
+      fixed: { cornerRadius: 9999 },
+      // The type axis already says which icon this is, so it is fixed rather than swappable.
+      instanceOf: icon(role as IconRole)
     },
     {
       type: 'FRAME',
@@ -662,7 +718,8 @@ function alertVariant(combo: Record<string, string>, fontFamily: string): Render
       layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
       bind: { width: 'alert/base/icon-size', height: 'alert/base/icon-size' },
       fills: [{ variable: `alert/${role}/fg` }],
-      fixed: { cornerRadius: 2 }
+      fixed: { cornerRadius: 2 },
+      instanceOf: icon('close')
     });
   }
 
@@ -686,38 +743,1828 @@ function alertVariant(combo: Record<string, string>, fontFamily: string): Render
   };
 }
 
+const AVATAR_AXES: Axis[] = [
+  { name: 'Size', values: ['Large', 'Default', 'Small'] },
+  { name: 'Shape', values: ['Circle', 'Square'] }
+];
+
+function avatarVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const scale = combo.Size === 'Large' ? 'size-lg' : combo.Size === 'Small' ? 'size-sm' : 'base';
+  return {
+    type: 'FRAME',
+    name: 'Avatar',
+    layout: {
+      direction: 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'CENTER',
+      horizontalSizing: 'FIXED',
+      verticalSizing: 'FIXED'
+    },
+    fills: [{ variable: 'avatar/base/bg' }],
+    strokes: [],
+    bind: {
+      width: `avatar/${scale}/size`,
+      height: `avatar/${scale}/size`,
+      // A circle is the pill radius, not a number: the square shape is the one with a token of
+      // its own, and rounding a 48px circle by hand is how a 40px one ends up an oval.
+      cornerRadius: combo.Shape === 'Circle' ? 'avatar/base/radius-circle' : 'avatar/base/radius'
+    },
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Initial',
+        characters: 'A',
+        fontFamily,
+        fontStyle: 'Medium',
+        fills: [{ variable: 'avatar/base/fg' }],
+        bind: { fontSize: `avatar/${scale}/font-size` },
+        componentProperty: { name: 'Initial', type: 'TEXT' }
+      }
+    ]
+  };
+}
+
+const BADGE_AXES: Axis[] = [
+  { name: 'Status', values: ['Neutral', 'Success', 'Warning', 'Danger', 'Info'] },
+  // antd's `dot` prop: the same badge with the count taken out.
+  { name: 'Dot', values: ['False', 'True'] }
+];
+
+function badgeVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const role = combo.Status.toLowerCase();
+  const dot = combo.Dot === 'True';
+
+  return {
+    type: 'FRAME',
+    name: 'Badge',
+    layout: {
+      direction: 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'CENTER',
+      horizontalSizing: dot ? 'FIXED' : 'HUG',
+      verticalSizing: 'FIXED'
+    },
+    fills: [{ variable: `badge/${role}/bg` }],
+    strokes: [],
+    bind: dot
+      ? { width: 'badge/base/dot-size', height: 'badge/base/dot-size', cornerRadius: 'badge/base/radius' }
+      : {
+          height: 'badge/base/height',
+          paddingLeft: 'badge/base/padding-x',
+          paddingRight: 'badge/base/padding-x',
+          cornerRadius: 'badge/base/radius'
+        },
+    children: dot
+      ? undefined
+      : [
+          {
+            type: 'TEXT',
+            name: 'Count',
+            characters: '8',
+            fontFamily,
+            fontStyle: 'Medium',
+            fills: [{ variable: `badge/${role}/fg` }],
+            bind: { fontSize: 'badge/base/font-size' },
+            componentProperty: { name: 'Count', type: 'TEXT' }
+          }
+        ]
+  };
+}
+
+const DIVIDER_AXES: Axis[] = [
+  { name: 'Direction', values: ['Horizontal', 'Vertical'] },
+  { name: 'Label', values: ['False', 'True'] }
+];
+
+function dividerVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const vertical = combo.Direction === 'Vertical';
+  const labelled = combo.Label === 'True';
+
+  // A vertical divider is a rule and nothing else: antd has no vertical divider with a label in it.
+  const rule = (name: string): RenderNode => ({
+    type: 'FRAME',
+    name,
+    layout: {
+      direction: 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'CENTER',
+      horizontalSizing: vertical ? 'FIXED' : 'FILL',
+      verticalSizing: vertical ? 'FILL' : 'FIXED'
+    },
+    fills: [{ variable: 'divider/base/color' }],
+    bind: vertical ? { width: 'divider/base/thickness' } : { height: 'divider/base/thickness' }
+  });
+
+  if (vertical) {
+    return {
+      type: 'FRAME',
+      name: 'Divider',
+      layout: {
+        direction: 'VERTICAL',
+        align: 'CENTER',
+        justify: 'CENTER',
+        horizontalSizing: 'FIXED',
+        verticalSizing: 'FIXED'
+      },
+      width: 1,
+      height: 24,
+      fills: [],
+      children: [rule('Rule')]
+    };
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Divider',
+    layout: {
+      direction: 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'CENTER',
+      horizontalSizing: 'FIXED',
+      verticalSizing: 'HUG'
+    },
+    width: 480,
+    fills: [],
+    bind: { itemSpacing: 'divider/base/gap' },
+    children: labelled
+      ? [
+          rule('Rule left'),
+          {
+            type: 'TEXT',
+            name: 'Label',
+            characters: 'Section',
+            fontFamily,
+            fontStyle: 'Regular',
+            fills: [{ variable: 'divider/base/fg' }],
+            bind: { fontSize: 'divider/base/font-size' },
+            componentProperty: { name: 'Label', type: 'TEXT' }
+          },
+          rule('Rule right')
+        ]
+      : [rule('Rule')]
+  };
+}
+
+const PROGRESS_AXES: Axis[] = [
+  { name: 'Status', values: ['Normal', 'Success', 'Exception'] },
+  { name: 'Info', values: ['True', 'False'] }
+];
+
+function progressVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const role = combo.Status.toLowerCase();
+  const filled = combo.Status === 'Success' ? 1 : combo.Status === 'Exception' ? 0.7 : 0.4;
+
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Track',
+      layout: {
+        direction: 'HORIZONTAL',
+        align: 'CENTER',
+        justify: 'MIN',
+        horizontalSizing: 'FILL',
+        verticalSizing: 'FIXED'
+      },
+      fills: [{ variable: 'progress/base/track' }],
+      bind: { height: 'progress/base/height', cornerRadius: 'progress/base/radius' },
+      children: [
+        {
+          type: 'FRAME',
+          name: 'Fill',
+          layout: {
+            direction: 'HORIZONTAL',
+            align: 'CENTER',
+            justify: 'MIN',
+            horizontalSizing: 'FIXED',
+            verticalSizing: 'FILL'
+          },
+          // How far along the bar is: a width, which is the one thing here no token describes.
+          width: Math.round(360 * filled),
+          fills: [{ variable: `progress/${role}/bg` }],
+          bind: { cornerRadius: 'progress/base/radius' }
+        }
+      ]
+    }
+  ];
+
+  if (combo.Info === 'True') {
+    children.push({
+      type: 'TEXT',
+      name: 'Info',
+      characters: combo.Status === 'Success' ? '100%' : combo.Status === 'Exception' ? '70%' : '40%',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: `progress/${role}/fg` }],
+      bind: { fontSize: 'progress/base/font-size' },
+      componentProperty: { name: 'Info', type: 'TEXT', }
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Progress',
+    layout: {
+      direction: 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'MIN',
+      horizontalSizing: 'FIXED',
+      verticalSizing: 'HUG'
+    },
+    width: 420,
+    fills: [],
+    bind: { itemSpacing: 'progress/base/gap' },
+    children
+  };
+}
+
+const INPUT_NUMBER_AXES: Axis[] = [
+  { name: 'Size', values: ['Large', 'Middle', 'Small'] },
+  { name: 'Status', values: ['Default', 'Error'] },
+  { name: 'Disabled', values: ['False', 'True'] }
+];
+
+function inputNumberVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const disabled = combo.Disabled === 'True';
+  const field = inputVariant(combo, fontFamily, icon);
+
+  const arrow = (name: string, role: IconRole): RenderNode => ({
+    type: 'FRAME',
+    name,
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'FILL' },
+    fills: [{ variable: disabled ? 'input-number/stepper/fg-disabled' : 'input-number/stepper/fg' }],
+    bind: { width: 'input-number/stepper/icon-size', height: 'input-number/stepper/icon-size' },
+    instanceOf: icon(role)
+  });
+
+  return {
+    ...field,
+    name: 'Input number',
+    // The field is an Input with a stepper welded to its right edge, so it inherits every input
+    // token rather than restating them under a second name.
+    children: [
+      ...(field.children ?? []).filter((child) => child.name !== 'Prefix'),
+      {
+        type: 'FRAME',
+        name: 'Stepper',
+        layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FILL' },
+        fills: [{ variable: 'input-number/stepper/bg' }],
+        strokes: [{ variable: 'input-number/stepper/border' }],
+        bind: { width: 'input-number/stepper/width', strokeWeight: 'input/base/border-width' },
+        children: [arrow('Increment', 'chevron-up'), arrow('Decrement', 'chevron-down')]
+      }
+    ]
+  };
+}
+
+const TABS_AXES: Axis[] = [
+  { name: 'Selected', values: ['False', 'True'] },
+  { name: 'Disabled', values: ['False', 'True'] }
+];
+
+function tabsVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const selected = combo.Selected === 'True';
+  const disabled = combo.Disabled === 'True';
+
+  return {
+    type: 'FRAME',
+    name: 'Tab',
+    layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [{ variable: 'tabs/base/bg' }],
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Content',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+        fills: [],
+        bind: {
+          paddingLeft: 'tabs/base/padding-x',
+          paddingRight: 'tabs/base/padding-x',
+          paddingTop: 'tabs/base/padding-y',
+          paddingBottom: 'tabs/base/padding-y',
+          itemSpacing: 'tabs/base/gap'
+        },
+        children: [
+          {
+            type: 'TEXT',
+            name: 'Label',
+            characters: 'Tab',
+            fontFamily,
+            fontStyle: selected ? 'Medium' : 'Regular',
+            fills: [
+              { variable: disabled ? 'tabs/base/fg-disabled' : selected ? 'tabs/base/fg-selected' : 'tabs/base/fg' }
+            ],
+            bind: { fontSize: 'tabs/base/font-size' },
+            componentProperty: { name: 'Label', type: 'TEXT' }
+          }
+        ]
+      },
+      {
+        type: 'FRAME',
+        name: 'Indicator',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'FIXED' },
+        // Present on every row so the tab keeps its height; only a selected one is painted.
+        fills: selected && !disabled ? [{ variable: 'tabs/base/indicator' }] : [],
+        bind: { height: 'tabs/base/indicator-height' }
+      }
+    ]
+  };
+}
+
+const TOOLTIP_AXES: Axis[] = [{ name: 'Placement', values: ['Top', 'Right', 'Bottom', 'Left'] }];
+
+function tooltipVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const placement = combo.Placement;
+  const vertical = placement === 'Top' || placement === 'Bottom';
+  // The arrow sits on the side facing whatever the tooltip points at: a tooltip placed above its
+  // target has its arrow underneath.
+  const arrowFirst = placement === 'Bottom' || placement === 'Right';
+
+  const bubble: RenderNode = {
+    type: 'FRAME',
+    name: 'Bubble',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [{ variable: 'tooltip/base/bg' }],
+    bind: {
+      paddingLeft: 'tooltip/base/padding-x',
+      paddingRight: 'tooltip/base/padding-x',
+      paddingTop: 'tooltip/base/padding-y',
+      paddingBottom: 'tooltip/base/padding-y',
+      cornerRadius: 'tooltip/base/radius'
+    },
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Text',
+        characters: 'Tooltip',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'tooltip/base/fg' }],
+        bind: { fontSize: 'tooltip/base/font-size' },
+        componentProperty: { name: 'Text', type: 'TEXT' }
+      }
+    ]
+  };
+
+  const arrow: RenderNode = {
+    type: 'FRAME',
+    name: 'Arrow',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    fills: [{ variable: 'tooltip/base/bg' }],
+    bind: { width: 'tooltip/base/arrow-size', height: 'tooltip/base/arrow-size' }
+  };
+
+  return {
+    type: 'FRAME',
+    name: 'Tooltip',
+    layout: {
+      direction: vertical ? 'VERTICAL' : 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'CENTER',
+      horizontalSizing: 'HUG',
+      verticalSizing: 'HUG'
+    },
+    fills: [],
+    children: arrowFirst ? [arrow, bubble] : [bubble, arrow]
+  };
+}
+
+const SPIN_AXES: Axis[] = [
+  { name: 'Size', values: ['Large', 'Default', 'Small'] },
+  { name: 'Tip', values: ['False', 'True'] }
+];
+
+function spinVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const scale = combo.Size === 'Large' ? 'size-lg' : combo.Size === 'Small' ? 'size-sm' : 'base';
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Spinner',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: 'spin/base/fg' }],
+      bind: { width: `spin/${scale}/size`, height: `spin/${scale}/size` },
+      instanceOf: icon('spinner')
+    }
+  ];
+
+  if (combo.Tip === 'True') {
+    children.push({
+      type: 'TEXT',
+      name: 'Tip',
+      characters: 'Loading',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'spin/base/fg-tip' }],
+      bind: { fontSize: 'spin/base/font-size' },
+      componentProperty: { name: 'Tip', type: 'TEXT' }
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Spin',
+    layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [],
+    bind: { itemSpacing: 'spin/base/gap' },
+    children
+  };
+}
+
+const BREADCRUMB_AXES: Axis[] = [{ name: 'Current', values: ['False', 'True'] }];
+
+function breadcrumbVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const current = combo.Current === 'True';
+  const children: RenderNode[] = [
+    {
+      type: 'TEXT',
+      name: 'Label',
+      characters: current ? 'Current page' : 'Section',
+      fontFamily,
+      fontStyle: current ? 'Medium' : 'Regular',
+      fills: [{ variable: current ? 'breadcrumb/base/fg-current' : 'breadcrumb/base/fg' }],
+      bind: { fontSize: 'breadcrumb/base/font-size' },
+      componentProperty: { name: 'Label', type: 'TEXT' }
+    }
+  ];
+
+  // The last crumb is the page you are on, and nothing follows it — so it carries no separator.
+  if (!current) {
+    children.push({
+      type: 'FRAME',
+      name: 'Separator',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: 'breadcrumb/base/separator' }],
+      bind: { width: 'breadcrumb/base/icon-size', height: 'breadcrumb/base/icon-size' },
+      instanceOf: icon('chevron-right')
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Crumb',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [],
+    bind: { itemSpacing: 'breadcrumb/base/gap' },
+    children
+  };
+}
+
+const STEPS_AXES: Axis[] = [
+  { name: 'Status', values: ['Wait', 'Process', 'Finish', 'Error'] },
+  // The last step has nothing to connect to, so the connector is a property of position.
+  { name: 'Last', values: ['False', 'True'] }
+];
+
+function stepsVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const status = combo.Status.toLowerCase();
+  const finished = combo.Status === 'Finish';
+  const waiting = combo.Status === 'Wait';
+
+  const indicator: RenderNode = {
+    type: 'FRAME',
+    name: 'Indicator',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    fills: [{ variable: `steps/${status}/bg` }],
+    bind: {
+      width: 'steps/base/indicator-size',
+      height: 'steps/base/indicator-size',
+      cornerRadius: 'steps/base/radius'
+    },
+    children: [
+      // A finished step shows a tick and a failed one a cross; the rest show their number.
+      finished || combo.Status === 'Error'
+        ? {
+            type: 'FRAME',
+            name: 'Mark',
+            layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+            fills: [{ variable: `steps/${status}/fg` }],
+            bind: { width: 'steps/base/font-size-indicator', height: 'steps/base/font-size-indicator' },
+            instanceOf: icon(finished ? 'success' : 'close')
+          }
+        : {
+            type: 'TEXT',
+            name: 'Number',
+            characters: '1',
+            fontFamily,
+            fontStyle: 'Medium',
+            fills: [{ variable: `steps/${status}/fg` }],
+            bind: { fontSize: 'steps/base/font-size-indicator' }
+          }
+    ]
+  };
+
+  const children: RenderNode[] = [
+    indicator,
+    {
+      type: 'TEXT',
+      name: 'Title',
+      characters: 'Step',
+      fontFamily,
+      fontStyle: combo.Status === 'Process' ? 'Medium' : 'Regular',
+      fills: [{ variable: waiting ? 'steps/base/title-waiting' : 'steps/base/title' }],
+      bind: { fontSize: 'steps/base/font-size' },
+      componentProperty: { name: 'Title', type: 'TEXT' }
+    }
+  ];
+
+  if (combo.Last === 'False') {
+    children.push({
+      type: 'FRAME',
+      name: 'Connector',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FILL', verticalSizing: 'FIXED' },
+      fills: [{ variable: finished ? 'steps/base/connector-done' : 'steps/base/connector' }],
+      bind: { height: 'steps/base/connector-height' }
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Step',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 240,
+    fills: [],
+    bind: { itemSpacing: 'steps/base/gap' },
+    children
+  };
+}
+
+const TIMELINE_AXES: Axis[] = [
+  { name: 'Colour', values: ['Default', 'Success', 'Danger', 'Neutral'] },
+  { name: 'Last', values: ['False', 'True'] }
+];
+
+function timelineVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const colour = combo.Colour.toLowerCase();
+
+  const rail: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Dot',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: `timeline/${colour}/dot` }],
+      bind: {
+        width: 'timeline/base/dot-size',
+        height: 'timeline/base/dot-size',
+        cornerRadius: 'timeline/base/radius'
+      }
+    }
+  ];
+
+  // The line runs from this entry to the next, so the last entry has none.
+  if (combo.Last === 'False') {
+    rail.push({
+      type: 'FRAME',
+      name: 'Line',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FILL' },
+      fills: [{ variable: 'timeline/base/line' }],
+      bind: { width: 'timeline/base/line-width' }
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Timeline item',
+    layout: { direction: 'HORIZONTAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 320,
+    fills: [],
+    bind: { itemSpacing: 'timeline/base/gap' },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Rail',
+        layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'FILL' },
+        fills: [],
+        children: rail
+      },
+      {
+        type: 'FRAME',
+        name: 'Content',
+        layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        children: [
+          {
+            type: 'TEXT',
+            name: 'Text',
+            characters: 'Something happened',
+            fontFamily,
+            fontStyle: 'Regular',
+            fills: [{ variable: 'timeline/base/fg' }],
+            bind: { fontSize: 'timeline/base/font-size' },
+            componentProperty: { name: 'Text', type: 'TEXT' }
+          },
+          {
+            type: 'TEXT',
+            name: 'Meta',
+            characters: '2026-09-13',
+            fontFamily,
+            fontStyle: 'Regular',
+            fills: [{ variable: 'timeline/base/fg-meta' }],
+            bind: { fontSize: 'timeline/base/font-size-meta' },
+            componentProperty: { name: 'Meta', type: 'TEXT' }
+          }
+        ]
+      }
+    ]
+  };
+}
+
+const COLLAPSE_AXES: Axis[] = [
+  { name: 'Expanded', values: ['False', 'True'] },
+  { name: 'Disabled', values: ['False', 'True'] }
+];
+
+function collapseVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const expanded = combo.Expanded === 'True';
+  const disabled = combo.Disabled === 'True';
+
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Header',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+      fills: [{ variable: 'collapse/header/bg' }],
+      bind: {
+        paddingLeft: 'collapse/base/padding-x',
+        paddingRight: 'collapse/base/padding-x',
+        paddingTop: 'collapse/base/padding-y',
+        paddingBottom: 'collapse/base/padding-y',
+        itemSpacing: 'collapse/base/gap'
+      },
+      children: [
+        {
+          type: 'FRAME',
+          name: 'Chevron',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+          fills: [{ variable: disabled ? 'collapse/header/fg-disabled' : 'collapse/header/fg' }],
+          bind: { width: 'collapse/base/icon-size', height: 'collapse/base/icon-size' },
+          // Pointing down once the panel is open, the way antd turns it.
+          instanceOf: icon(expanded ? 'chevron-down' : 'chevron-right')
+        },
+        {
+          type: 'TEXT',
+          name: 'Title',
+          characters: 'Panel',
+          fontFamily,
+          fontStyle: 'Medium',
+          fills: [{ variable: disabled ? 'collapse/header/fg-disabled' : 'collapse/header/fg' }],
+          bind: { fontSize: 'collapse/base/font-size' },
+          componentProperty: { name: 'Title', type: 'TEXT' }
+        }
+      ]
+    }
+  ];
+
+  if (expanded) {
+    children.push({
+      type: 'FRAME',
+      name: 'Body',
+      layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+      fills: [{ variable: 'collapse/body/bg' }],
+      bind: {
+        paddingLeft: 'collapse/base/padding-x',
+        paddingRight: 'collapse/base/padding-x',
+        paddingTop: 'collapse/base/padding-y',
+        paddingBottom: 'collapse/base/padding-y'
+      },
+      children: [
+        {
+          type: 'TEXT',
+          name: 'Content',
+          characters: 'Panel content.',
+          fontFamily,
+          fontStyle: 'Regular',
+          fills: [{ variable: 'collapse/body/fg' }],
+          bind: { fontSize: 'collapse/base/font-size' },
+          componentProperty: { name: 'Content', type: 'TEXT', }
+        }
+      ]
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Collapse',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 480,
+    fills: [],
+    strokes: [{ variable: 'collapse/base/border' }],
+    bind: { cornerRadius: 'collapse/base/radius', strokeWeight: 'collapse/base/border-width' },
+    children
+  };
+}
+
+const SLIDER_AXES: Axis[] = [{ name: 'Disabled', values: ['False', 'True'] }];
+
+function sliderVariant(combo: Record<string, string>): RenderNode {
+  const disabled = combo.Disabled === 'True';
+
+  return {
+    type: 'FRAME',
+    name: 'Slider',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 320,
+    fills: [],
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Rail',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'FIXED' },
+        fills: [{ variable: 'slider/base/rail' }],
+        bind: { height: 'slider/base/rail-height', cornerRadius: 'slider/base/radius' },
+        children: [
+          {
+            type: 'FRAME',
+            name: 'Track',
+            layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MAX', horizontalSizing: 'FIXED', verticalSizing: 'FILL' },
+            // Where the handle has been dragged to: a width, which no token describes.
+            width: 180,
+            fills: [{ variable: disabled ? 'slider/base/track-disabled' : 'slider/base/track' }],
+            bind: { cornerRadius: 'slider/base/radius' },
+            children: [
+              {
+                type: 'FRAME',
+                name: 'Handle',
+                layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+                fills: [{ variable: 'slider/base/handle' }],
+                strokes: [
+                  { variable: disabled ? 'slider/base/handle-border-disabled' : 'slider/base/handle-border' }
+                ],
+                bind: {
+                  width: 'slider/base/handle-size',
+                  height: 'slider/base/handle-size',
+                  cornerRadius: 'slider/base/radius',
+                  strokeWeight: 'slider/base/handle-border-width'
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+}
+
+const SEGMENTED_AXES: Axis[] = [
+  { name: 'Selected', values: ['False', 'True'] },
+  { name: 'Disabled', values: ['False', 'True'] }
+];
+
+function segmentedVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const selected = combo.Selected === 'True';
+  const disabled = combo.Disabled === 'True';
+
+  return {
+    type: 'FRAME',
+    name: 'Segment',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [{ variable: selected ? 'segmented/selected/bg' : 'segmented/base/bg' }],
+    bind: {
+      paddingLeft: 'segmented/base/padding-x',
+      paddingRight: 'segmented/base/padding-x',
+      paddingTop: 'segmented/base/padding-y',
+      paddingBottom: 'segmented/base/padding-y',
+      cornerRadius: 'segmented/base/radius'
+    },
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Label',
+        characters: 'Segment',
+        fontFamily,
+        fontStyle: selected ? 'Medium' : 'Regular',
+        fills: [
+          {
+            variable: disabled
+              ? 'segmented/base/fg-disabled'
+              : selected
+                ? 'segmented/selected/fg'
+                : 'segmented/base/fg'
+          }
+        ],
+        bind: { fontSize: 'segmented/base/font-size' },
+        componentProperty: { name: 'Label', type: 'TEXT' }
+      }
+    ]
+  };
+}
+
+const EMPTY_AXES: Axis[] = [{ name: 'Description', values: ['True', 'False'] }];
+
+function emptyVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Illustration',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: 'empty/base/fg' }],
+      bind: { width: 'empty/base/icon-size', height: 'empty/base/icon-size' },
+      instanceOf: icon('empty')
+    }
+  ];
+
+  if (combo.Description === 'True') {
+    children.push({
+      type: 'TEXT',
+      name: 'Description',
+      characters: 'No data',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'empty/base/fg-description' }],
+      bind: { fontSize: 'empty/base/font-size' },
+      componentProperty: { name: 'Description', type: 'TEXT' }
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Empty',
+    layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [],
+    bind: { itemSpacing: 'empty/base/gap' },
+    children
+  };
+}
+
+const RESULT_AXES: Axis[] = [
+  { name: 'Status', values: ['Success', 'Info', 'Warning', 'Error'] },
+  { name: 'Subtitle', values: ['True', 'False'] }
+];
+
+function resultVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const role = combo.Status.toLowerCase();
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Icon',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: `result/${role}/fg` }],
+      bind: { width: 'result/base/icon-size', height: 'result/base/icon-size' },
+      instanceOf: icon(role as IconRole)
+    },
+    {
+      type: 'TEXT',
+      name: 'Title',
+      characters: 'Something finished',
+      fontFamily,
+      fontStyle: 'Medium',
+      fills: [{ variable: 'result/base/title' }],
+      bind: { fontSize: 'result/base/font-size-title' },
+      componentProperty: { name: 'Title', type: 'TEXT' }
+    }
+  ];
+
+  if (combo.Subtitle === 'True') {
+    children.push({
+      type: 'TEXT',
+      name: 'Subtitle',
+      characters: 'And here is what happens next.',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'result/base/subtitle' }],
+      bind: { fontSize: 'result/base/font-size-subtitle' },
+      componentProperty: { name: 'Subtitle', type: 'TEXT' }
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Result',
+    layout: { direction: 'VERTICAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 480,
+    fills: [],
+    bind: { itemSpacing: 'result/base/gap' },
+    children
+  };
+}
+
+const STATISTIC_AXES: Axis[] = [{ name: 'Trend', values: ['None', 'Up', 'Down'] }];
+
+function statisticVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const trend = combo.Trend;
+  const valueColour =
+    trend === 'Up' ? 'statistic/up/value' : trend === 'Down' ? 'statistic/down/value' : 'statistic/base/value';
+
+  const figure: RenderNode[] = [];
+  if (trend !== 'None') {
+    figure.push({
+      type: 'FRAME',
+      name: 'Trend',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: valueColour }],
+      bind: { width: 'statistic/base/icon-size', height: 'statistic/base/icon-size' },
+      instanceOf: icon(trend === 'Up' ? 'chevron-up' : 'chevron-down')
+    });
+  }
+  figure.push({
+    type: 'TEXT',
+    name: 'Value',
+    characters: '11.28%',
+    fontFamily,
+    fontStyle: 'Medium',
+    fills: [{ variable: valueColour }],
+    bind: { fontSize: 'statistic/base/font-size-value' },
+    componentProperty: { name: 'Value', type: 'TEXT' }
+  });
+
+  return {
+    type: 'FRAME',
+    name: 'Statistic',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [],
+    bind: { itemSpacing: 'statistic/base/gap' },
+    children: [
+      {
+        type: 'TEXT',
+        name: 'Title',
+        characters: 'Active users',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'statistic/base/title' }],
+        bind: { fontSize: 'statistic/base/font-size-title' },
+        componentProperty: { name: 'Title', type: 'TEXT' }
+      },
+      {
+        type: 'FRAME',
+        name: 'Figure',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: 'statistic/base/gap' },
+        children: figure
+      }
+    ]
+  };
+}
+
+const MESSAGE_AXES: Axis[] = [{ name: 'Type', values: ['Success', 'Info', 'Warning', 'Error', 'Loading'] }];
+
+function messageVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const loading = combo.Type === 'Loading';
+  const role = loading ? 'info' : combo.Type.toLowerCase();
+
+  return {
+    type: 'FRAME',
+    name: 'Message',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+    fills: [{ variable: 'message/base/bg' }],
+    bind: {
+      paddingLeft: 'message/base/padding-x',
+      paddingRight: 'message/base/padding-x',
+      paddingTop: 'message/base/padding-y',
+      paddingBottom: 'message/base/padding-y',
+      itemSpacing: 'message/base/gap',
+      cornerRadius: 'message/base/radius'
+    },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Icon',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        fills: [{ variable: `message/${role}/fg` }],
+        bind: { width: 'message/base/icon-size', height: 'message/base/icon-size' },
+        // Loading borrows the info colour and the spinner: it is news, not a verdict.
+        instanceOf: icon(loading ? 'spinner' : (role as IconRole))
+      },
+      {
+        type: 'TEXT',
+        name: 'Text',
+        characters: 'Saved',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'message/base/fg' }],
+        bind: { fontSize: 'message/base/font-size' },
+        componentProperty: { name: 'Text', type: 'TEXT' }
+      }
+    ]
+  };
+}
+
+const NOTIFICATION_AXES: Axis[] = [
+  { name: 'Type', values: ['Success', 'Info', 'Warning', 'Error'] },
+  { name: 'Closable', values: ['True', 'False'] }
+];
+
+function notificationVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const role = combo.Type.toLowerCase();
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Icon',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: `message/${role}/fg` }],
+      bind: { width: 'notification/base/icon-size', height: 'notification/base/icon-size' },
+      instanceOf: icon(role as IconRole)
+    },
+    {
+      type: 'FRAME',
+      name: 'Content',
+      layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+      fills: [],
+      bind: { itemSpacing: 'notification/base/gap-text' },
+      children: [
+        {
+          type: 'TEXT',
+          name: 'Title',
+          characters: 'Notification',
+          fontFamily,
+          fontStyle: 'Medium',
+          fills: [{ variable: 'notification/base/fg' }],
+          bind: { fontSize: 'notification/base/font-size-title' },
+          componentProperty: { name: 'Title', type: 'TEXT' }
+        },
+        {
+          type: 'TEXT',
+          name: 'Body',
+          characters: 'What happened, in a sentence.',
+          fontFamily,
+          fontStyle: 'Regular',
+          fills: [{ variable: 'notification/base/fg-body' }],
+          bind: { fontSize: 'notification/base/font-size-body' },
+          componentProperty: { name: 'Body', type: 'TEXT' }
+        }
+      ]
+    }
+  ];
+
+  if (combo.Closable === 'True') {
+    children.push({
+      type: 'FRAME',
+      name: 'Close',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: 'notification/base/fg-close' }],
+      bind: { width: 'message/base/icon-size', height: 'message/base/icon-size' },
+      instanceOf: icon('close')
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Notification',
+    layout: { direction: 'HORIZONTAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 384,
+    fills: [{ variable: 'notification/base/bg' }],
+    bind: {
+      paddingLeft: 'notification/base/padding',
+      paddingRight: 'notification/base/padding',
+      paddingTop: 'notification/base/padding',
+      paddingBottom: 'notification/base/padding',
+      itemSpacing: 'notification/base/gap',
+      cornerRadius: 'notification/base/radius'
+    },
+    children
+  };
+}
+
+const SKELETON_AXES: Axis[] = [
+  { name: 'Shape', values: ['Text', 'Avatar', 'Button'] },
+  { name: 'Round', values: ['False', 'True'] }
+];
+
+function skeletonVariant(combo: Record<string, string>): RenderNode {
+  const shape = combo.Shape;
+  const round = combo.Round === 'True' || shape === 'Avatar';
+
+  // An avatar block is square by side, the others by height: the shape is what decides which
+  // dimension the token drives.
+  const bind: NonNullable<RenderNode['bind']> = {
+    cornerRadius: round ? 'skeleton/base/radius-round' : 'skeleton/base/radius'
+  };
+  if (shape === 'Avatar') {
+    bind.width = 'skeleton/base/avatar-size';
+    bind.height = 'skeleton/base/avatar-size';
+  } else {
+    bind.height = 'skeleton/base/line-height';
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Skeleton',
+    layout: {
+      direction: 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'CENTER',
+      horizontalSizing: shape === 'Avatar' ? 'FIXED' : 'FIXED',
+      verticalSizing: 'FIXED'
+    },
+    width: shape === 'Text' ? 320 : shape === 'Button' ? 96 : 40,
+    fills: [{ variable: 'skeleton/base/bg' }],
+    bind
+  };
+}
+
+const MODAL_AXES: Axis[] = [
+  { name: 'Footer', values: ['True', 'False'] },
+  { name: 'Danger', values: ['False', 'True'] }
+];
+
+/**
+ * The middle-size button each modal action is an instance of.
+ *
+ * Written through `variantRef` and BUTTON_AXES rather than as a string, so adding a Button axis
+ * moves these with it instead of leaving a reference that resolves to nothing.
+ */
+function modalAction(type: string, danger: boolean): string {
+  return variantRef('Button', BUTTON_AXES, {
+    Type: type,
+    Danger: danger ? 'True' : 'False',
+    Size: 'Middle',
+    Disabled: 'False'
+  });
+}
+
+function modalVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const danger = combo.Danger === 'True';
+
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Header',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'SPACE_BETWEEN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+      fills: [],
+      children: [
+        {
+          type: 'TEXT',
+          name: 'Title',
+          characters: 'Are you sure?',
+          fontFamily,
+          fontStyle: 'Medium',
+          fills: [{ variable: 'modal/base/fg' }],
+          bind: { fontSize: 'modal/base/font-size-title' },
+          componentProperty: { name: 'Title', type: 'TEXT' }
+        },
+        {
+          type: 'FRAME',
+          name: 'Close',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+          fills: [{ variable: 'modal/base/fg-close' }],
+          bind: { width: 'modal/base/icon-size', height: 'modal/base/icon-size' },
+          instanceOf: icon('close')
+        }
+      ]
+    },
+    {
+      type: 'TEXT',
+      name: 'Body',
+      characters: 'This cannot be undone.',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'modal/base/fg-body' }],
+      bind: { fontSize: 'modal/base/font-size-body' },
+      componentProperty: { name: 'Body', type: 'TEXT' }
+    }
+  ];
+
+  if (combo.Footer === 'True') {
+    children.push({
+      type: 'FRAME',
+      name: 'Footer',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MAX', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+      fills: [],
+      strokes: [{ variable: 'modal/base/border' }],
+      bind: { itemSpacing: 'modal/base/gap-actions', strokeWeight: 'modal/base/border-width' },
+      children: [
+        // Real Button instances, which is the whole point: a modal that restated the button
+        // tokens would drift from Button the first time Button changed.
+        {
+          type: 'FRAME',
+          name: 'Cancel',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+          fills: [],
+          instanceOf: modalAction('Default', false),
+          swapProperty: { name: 'Cancel' }
+        },
+        {
+          type: 'FRAME',
+          name: 'Confirm',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+          fills: [],
+          instanceOf: modalAction('Primary', danger),
+          swapProperty: { name: 'Confirm' }
+        }
+      ]
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Modal',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 520,
+    fills: [{ variable: 'modal/base/bg' }],
+    bind: {
+      paddingLeft: 'modal/base/padding',
+      paddingRight: 'modal/base/padding',
+      paddingTop: 'modal/base/padding',
+      paddingBottom: 'modal/base/padding',
+      itemSpacing: 'modal/base/gap',
+      cornerRadius: 'modal/base/radius'
+    },
+    children
+  };
+}
+
+const SELECT_AXES: Axis[] = [
+  { name: 'Size', values: ['Large', 'Middle', 'Small'] },
+  { name: 'Status', values: ['Default', 'Error'] },
+  { name: 'Disabled', values: ['False', 'True'] }
+];
+
+function selectVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const disabled = combo.Disabled === 'True';
+  const field = inputVariant(combo, fontFamily, icon);
+
+  return {
+    ...field,
+    name: 'Select',
+    // A select is an Input wearing a chevron, so it inherits every input token rather than
+    // restating them. Only the chevron is its own.
+    children: [
+      ...(field.children ?? []).filter((child) => child.name !== 'Prefix'),
+      {
+        type: 'FRAME',
+        name: 'Arrow',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        fills: [{ variable: disabled ? 'select/base/fg-arrow-disabled' : 'select/base/fg-arrow' }],
+        bind: { width: 'select/base/icon-size', height: 'select/base/icon-size' },
+        instanceOf: icon('chevron-down')
+      }
+    ]
+  };
+}
+
+const PAGINATION_AXES: Axis[] = [
+  { name: 'Type', values: ['Page', 'Prev', 'Next', 'Ellipsis'] },
+  { name: 'State', values: ['Default', 'Active', 'Disabled'] }
+];
+
+function paginationVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const isPage = combo.Type === 'Page';
+  const active = combo.State === 'Active' && isPage;
+  const disabled = combo.State === 'Disabled';
+  const bordered = combo.Type !== 'Ellipsis';
+
+  const glyph: RenderNode = isPage
+    ? {
+        type: 'TEXT',
+        name: 'Number',
+        characters: '1',
+        fontFamily,
+        fontStyle: active ? 'Medium' : 'Regular',
+        fills: [{ variable: disabled ? 'pagination/base/fg-disabled' : active ? 'pagination/active/fg' : 'pagination/base/fg' }],
+        bind: { fontSize: 'pagination/base/font-size' },
+        componentProperty: { name: 'Number', type: 'TEXT' }
+      }
+    : {
+        type: 'FRAME',
+        name: 'Glyph',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+        fills: [{ variable: disabled ? 'pagination/base/fg-disabled' : 'pagination/base/fg' }],
+        bind: { width: 'pagination/base/icon-size', height: 'pagination/base/icon-size' },
+        instanceOf: icon(
+          combo.Type === 'Prev' ? 'chevron-left' : combo.Type === 'Next' ? 'chevron-right' : 'ellipsis'
+        )
+      };
+
+  return {
+    type: 'FRAME',
+    name: 'Pagination item',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+    fills: [{ variable: active ? 'pagination/active/bg' : 'pagination/base/bg' }],
+    // An ellipsis is a gap in the run of pages, not a place you can go, so it wears no border.
+    strokes: bordered ? [{ variable: 'pagination/base/border' }] : [],
+    bind: {
+      width: 'pagination/base/size',
+      height: 'pagination/base/size',
+      cornerRadius: 'pagination/base/radius',
+      strokeWeight: bordered ? 'pagination/base/border-width' : undefined
+    },
+    children: [glyph]
+  };
+}
+
+const POPCONFIRM_AXES: Axis[] = [{ name: 'Danger', values: ['False', 'True'] }];
+
+function popconfirmVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const danger = combo.Danger === 'True';
+
+  return {
+    type: 'FRAME',
+    name: 'Popconfirm',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 280,
+    fills: [{ variable: 'popconfirm/base/bg' }],
+    bind: {
+      paddingLeft: 'popconfirm/base/padding',
+      paddingRight: 'popconfirm/base/padding',
+      paddingTop: 'popconfirm/base/padding',
+      paddingBottom: 'popconfirm/base/padding',
+      itemSpacing: 'popconfirm/base/gap',
+      cornerRadius: 'popconfirm/base/radius'
+    },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Question',
+        layout: { direction: 'HORIZONTAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: 'popconfirm/base/gap' },
+        children: [
+          {
+            type: 'FRAME',
+            name: 'Icon',
+            layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+            fills: [{ variable: 'popconfirm/base/fg-icon' }],
+            bind: { width: 'popconfirm/base/icon-size', height: 'popconfirm/base/icon-size' },
+            instanceOf: icon('warning')
+          },
+          {
+            type: 'TEXT',
+            name: 'Text',
+            characters: 'Delete this?',
+            fontFamily,
+            fontStyle: 'Regular',
+            fills: [{ variable: 'popconfirm/base/fg' }],
+            bind: { fontSize: 'popconfirm/base/font-size' },
+            componentProperty: { name: 'Text', type: 'TEXT' }
+          }
+        ]
+      },
+      {
+        type: 'FRAME',
+        name: 'Actions',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MAX', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        bind: { itemSpacing: 'popconfirm/base/gap' },
+        children: [
+          // Small buttons, because a popconfirm is a footnote rather than a dialogue.
+          {
+            type: 'FRAME',
+            name: 'Cancel',
+            layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+            fills: [],
+            instanceOf: variantRef('Button', BUTTON_AXES, {
+              Type: 'Default',
+              Danger: 'False',
+              Size: 'Small',
+              Disabled: 'False'
+            }),
+            swapProperty: { name: 'Cancel' }
+          },
+          {
+            type: 'FRAME',
+            name: 'Confirm',
+            layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+            fills: [],
+            instanceOf: variantRef('Button', BUTTON_AXES, {
+              Type: 'Primary',
+              Danger: danger ? 'True' : 'False',
+              Size: 'Small',
+              Disabled: 'False'
+            }),
+            swapProperty: { name: 'Confirm' }
+          }
+        ]
+      }
+    ]
+  };
+}
+
+const DRAWER_AXES: Axis[] = [
+  { name: 'Placement', values: ['Right', 'Left'] },
+  { name: 'Footer', values: ['True', 'False'] }
+];
+
+function drawerVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Header',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'SPACE_BETWEEN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+      fills: [],
+      strokes: [{ variable: 'drawer/base/border' }],
+      bind: { strokeWeight: 'drawer/base/border-width' },
+      children: [
+        {
+          type: 'TEXT',
+          name: 'Title',
+          characters: 'Details',
+          fontFamily,
+          fontStyle: 'Medium',
+          fills: [{ variable: 'drawer/base/fg' }],
+          bind: { fontSize: 'drawer/base/font-size-title' },
+          componentProperty: { name: 'Title', type: 'TEXT' }
+        },
+        {
+          type: 'FRAME',
+          name: 'Close',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+          fills: [{ variable: 'drawer/base/fg-close' }],
+          bind: { width: 'drawer/base/icon-size', height: 'drawer/base/icon-size' },
+          instanceOf: icon('close')
+        }
+      ]
+    },
+    {
+      type: 'TEXT',
+      name: 'Body',
+      characters: 'Whatever the drawer is showing.',
+      fontFamily,
+      fontStyle: 'Regular',
+      fills: [{ variable: 'drawer/base/fg-body' }],
+      bind: { fontSize: 'drawer/base/font-size-body' },
+      componentProperty: { name: 'Body', type: 'TEXT' }
+    }
+  ];
+
+  if (combo.Footer === 'True') {
+    children.push({
+      type: 'FRAME',
+      name: 'Footer',
+      layout: {
+        direction: 'HORIZONTAL',
+        align: 'CENTER',
+        // A right-hand drawer puts its actions on the right; a left-hand one mirrors.
+        justify: combo.Placement === 'Left' ? 'MIN' : 'MAX',
+        horizontalSizing: 'FILL',
+        verticalSizing: 'HUG'
+      },
+      fills: [],
+      strokes: [{ variable: 'drawer/base/border' }],
+      bind: { itemSpacing: 'drawer/base/gap', strokeWeight: 'drawer/base/border-width' },
+      children: [
+        {
+          type: 'FRAME',
+          name: 'Cancel',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+          fills: [],
+          instanceOf: variantRef('Button', BUTTON_AXES, {
+            Type: 'Default',
+            Danger: 'False',
+            Size: 'Middle',
+            Disabled: 'False'
+          }),
+          swapProperty: { name: 'Cancel' }
+        },
+        {
+          type: 'FRAME',
+          name: 'Submit',
+          layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'HUG', verticalSizing: 'HUG' },
+          fills: [],
+          instanceOf: variantRef('Button', BUTTON_AXES, {
+            Type: 'Primary',
+            Danger: 'False',
+            Size: 'Middle',
+            Disabled: 'False'
+          }),
+          swapProperty: { name: 'Submit' }
+        }
+      ]
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Drawer',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 378,
+    fills: [{ variable: 'drawer/base/bg' }],
+    bind: {
+      paddingLeft: 'drawer/base/padding',
+      paddingRight: 'drawer/base/padding',
+      paddingTop: 'drawer/base/padding',
+      paddingBottom: 'drawer/base/padding',
+      itemSpacing: 'drawer/base/gap'
+    },
+    children
+  };
+}
+
+const FORM_AXES: Axis[] = [
+  { name: 'Layout', values: ['Vertical', 'Horizontal'] },
+  { name: 'Required', values: ['False', 'True'] },
+  { name: 'Status', values: ['Default', 'Error'] }
+];
+
+/** The middle-size field a form item wraps, in the status the item is showing. */
+function formControl(status: string): string {
+  return variantRef('Input', INPUT_AXES, { Size: 'Middle', Status: status, Disabled: 'False' });
+}
+
+function formVariant(combo: Record<string, string>, fontFamily: string): RenderNode {
+  const horizontal = combo.Layout === 'Horizontal';
+  const error = combo.Status === 'Error';
+
+  const label: RenderNode = {
+    type: 'FRAME',
+    name: 'Label',
+    layout: {
+      direction: 'HORIZONTAL',
+      align: 'CENTER',
+      justify: 'MIN',
+      horizontalSizing: horizontal ? 'FIXED' : 'HUG',
+      verticalSizing: 'HUG'
+    },
+    width: horizontal ? 120 : undefined,
+    fills: [],
+    bind: { itemSpacing: 'form/base/gap' },
+    children: [
+      // antd puts the asterisk before the label, and it is its own node so it can be hidden
+      // without touching the label text.
+      ...(combo.Required === 'True'
+        ? [
+            {
+              type: 'TEXT' as const,
+              name: 'Required',
+              characters: '*',
+              fontFamily,
+              fontStyle: 'Regular',
+              fills: [{ variable: 'form/base/required' }],
+              bind: { fontSize: 'form/base/font-size-label' }
+            }
+          ]
+        : []),
+      {
+        type: 'TEXT',
+        name: 'Text',
+        characters: 'Label',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: 'form/base/label' }],
+        bind: { fontSize: 'form/base/font-size-label' },
+        componentProperty: { name: 'Label', type: 'TEXT' }
+      }
+    ]
+  };
+
+  const control: RenderNode = {
+    type: 'FRAME',
+    name: 'Control',
+    layout: { direction: 'VERTICAL', align: 'MIN', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+    fills: [],
+    bind: { itemSpacing: 'form/base/gap' },
+    children: [
+      {
+        type: 'FRAME',
+        name: 'Field',
+        layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FILL', verticalSizing: 'HUG' },
+        fills: [],
+        // A real Input instance: a form that restated the input tokens would drift from Input
+        // the first time Input changed.
+        instanceOf: formControl(combo.Status),
+        swapProperty: { name: 'Control' }
+      },
+      {
+        type: 'TEXT',
+        name: 'Help',
+        characters: error ? 'Something is wrong with this.' : 'A hint about this field.',
+        fontFamily,
+        fontStyle: 'Regular',
+        fills: [{ variable: error ? 'form/base/error' : 'form/base/help' }],
+        bind: { fontSize: 'form/base/font-size-help' },
+        componentProperty: { name: 'Help', type: 'TEXT' }
+      }
+    ]
+  };
+
+  return {
+    type: 'FRAME',
+    name: 'Form item',
+    layout: {
+      direction: horizontal ? 'HORIZONTAL' : 'VERTICAL',
+      align: horizontal ? 'MIN' : 'MIN',
+      justify: 'MIN',
+      horizontalSizing: 'FIXED',
+      verticalSizing: 'HUG'
+    },
+    width: 480,
+    fills: [],
+    bind: { itemSpacing: horizontal ? 'form/base/gap-horizontal' : 'form/base/gap' },
+    children: [label, control]
+  };
+}
+
+const TABLE_AXES: Axis[] = [
+  { name: 'Type', values: ['Header', 'Body'] },
+  { name: 'Selected', values: ['False', 'True'] }
+];
+
+function tableVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const header = combo.Type === 'Header';
+  const selected = combo.Selected === 'True' && !header;
+  const surface = header ? 'header' : selected ? 'selected' : 'body';
+
+  const children: RenderNode[] = [
+    {
+      type: 'TEXT',
+      name: 'Text',
+      characters: header ? 'Column' : 'Value',
+      fontFamily,
+      fontStyle: header ? 'Medium' : 'Regular',
+      fills: [{ variable: `table/${surface}/fg` }],
+      bind: { fontSize: 'table/base/font-size' },
+      componentProperty: { name: 'Text', type: 'TEXT' }
+    }
+  ];
+
+  // Only a column name can be sorted by, so only a header cell carries the control.
+  if (header) {
+    children.push({
+      type: 'FRAME',
+      name: 'Sort',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: 'table/header/fg' }],
+      bind: { width: 'table/base/icon-size', height: 'table/base/icon-size' },
+      instanceOf: icon('chevron-down')
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Table cell',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 200,
+    fills: [{ variable: `table/${surface}/bg` }],
+    strokes: [{ variable: 'table/base/border' }],
+    bind: {
+      paddingLeft: 'table/base/padding-x',
+      paddingRight: 'table/base/padding-x',
+      paddingTop: 'table/base/padding-y',
+      paddingBottom: 'table/base/padding-y',
+      itemSpacing: 'table/base/gap',
+      strokeWeight: 'table/base/border-width'
+    },
+    children
+  };
+}
+
+const MENU_AXES: Axis[] = [
+  { name: 'State', values: ['Default', 'Selected', 'Disabled'] },
+  { name: 'Submenu', values: ['False', 'True'] }
+];
+
+function menuVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const selected = combo.State === 'Selected';
+  const disabled = combo.State === 'Disabled';
+  const labelColour = disabled ? 'menu/base/fg-disabled' : selected ? 'menu/selected/fg' : 'menu/base/fg';
+
+  const children: RenderNode[] = [
+    {
+      type: 'FRAME',
+      name: 'Indicator',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FILL' },
+      // Present on every row so the item keeps its width; painted only on the one you are on.
+      fills: selected ? [{ variable: 'menu/base/indicator' }] : [],
+      bind: { width: 'menu/base/indicator-width' }
+    },
+    {
+      type: 'FRAME',
+      name: 'Icon',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: labelColour }],
+      bind: { width: 'menu/base/icon-size', height: 'menu/base/icon-size' },
+      instanceOf: icon('add'),
+      swapProperty: { name: 'Icon' }
+    },
+    {
+      type: 'TEXT',
+      name: 'Label',
+      characters: 'Menu item',
+      fontFamily,
+      fontStyle: selected ? 'Medium' : 'Regular',
+      fills: [{ variable: labelColour }],
+      bind: { fontSize: 'menu/base/font-size' },
+      componentProperty: { name: 'Label', type: 'TEXT' }
+    }
+  ];
+
+  if (combo.Submenu === 'True') {
+    children.push({
+      type: 'FRAME',
+      name: 'Chevron',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: labelColour }],
+      bind: { width: 'dropdown/base/icon-size', height: 'dropdown/base/icon-size' },
+      instanceOf: icon('chevron-right')
+    });
+  }
+
+  return {
+    type: 'FRAME',
+    name: 'Menu item',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 240,
+    fills: [{ variable: selected ? 'menu/selected/bg' : 'menu/base/bg' }],
+    bind: {
+      paddingRight: 'menu/base/padding-x',
+      paddingTop: 'menu/base/padding-y',
+      paddingBottom: 'menu/base/padding-y',
+      itemSpacing: 'menu/base/gap',
+      cornerRadius: 'menu/base/radius'
+    },
+    children
+  };
+}
+
+const DROPDOWN_AXES: Axis[] = [
+  { name: 'State', values: ['Default', 'Selected', 'Disabled', 'Danger'] },
+  { name: 'Icon', values: ['False', 'True'] }
+];
+
+function dropdownVariant(combo: Record<string, string>, fontFamily: string, icon: IconResolver): RenderNode {
+  const state = combo.State;
+  const surface = state === 'Selected' ? 'selected' : state === 'Danger' ? 'danger' : 'base';
+  const labelColour =
+    state === 'Disabled'
+      ? 'dropdown/base/fg-disabled'
+      : state === 'Selected'
+        ? 'dropdown/selected/fg'
+        : state === 'Danger'
+          ? 'dropdown/danger/fg'
+          : 'dropdown/base/fg';
+
+  const children: RenderNode[] = [];
+  if (combo.Icon === 'True') {
+    children.push({
+      type: 'FRAME',
+      name: 'Icon',
+      layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'CENTER', horizontalSizing: 'FIXED', verticalSizing: 'FIXED' },
+      fills: [{ variable: labelColour }],
+      bind: { width: 'dropdown/base/icon-size', height: 'dropdown/base/icon-size' },
+      instanceOf: icon('add'),
+      swapProperty: { name: 'Icon' }
+    });
+  }
+  children.push({
+    type: 'TEXT',
+    name: 'Label',
+    characters: 'Option',
+    fontFamily,
+    fontStyle: state === 'Selected' ? 'Medium' : 'Regular',
+    fills: [{ variable: labelColour }],
+    bind: { fontSize: 'dropdown/base/font-size' },
+    componentProperty: { name: 'Label', type: 'TEXT' }
+  });
+
+  return {
+    type: 'FRAME',
+    name: 'Dropdown item',
+    layout: { direction: 'HORIZONTAL', align: 'CENTER', justify: 'MIN', horizontalSizing: 'FIXED', verticalSizing: 'HUG' },
+    width: 200,
+    fills: [{ variable: `dropdown/${surface}/bg` }],
+    bind: {
+      paddingLeft: 'dropdown/base/padding-x',
+      paddingRight: 'dropdown/base/padding-x',
+      paddingTop: 'dropdown/base/padding-y',
+      paddingBottom: 'dropdown/base/padding-y',
+      itemSpacing: 'dropdown/base/gap',
+      cornerRadius: 'dropdown/base/radius'
+    },
+    children
+  };
+}
+
 export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExport {
   const fontFamily = deriveFontFamily(library);
+  // The first adopted set is the one `icon-family/default` points at, so it is the one the
+  // components draw from. With none adopted every slot stays the placeholder box it was, and no
+  // swap property is declared — a swap with nothing to swap to is a control that cannot work.
+  const adopted = deriveIconLibrary(library)[0];
+  const icon: IconResolver = (role) => (adopted ? iconComponentName(adopted.set, role) : null);
+  const swap = (name: string, role: IconRole) =>
+    adopted ? [{ name, type: 'INSTANCE_SWAP' as const, defaultValue: iconComponentName(adopted.set, role) }] : [];
 
   return {
     format: 'hertls.figma-components/1',
     name: library.meta.name,
-    page: 'Components',
+    categories: COMPONENT_CATEGORIES,
     sets: [
       {
         name: 'Button',
+        category: 'General',
         description:
           'Ant Design Vue Button. Type, size and disabled are props, so they are variants; the label and whether an icon shows are per-instance, so they are component properties.',
         axes: BUTTON_AXES,
         properties: [
           { name: 'Label', type: 'TEXT', defaultValue: 'Button' },
-          { name: 'Icon', type: 'BOOLEAN', defaultValue: false }
+          { name: 'Show icon', type: 'BOOLEAN', defaultValue: false },
+          ...swap('Icon', 'add')
         ],
-        variants: expand(BUTTON_AXES).map((variant) => ({ variant, node: buttonVariant(variant, fontFamily) }))
+        variants: expand(BUTTON_AXES).map((variant) => ({ variant, node: buttonVariant(variant, fontFamily, icon) }))
       },
       {
         name: 'Input',
+        category: 'Data Entry',
         description:
           'Ant Design Vue Input. Status covers the default and error cases the token layer models; warning has no border token yet and is left out rather than faked.',
         axes: INPUT_AXES,
         properties: [
           { name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' },
-          { name: 'Prefix', type: 'BOOLEAN', defaultValue: false }
+          { name: 'Show prefix', type: 'BOOLEAN', defaultValue: false },
+          ...swap('Prefix', 'search')
         ],
-        variants: expand(INPUT_AXES).map((variant) => ({ variant, node: inputVariant(variant, fontFamily) }))
+        variants: expand(INPUT_AXES).map((variant) => ({ variant, node: inputVariant(variant, fontFamily, icon) }))
       },
       {
         name: 'Card',
+        category: 'Data Display',
         description: 'Ant Design Vue Card, with the bordered and size props as variants and the text as properties.',
         axes: CARD_AXES,
         properties: [
@@ -728,14 +2575,16 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
       },
       {
         name: 'Tag',
+        category: 'Data Display',
         description:
           'Ant Design Vue Tag. The colour presets, bordered and closable are props, so they are variant axes; the label is per-instance, so it is a component property.',
         axes: TAG_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Tag' }],
-        variants: expand(TAG_AXES).map((variant) => ({ variant, node: tagVariant(variant, fontFamily) }))
+        variants: expand(TAG_AXES).map((variant) => ({ variant, node: tagVariant(variant, fontFamily, icon) }))
       },
       {
         name: 'Switch',
+        category: 'Data Entry',
         description:
           'Ant Design Vue Switch. checked, size and disabled are props, so they are variant axes. The switch carries no per-instance content, so it declares no component properties.',
         axes: SWITCH_AXES,
@@ -744,6 +2593,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
       },
       {
         name: 'Checkbox',
+        category: 'Data Entry',
         description:
           'Ant Design Vue Checkbox. checked, indeterminate and disabled are props; the three-state Checked axis folds indeterminate in rather than adding a second boolean that could contradict it.',
         axes: CHECKBOX_AXES,
@@ -752,6 +2602,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
       },
       {
         name: 'Radio',
+        category: 'Data Entry',
         description:
           'Ant Design Vue Radio. checked and disabled are props, so they are variant axes; the label is per-instance, so it is a component property.',
         axes: RADIO_AXES,
@@ -759,7 +2610,322 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         variants: expand(RADIO_AXES).map((variant) => ({ variant, node: radioVariant(variant, fontFamily) }))
       },
       {
+        name: 'Modal',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue Modal. The footer holds real Button instances rather than restating the button tokens, which is what keeps it from drifting the first time Button changes. Each action is also an instance-swap, so a modal can swap Cancel for anything else.',
+        axes: MODAL_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'Are you sure?' },
+          { name: 'Body', type: 'TEXT', defaultValue: 'This cannot be undone.' },
+          { name: 'Cancel', type: 'INSTANCE_SWAP', defaultValue: modalAction('Default', false), optional: true },
+          { name: 'Confirm', type: 'INSTANCE_SWAP', defaultValue: modalAction('Primary', false), optional: true }
+        ],
+        variants: expand(MODAL_AXES).map((variant) => ({ variant, node: modalVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Form',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue Form, one item of it. The control is a real Input instance and also an instance swap, so a form item can wrap a Select or a Switch instead. Nothing here restates an input token.',
+        axes: FORM_AXES,
+        properties: [
+          { name: 'Label', type: 'TEXT', defaultValue: 'Label' },
+          { name: 'Help', type: 'TEXT', defaultValue: 'A hint about this field.' },
+          { name: 'Control', type: 'INSTANCE_SWAP', defaultValue: formControl('Default') }
+        ],
+        variants: expand(FORM_AXES).map((variant) => ({ variant, node: formVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Table',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Table. The set models one cell; a table is assembled from instances of it. Only a column name can be sorted by, so only a header cell carries the sort control.',
+        axes: TABLE_AXES,
+        properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Value' }],
+        variants: expand(TABLE_AXES).map((variant) => ({ variant, node: tableVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Menu',
+        category: 'Navigation',
+        description:
+          'Ant Design Vue Menu. The set models one item; a menu is assembled from instances of it. The selected indicator is present on every row so the item keeps its width, and painted only on the one you are on.',
+        axes: MENU_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Menu item' }, ...swap('Icon', 'add')],
+        variants: expand(MENU_AXES).map((variant) => ({ variant, node: menuVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Dropdown',
+        category: 'Navigation',
+        description:
+          'Ant Design Vue Dropdown, one item of it. The same item is what a Select opens onto, which is why it is a set of its own rather than something Select restates.',
+        axes: DROPDOWN_AXES,
+        properties: [
+          { name: 'Label', type: 'TEXT', defaultValue: 'Option' },
+          // Optional twice over: the item only has an icon on half its rows, and only when an
+          // icon set is adopted at all.
+          ...swap('Icon', 'add').map((property) => ({ ...property, optional: true }))
+        ],
+        variants: expand(DROPDOWN_AXES).map((variant) => ({ variant, node: dropdownVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Drawer',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue Drawer. placement decides which way the footer actions sit, and the footer holds real Button instances. A drawer has no corner radius: it is flush with the edge it came in from.',
+        axes: DRAWER_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'Details' },
+          { name: 'Body', type: 'TEXT', defaultValue: 'Whatever the drawer is showing.' },
+          { name: 'Cancel', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Default', Danger: 'False', Size: 'Middle', Disabled: 'False' }), optional: true },
+          { name: 'Submit', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Primary', Danger: 'False', Size: 'Middle', Disabled: 'False' }), optional: true }
+        ],
+        variants: expand(DRAWER_AXES).map((variant) => ({ variant, node: drawerVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Popconfirm',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue Popconfirm. A question with two small Button instances under it — small, because a popconfirm is a footnote rather than a dialogue.',
+        axes: POPCONFIRM_AXES,
+        properties: [
+          { name: 'Text', type: 'TEXT', defaultValue: 'Delete this?' },
+          { name: 'Cancel', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Default', Danger: 'False', Size: 'Small', Disabled: 'False' }) },
+          { name: 'Confirm', type: 'INSTANCE_SWAP', defaultValue: variantRef('Button', BUTTON_AXES, { Type: 'Primary', Danger: 'False', Size: 'Small', Disabled: 'False' }) }
+        ],
+        variants: expand(POPCONFIRM_AXES).map((variant) => ({ variant, node: popconfirmVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Select',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue Select, closed. The field is an Input wearing a chevron, so it inherits every input token rather than restating them. The open panel is assembled from Dropdown items.',
+        axes: SELECT_AXES,
+        properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
+        variants: expand(SELECT_AXES).map((variant) => ({ variant, node: selectVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Pagination',
+        category: 'Navigation',
+        description:
+          'Ant Design Vue Pagination. The set models one item; a pager is assembled from instances of it. An ellipsis is a gap in the run of pages rather than a place you can go, so it wears no border.',
+        axes: PAGINATION_AXES,
+        properties: [{ name: 'Number', type: 'TEXT', defaultValue: '1', optional: true }],
+        variants: expand(PAGINATION_AXES).map((variant) => ({
+          variant,
+          node: paginationVariant(variant, fontFamily, icon)
+        }))
+      },
+      {
+        name: 'Empty',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Empty. Whether a description shows is the prop; the illustration is an instance of the icon set the system adopted rather than a bitmap nobody can recolour.',
+        axes: EMPTY_AXES,
+        properties: [{ name: 'Description', type: 'TEXT', defaultValue: 'No data', optional: true }],
+        variants: expand(EMPTY_AXES).map((variant) => ({ variant, node: emptyVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Result',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue Result. status is the prop, and it picks both the icon and its colour. The 404, 403 and 500 statuses antd also offers are illustrations rather than icons, so they are left out rather than faked.',
+        axes: RESULT_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'Something finished' },
+          { name: 'Subtitle', type: 'TEXT', defaultValue: 'And here is what happens next.', optional: true }
+        ],
+        variants: expand(RESULT_AXES).map((variant) => ({ variant, node: resultVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Statistic',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Statistic. The trend axis is not an antd prop but a composition antd documents: a value with an arrow and a colour that says which way it went.',
+        axes: STATISTIC_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'Active users' },
+          { name: 'Value', type: 'TEXT', defaultValue: '11.28%' }
+        ],
+        variants: expand(STATISTIC_AXES).map((variant) => ({
+          variant,
+          node: statisticVariant(variant, fontFamily, icon)
+        }))
+      },
+      {
+        name: 'Message',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue message. type is the prop; loading borrows the info colour and the spinner, because it is news rather than a verdict.',
+        axes: MESSAGE_AXES,
+        properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Saved' }],
+        variants: expand(MESSAGE_AXES).map((variant) => ({ variant, node: messageVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Notification',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue notification. A message with room for a title, a body and a way out. It reuses the message icon colours rather than restating them, because they say the same thing.',
+        axes: NOTIFICATION_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'Notification' },
+          { name: 'Body', type: 'TEXT', defaultValue: 'What happened, in a sentence.' }
+        ],
+        variants: expand(NOTIFICATION_AXES).map((variant) => ({
+          variant,
+          node: notificationVariant(variant, fontFamily, icon)
+        }))
+      },
+      {
+        name: 'Skeleton',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue Skeleton. The set models one block; a loading layout is assembled from instances. An avatar block is square by side, the others by height — the shape is what decides which dimension the token drives.',
+        axes: SKELETON_AXES,
+        properties: [],
+        variants: expand(SKELETON_AXES).map((variant) => ({ variant, node: skeletonVariant(variant) }))
+      },
+      {
+        name: 'Slider',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue Slider. disabled is the prop; where the handle sits is a width, which is the one thing here no token can describe, so it is a literal the designer drags.',
+        axes: SLIDER_AXES,
+        properties: [],
+        variants: expand(SLIDER_AXES).map((variant) => ({ variant, node: sliderVariant(variant) }))
+      },
+      {
+        name: 'Steps',
+        category: 'Navigation',
+        description:
+          'Ant Design Vue Steps. The set models one step; a stepper is assembled from instances of it. A finished step shows a tick and a failed one a cross, so both take an icon rather than a number.',
+        axes: STEPS_AXES,
+        properties: [{ name: 'Title', type: 'TEXT', defaultValue: 'Step' }],
+        variants: expand(STEPS_AXES).map((variant) => ({ variant, node: stepsVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Timeline',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Timeline. The set models one entry; a timeline is assembled from instances of it. The line runs from an entry to the next, so the last entry has none.',
+        axes: TIMELINE_AXES,
+        properties: [
+          { name: 'Text', type: 'TEXT', defaultValue: 'Something happened' },
+          { name: 'Meta', type: 'TEXT', defaultValue: '2026-09-13' }
+        ],
+        variants: expand(TIMELINE_AXES).map((variant) => ({ variant, node: timelineVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Collapse',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Collapse. expanded and disabled are props. A collapsed panel has no body node at all, so the content property is attached only to the rows that show one.',
+        axes: COLLAPSE_AXES,
+        properties: [
+          { name: 'Title', type: 'TEXT', defaultValue: 'Panel' },
+          { name: 'Content', type: 'TEXT', defaultValue: 'Panel content.', optional: true }
+        ],
+        variants: expand(COLLAPSE_AXES).map((variant) => ({ variant, node: collapseVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Segmented',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Segmented. The set models one segment; a control is assembled from instances of it.',
+        axes: SEGMENTED_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Segment' }],
+        variants: expand(SEGMENTED_AXES).map((variant) => ({ variant, node: segmentedVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'InputNumber',
+        category: 'Data Entry',
+        description:
+          'Ant Design Vue InputNumber. The field is an Input with a stepper welded to its right edge, so it inherits every input token rather than restating them under a second name.',
+        axes: INPUT_NUMBER_AXES,
+        properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
+        variants: expand(INPUT_NUMBER_AXES).map((variant) => ({
+          variant,
+          node: inputNumberVariant(variant, fontFamily, icon)
+        }))
+      },
+      {
+        name: 'Breadcrumb',
+        category: 'Navigation',
+        description:
+          'Ant Design Vue Breadcrumb. The set models one crumb; a trail is assembled from instances of it. The current crumb carries no separator, because nothing follows it.',
+        axes: BREADCRUMB_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Section' }],
+        variants: expand(BREADCRUMB_AXES).map((variant) => ({
+          variant,
+          node: breadcrumbVariant(variant, fontFamily, icon)
+        }))
+      },
+      {
+        name: 'Tabs',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Tabs. The set models one tab; a tab bar is assembled from instances of it. The indicator is present on every row so the tab keeps its height, and painted only on the selected one.',
+        axes: TABS_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Tab' }],
+        variants: expand(TABS_AXES).map((variant) => ({ variant, node: tabsVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Tooltip',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Tooltip. placement is a prop, and it is what decides which side the arrow sits on: a tooltip placed above its target points down.',
+        axes: TOOLTIP_AXES,
+        properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Tooltip' }],
+        variants: expand(TOOLTIP_AXES).map((variant) => ({ variant, node: tooltipVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Spin',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue Spin. size and whether a tip shows are props; the spinner itself is an instance of the icon set the system adopted.',
+        axes: SPIN_AXES,
+        properties: [{ name: 'Tip', type: 'TEXT', defaultValue: 'Loading', optional: true }],
+        variants: expand(SPIN_AXES).map((variant) => ({ variant, node: spinVariant(variant, fontFamily, icon) }))
+      },
+      {
+        name: 'Avatar',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Avatar. size and shape are props, so they are variant axes; the initial is per-instance. An image avatar is the same component with the initial replaced by a fill.',
+        axes: AVATAR_AXES,
+        properties: [{ name: 'Initial', type: 'TEXT', defaultValue: 'A' }],
+        variants: expand(AVATAR_AXES).map((variant) => ({ variant, node: avatarVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Badge',
+        category: 'Data Display',
+        description:
+          'Ant Design Vue Badge. status and dot are props, so they are variant axes; the count is per-instance. A dot variant carries no count node, so it declares no count property.',
+        axes: BADGE_AXES,
+        properties: [{ name: 'Count', type: 'TEXT', defaultValue: '8', optional: true }],
+        variants: expand(BADGE_AXES).map((variant) => ({ variant, node: badgeVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Divider',
+        category: 'Layout',
+        description:
+          'Ant Design Vue Divider. type and whether it carries a label are props. A vertical divider has no label in antd, so those rows are a plain rule — the label property is attached only where it exists.',
+        axes: DIVIDER_AXES,
+        properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Section', optional: true }],
+        variants: expand(DIVIDER_AXES).map((variant) => ({ variant, node: dividerVariant(variant, fontFamily) }))
+      },
+      {
+        name: 'Progress',
+        category: 'Feedback',
+        description:
+          'Ant Design Vue Progress, line type. status and showInfo are props; percent is the one thing here no token can describe, so the filled width is a literal the designer overrides.',
+        axes: PROGRESS_AXES,
+        properties: [{ name: 'Info', type: 'TEXT', defaultValue: '40%', optional: true }],
+        variants: expand(PROGRESS_AXES).map((variant) => ({ variant, node: progressVariant(variant, fontFamily) }))
+      },
+      {
         name: 'Alert',
+        category: 'Feedback',
         description:
           'Ant Design Vue Alert. type, description and closable are props, so they are variant axes; the message and description copy are per-instance, so they are component properties. The description property is named apart from the axis that shows it, because Figma would otherwise list two controls called Description.',
         axes: ALERT_AXES,
@@ -772,7 +2938,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
             optional: true
           }
         ],
-        variants: expand(ALERT_AXES).map((variant) => ({ variant, node: alertVariant(variant, fontFamily) }))
+        variants: expand(ALERT_AXES).map((variant) => ({ variant, node: alertVariant(variant, fontFamily, icon) }))
       }
     ]
   };

@@ -45,6 +45,50 @@ Right-panel styles, from `styles.json`:
 Styles can also be imported on their own: drop just `styles.json` and the bindings resolve against the
 variables already in the file.
 
+Components, from `components.json`, **one page per component** (the Cover page is never touched):
+
+- Each set gets its own page, so opening Button does not mean scrolling past the other seven. The
+  pages are grouped the way Ant Design Vue groups its documentation — General, Layout, Navigation,
+  Data Entry, Data Display, Feedback, Other — and since Figma has no page groups, an empty page
+  named `—— Data Entry ——` is what divides one group from the next
+- A separator is only created for a group that has something under it, and the Icons Library stays
+  last: it is a reference shelf, not a step in the reading order
+- One component set per spec, with the variant matrix already expanded: Button 60, Tag 24, Alert 16,
+  Input 12, InputNumber 12, Select 12, Pagination 12, Badge 10, Switch 8, Steps 8, Timeline 8,
+  Notification 8, Result 8, Form 8, Dropdown 8, Checkbox 6, Spin 6, Avatar 6, Progress 6,
+  Skeleton 6, Menu 6, Message 5, Card 4, Radio 4, Collapse 4, Segmented 4, Tabs 4, Tooltip 4,
+  Divider 4, Modal 4, Drawer 4, Table 4, Statistic 3, Breadcrumb 2, Slider 2, Empty 2,
+  Popconfirm 2
+- A component made of repeated parts — Tabs, Breadcrumb, Steps, Timeline, Segmented, Skeleton,
+  Pagination, Menu, Dropdown, Table, Form — ships as the *part*: one tab, one crumb, one step, one
+  cell, one field. The bar, the trail, the table and the form are assembled from instances.
+  The bar or the trail is assembled from instances, which is the only thing a set can be until a
+  component can hold an instance of another component
+- Variant axes are the props Ant Design Vue actually exposes — `type`, `danger`, `size`, `disabled`,
+  `status`
+- Per-instance content is a component property instead of a variant, so a label or an icon does not
+  multiply the matrix: Button carries `Label` (text), `Show icon` (boolean) and `Icon` (instance swap)
+- A slot can hold an instance of **anything the file already has**: an icon, or a variant of
+  another component set. Modal's footer is two real Buttons, so it cannot drift from Button the way
+  a restated copy of the button tokens would. Sets are built in dependency order and each one joins
+  the index as it lands, so a set can hold the set built two iterations before it
+- An icon slot names the *role* it plays — `add` on a Button, `search` on an Input, `close` on a
+  Tag, the matching status icon on each Alert type — never the spelling, because the two icon sets
+  disagree on four of the seven names. Import the icons and the slots bind themselves; skip them and
+  every icon slot stays the placeholder box it was, quietly
+- A missing reference is judged by its family: no Phosphor in the file at all means the icons were
+  never imported and the silence is correct, while a file full of Phosphor missing one name is a
+  spec naming something that should be there, and says so
+- The set is laid out as a wrapping grid after it is combined, because Figma leaves every variant
+  stacked at 0,0 until something says otherwise
+- Hover and pressed are deliberately not variant axes. They are interaction states, not props, and the
+  Spec Gate's review checklist rejects modelling them as variants
+- Every fill, stroke, radius, padding, gap, height and font size binds a Component-tier variable — the
+  components carry no hardcoded colour or measurement
+
+**Regenerating replaces a set, and replacing a component set in Figma detaches its instances.** So an
+existing set is left alone and reported, unless you tick *Replace existing component sets*.
+
 Icons, from `icons.json`, onto a page named **Icons Library** (created if absent) — **only when the
 import dialog asks for it**:
 
@@ -57,12 +101,17 @@ import dialog asks for it**:
   `size/icon/sm` and `size/icon/lg` rather than by a literal — so retuning the token moves every
   icon at once. Named `Phosphor/16/house`, because a slash is what gives the Figma assets panel its
   folders
+- Each grid sits on `color/surface/default` and every icon is drawn in `color/content/primary`,
+  both bound rather than literal — a theme switch moves the icons and the sheet under them together
 - The icons are drawn as **vectors from the sets' own artwork**, not as type. Rendering them as
   glyphs meant the icon font had to be installed locally first, and a setup step between a designer
   and their icons is a step that does not happen — what happened instead was an empty page and a
   warning. Nothing needs installing now
 - Lucide is stroked and Phosphor is filled, so each set carries the `<svg>` attributes it is drawn
   with; handing Figma bare paths would have drawn nothing at all
+
+The icons are built *before* the components, because a component's icon slot is an instance of an
+icon component and the icons have to exist by the time the slot is built.
 
 `icons.json` is also a complete run on its own: drop just that one file — the switch ticks itself,
 since an icons-only drop can only mean one thing — and the page is built without a single variable

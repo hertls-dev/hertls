@@ -112,6 +112,12 @@ interface StubNode {
   layoutSizingHorizontal?: string;
   layoutSizingVertical?: string;
   fills: StubPaint[];
+  childrenWhenLaidOut?: number;
+  key: string;
+  mainComponent?: StubNode;
+  createInstance(): StubNode;
+  findAllWithCriteria(criteria: { types: string[] }): StubNode[];
+  clone(): StubNode;
   strokes: StubPaint[];
   strokeWeight: number;
   dashPattern: number[];
@@ -183,7 +189,10 @@ function createStub({
   const styles: StubStyle[] = [];
   /** Figma refuses to touch text in a font that has not been loaded; the stub refuses too. */
   const loadedFonts = new Set<string>();
+  let svgParses = 0;
   const fontKey = (font: { family: string; style: string }) => `${font.family}/${font.style}`;
+  // A Figma file always has at least one page, and this one is the page the import must never
+  // touch — which only means anything if the stub actually starts with it.
   const pages: StubNode[] = [];
 
   /**
@@ -221,7 +230,6 @@ function createStub({
       visible: true,
       parent: null,
       children: [],
-      layoutMode: 'NONE',
       primaryAxisAlignItems: 'MIN',
       counterAxisAlignItems: 'MIN',
       clipsContent: true,
@@ -273,6 +281,32 @@ function createStub({
         this.width *= factor;
         this.height *= factor;
       },
+      // Figma gives every component a key, which is what a swap property's default actually is.
+      key: `key-${(uid += 1)}`,
+      createInstance(): StubNode {
+        const instance = createNode('INSTANCE');
+        instance.name = this.name;
+        instance.mainComponent = this;
+        instance.width = this.width;
+        instance.height = this.height;
+        instance.layoutMode = this.layoutMode;
+        return instance;
+      },
+      findAllWithCriteria({ types }: { types: string[] }) {
+        return this.findAll((candidate: StubNode) => types.indexOf(candidate.type) !== -1);
+      },
+      clone(): StubNode {
+        // Deep, and detached: Figma hands back a copy with no parent, which is what lets the
+        // icons pass parse one SVG and reuse it at the other size.
+        const copy = createNode(this.type);
+        copy.name = this.name;
+        copy.width = this.width;
+        copy.height = this.height;
+        copy.fills = this.fills.map((paint) => ({ ...paint }));
+        copy.strokes = this.strokes.map((paint) => ({ ...paint }));
+        for (const child of this.children) copy.appendChild(child.clone());
+        return copy;
+      },
       async loadAsync() {}
     };
 
@@ -293,6 +327,19 @@ function createStub({
         throw new Error('HUG can only be set on auto-layout frames or text children of auto-layout frames');
       }
     };
+
+    Object.defineProperty(node, 'layoutMode', {
+      configurable: true,
+      get: () => (node as unknown as { _lm?: string })._lm ?? 'NONE',
+      set(value: string) {
+        // Remembered so a test can tell whether a grid was switched on before or after it was
+        // filled — the difference between one layout pass and one per child.
+        if (value !== 'NONE' && (node as unknown as { _lm?: string })._lm === undefined) {
+          node.childrenWhenLaidOut = node.children.length;
+        }
+        (node as unknown as { _lm?: string })._lm = value;
+      }
+    });
 
     Object.defineProperty(node, 'layoutSizingHorizontal', {
       configurable: true,
@@ -359,6 +406,11 @@ function createStub({
     return collection;
   }
 
+  // Seeded before anything runs: the Cover page is what the import must leave alone.
+  const cover = createNode('PAGE');
+  cover.name = 'Cover';
+  pages.push(cover);
+
   const figma = {
     showUI() {},
     notify() {},
@@ -367,6 +419,7 @@ function createStub({
     createText: () => createNode('TEXT'),
     createComponent: () => createNode('COMPONENT'),
     createNodeFromSvg: (svg: string) => {
+      svgParses += 1;
       // Enough of Figma's parser to hold the contract that matters: a wrapper sized to its
       // viewBox, one child per shape, and a throw on markup that would draw nothing.
       const viewBox = /viewBox="0 0 (\d+) (\d+)"/.exec(svg);
@@ -394,7 +447,15 @@ function createStub({
       return page;
     },
     get root() {
-      return { children: pages };
+      return {
+        children: pages,
+        // Figma moves a page to the end when it is appended again, which is how page order is set.
+        appendChild(page: StubNode) {
+          const at = pages.indexOf(page);
+          if (at !== -1) pages.splice(at, 1);
+          pages.push(page);
+        }
+      };
     },
     combineAsVariants(components: StubNode[], parent: StubNode) {
       const set = createNode('COMPONENT_SET');
@@ -492,7 +553,9 @@ function createStub({
     }
   };
 
-  const context = vm.createContext({ figma, __html__: '', console });
+  // Figma gives a plugin setTimeout, and the icons pass uses it to hand the painting thread back
+  // between batches. A sandbox without it would make that yield look like a bug.
+  const context = vm.createContext({ figma, __html__: '', console, setTimeout });
   vm.runInContext(readFileSync(PLUGIN_SOURCE, 'utf8'), context);
 
   return {
@@ -501,6 +564,20 @@ function createStub({
     styles,
     messages,
     loadedFonts,
+    get svgParses() {
+      return svgParses;
+    },
+    componentSet(name: string) {
+      const page = pages.find((candidate) => candidate.name === name)!;
+      return page.children.find((child) => child.type === 'COMPONENT_SET')!;
+    },
+    iconComponent(name: string) {
+      const page = pages.find((candidate) => candidate.name === 'Icons Library')!;
+      return page.findAll((node: StubNode) => node.type === 'COMPONENT' && node.name === name)[0];
+    },
+    get progress() {
+      return messages.filter((message) => message.type === 'progress').map((message) => message.message ?? '');
+    },
     pages,
     async run(bundle: unknown) {
       messages.length = 0;
@@ -802,6 +879,83 @@ describe('figma-plugin/code.js', () => {
     expect(stub.pages.map((candidate) => candidate.name)).toContain(ICONS_PAGE);
   });
 
+  it('sits the icons on a surface, in both cases through a token', async () => {
+    // The page is a sheet with content on it like any other. Both ends are bound, so switching
+    // the file to dark mode moves the icons and the sheet under them together.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    const idOf = (name: string) => stub.variables.find((candidate) => candidate.name === name)!.id;
+    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library')!;
+    const grid = page.children[0];
+
+    expect(grid.fills).toHaveLength(1);
+    expect(grid.fills[0].boundVariables?.color).toEqual({
+      type: 'VARIABLE_ALIAS',
+      id: idOf('color/surface/default')
+    });
+
+    const shape = grid.children[0].children[0].children[0];
+    expect(shape.fills[0].boundVariables?.color).toEqual({
+      type: 'VARIABLE_ALIAS',
+      id: idOf('color/content/primary')
+    });
+  });
+
+  it('says so rather than guessing when the surface token is missing', async () => {
+    // An icons-only drop into a file that has no variables yet: the page still builds, and the
+    // warning names what is absent instead of leaving a mystery-coloured sheet.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    const { done } = await stub.run({
+      manifest: null,
+      files: { 'icons.json': bundle.files['icons.json'] },
+      importIcons: true,
+      iconSets: ['phosphor']
+    });
+
+    expect(done.warnings.join(' ')).toContain('color/surface/default');
+    expect(done.warnings.join(' ')).toContain('color/content/primary');
+    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library')!;
+    expect(page.children[0].fills).toHaveLength(0);
+  });
+
+  it('parses each icon once and reuses it at the other size', async () => {
+    // Two sizes used to mean two parses of identical markup — the most expensive call in the pass,
+    // run twice for artwork that is the same either way.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['lucide'] });
+
+    expect(stub.svgParses).toBe(iconCount('lucide'));
+  });
+
+  it('fills each grid before switching its layout on', async () => {
+    // Appending into a live auto-layout frame makes Figma reflow the whole wrap every time: 1,512
+    // icons is over a million layout passes for one frame, and it is what made the import hang.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['lucide'] });
+
+    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library')!;
+    for (const frame of page.children.filter((child) => child.type === 'FRAME')) {
+      expect(frame.childrenWhenLaidOut, frame.name).toBe(iconCount('lucide'));
+    }
+  });
+
+  it('hands the painting thread back while it draws', async () => {
+    // Figma runs a plugin on the thread that paints. Without a break the window does not lag, it
+    // stops — and the progress line never reaches the dialog either.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    const { done } = await stub.run({ ...bundle, importIcons: true, iconSets: ['lucide'] });
+
+    const progress = stub.progress.filter((line) => line.includes('Lucide — ') && line.includes(' of '));
+    expect(progress.length).toBeGreaterThan(5);
+    expect(done.log.join(' ')).toContain('on the "Icons Library" page');
+  });
+
   it('leaves the file alone when the icons switch is off', async () => {
     // Thousands of components is not something to do to a file because a JSON file was in the drop.
     const stub = createStub();
@@ -889,21 +1043,53 @@ describe('figma-plugin/code.js', () => {
     const { error, done } = await stub.run(buildBundle());
 
     expect(error).toBeUndefined();
-    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
-    expect(page).toBeDefined();
+    // A page each, so a component can be opened without scrolling past the other seven.
+    const names = ["Button", "Input", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "Badge", "Divider", "Progress", "Alert"];
+    expect(names.map((name) => stub.componentSet(name).name)).toEqual(names);
+    expect(names.map((name) => stub.componentSet(name).children.length)).toEqual([60, 12, 4, 24, 8, 6, 4, 4, 8, 4, 6, 8, 4, 2, 12, 12, 2, 8, 3, 5, 8, 6, 2, 8, 8, 4, 4, 12, 2, 4, 4, 6, 6, 10, 4, 6, 16]);
+    expect(done.log.join(' ')).toContain('Built 37 component sets');
+  });
 
-    const sets = page.children.filter((child) => child.type === 'COMPONENT_SET');
-    expect(sets.map((set) => set.name)).toEqual(['Button', 'Input', 'Card', 'Tag', 'Switch', 'Checkbox', 'Radio', 'Alert']);
-    expect(sets.map((set) => set.children.length)).toEqual([60, 12, 4, 24, 8, 6, 4, 16]);
-    expect(done.log.join(' ')).toContain('Built 8 component sets');
+  it('groups the pages the way Ant Design Vue groups its documentation', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    // Figma has no page groups, so an empty page named like a heading is what divides the list.
+    expect(stub.pages.map((page) => page.name)).toEqual(["Cover", "—— General ——", "Button", "—— Layout ——", "Divider", "—— Navigation ——", "Menu", "Dropdown", "Pagination", "Steps", "Breadcrumb", "—— Data Entry ——", "Input", "Switch", "Checkbox", "Radio", "Form", "Select", "Slider", "InputNumber", "—— Data Display ——", "Card", "Tag", "Table", "Empty", "Statistic", "Timeline", "Collapse", "Segmented", "Tabs", "Tooltip", "Avatar", "Badge", "—— Feedback ——", "Modal", "Drawer", "Popconfirm", "Result", "Message", "Notification", "Skeleton", "Spin", "Progress", "Alert"]);
+  });
+
+  it('puts exactly one component set on each component page', async () => {
+    // A category is a run of pages, not a page holding a run of components: opening Input must
+    // not mean scrolling past Switch, Checkbox, Radio and InputNumber to reach it.
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    for (const page of stub.pages) {
+      const sets = page.children.filter((child) => child.type === 'COMPONENT_SET');
+      if (page.name === 'Cover' || page.name.startsWith('——')) {
+        // Separators are empty by definition, and the Cover is never touched.
+        expect(sets, page.name).toHaveLength(0);
+        expect(page.children, page.name).toHaveLength(0);
+        continue;
+      }
+      expect(sets.map((set) => set.name), page.name).toEqual([page.name]);
+    }
+  });
+
+  it('leaves the icon library at the end, as a shelf rather than a step', async () => {
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    expect(stub.pages[stub.pages.length - 1].name).toBe('Icons Library');
+    expect(stub.pages[0].name).toBe('Cover');
   });
 
   it('spreads a set into a grid instead of stacking every variant on one spot', async () => {
     // combineAsVariants leaves all 60 variants at 0,0 unless the set is told to lay them out.
     const stub = createStub();
     await stub.run(buildBundle());
-    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
-    const button = page.children.find((child) => child.name === 'Button')!;
+    const button = stub.componentSet('Button');
 
     expect(button.layoutMode).toBe('HORIZONTAL');
     expect(button.layoutWrap).toBe('WRAP');
@@ -917,8 +1103,7 @@ describe('figma-plugin/code.js', () => {
     const { done } = await stub.run(buildBundle());
     expect(done.warnings.join(' ')).not.toContain('Could not set sizing');
 
-    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
-    const alert = page.children.find((child) => child.name === 'Alert')!;
+    const alert = stub.componentSet('Alert');
     const content = alert.children[0].children.find((child) => child.name === 'Content')!;
     expect(content.layoutSizingHorizontal).toBe('FILL');
   });
@@ -927,8 +1112,7 @@ describe('figma-plugin/code.js', () => {
     // Guard the naming contract itself: Figma derives the property panel from these names.
     const stub = createStub();
     return stub.run(buildBundle()).then(() => {
-      const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
-      const button = page.children.find((child) => child.name === 'Button')!;
+      const button = stub.componentSet('Button');
       expect(button.children.map((child) => child.name)).toContain('Type=Primary, Danger=False, Size=Large, Disabled=False');
       for (const variant of button.children) {
         expect(variant.name).toMatch(/^Type=\w+, Danger=(True|False), Size=\w+, Disabled=(True|False)$/);
@@ -940,8 +1124,7 @@ describe('figma-plugin/code.js', () => {
     const stub = createStub();
     await stub.run(buildBundle());
 
-    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
-    const button = page.children.find((child) => child.name === 'Button')!;
+    const button = stub.componentSet('Button');
     const large = button.children.find((child) => child.name === 'Type=Primary, Danger=False, Size=Large, Disabled=False')!;
 
     expect(large.boundFields.height).toBe('button/size-lg/height');
@@ -958,8 +1141,7 @@ describe('figma-plugin/code.js', () => {
     const stub = createStub();
     await stub.run(buildBundle());
 
-    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
-    const button = page.children.find((child) => child.name === 'Button')!;
+    const button = stub.componentSet('Button');
     const primary = button.children.find((child) => child.name === 'Type=Primary, Danger=False, Size=Middle, Disabled=False')!;
     const bg = stub.variables.find((candidate) => candidate.name === 'button/primary/bg')!;
 
@@ -974,20 +1156,121 @@ describe('figma-plugin/code.js', () => {
     expect(link.strokes).toEqual([]);
   });
 
+  it('binds a component icon slot to the icon library, when the library is there', async () => {
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    const button = stub.componentSet('Button');
+    const slot = button.children[0].children.find((child) => child.name === 'Icon')!;
+
+    // A real instance of the icon that plays the role, not a placeholder box.
+    expect(slot.type).toBe('INSTANCE');
+    expect(slot.mainComponent?.name).toBe('Phosphor/24/plus');
+    // Its size still comes from the button's own icon-size token.
+    expect(slot.boundFields.width).toBe('button/size-lg/icon-size');
+    // And it still ships hidden behind the boolean.
+    expect(slot.visible).toBe(false);
+
+    const swap = button.componentProperties!.Icon;
+    expect(swap.type).toBe('INSTANCE_SWAP');
+    expect(swap.defaultValue).toBe(stub.iconComponent('Phosphor/24/plus').key);
+    expect(slot.componentPropertyReferences!.mainComponent).toMatch(/^Icon#/);
+  });
+
+  it('nests one component inside another, built in dependency order', async () => {
+    // The capability that unlocks Modal, Select, Pagination and the rest: a slot that holds an
+    // instance of another *component set*, not just an icon.
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const modal = stub.componentSet('Modal');
+    const withFooter = modal.children.find((variant) => variant.name.startsWith('Footer=True'))!;
+    const footer = withFooter.children.find((child) => child.name === 'Footer')!;
+    const actions = footer.children;
+
+    expect(actions.map((action) => action.type)).toEqual(['INSTANCE', 'INSTANCE']);
+    expect(actions[0].mainComponent?.name).toBe('Type=Default, Danger=False, Size=Middle, Disabled=False');
+    expect(actions[1].mainComponent?.name).toBe('Type=Primary, Danger=False, Size=Middle, Disabled=False');
+    // And it is a Button variant, not some other set that happens to share a variant name.
+    expect(actions[0].mainComponent?.parent?.name).toBe('Button');
+  });
+
+  it('wraps a real Input inside a Form item, at the status the item is showing', async () => {
+    // The second shape of nesting: not a leaf like an icon or a button, but the control the
+    // component exists to wrap. A form that restated the input tokens would drift from Input.
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const form = stub.componentSet('Form');
+    const errorRow = form.children.find((variant) => variant.name.includes('Status=Error'))!;
+    const field = errorRow.children
+      .find((child) => child.name === 'Control')!
+      .children.find((child) => child.name === 'Field')!;
+
+    expect(field.type).toBe('INSTANCE');
+    expect(field.mainComponent?.parent?.name).toBe('Input');
+    expect(field.mainComponent?.name).toBe('Size=Middle, Status=Error, Disabled=False');
+    // And it is swappable, so a form item can wrap a Select instead.
+    expect(field.componentPropertyReferences!.mainComponent).toMatch(/^Control#/);
+  });
+
+  it('offers each nested action as a swap', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const modal = stub.componentSet('Modal');
+    expect(Object.keys(modal.componentProperties!)).toContain('Cancel');
+    expect(modal.componentProperties!.Cancel.type).toBe('INSTANCE_SWAP');
+
+    const footer = modal.children
+      .find((variant) => variant.name.startsWith('Footer=True'))!
+      .children.find((child) => child.name === 'Footer')!;
+    expect(footer.children[0].componentPropertyReferences!.mainComponent).toMatch(/^Cancel#/);
+  });
+
+  it('gives each alert type the icon that means it', async () => {
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    const alert = stub.componentSet('Alert');
+    const iconOf = (variantName: string) =>
+      alert.children
+        .find((child) => child.name.startsWith(variantName))!
+        .children.find((child) => child.name === 'Icon')!.mainComponent?.name;
+
+    expect(iconOf('Type=Success')).toBe('Phosphor/24/check-circle');
+    expect(iconOf('Type=Warning')).toBe('Phosphor/24/warning');
+  });
+
+  it('keeps the placeholder, and stays quiet, when the icons were never imported', async () => {
+    // Importing the icons is a choice. Falling back is the supported other half of it, not a
+    // fault, so it must not bury the run in warnings.
+    const stub = createStub();
+    const { done } = await stub.run(await buildBundleWithIcons());
+
+    const slot = stub.componentSet('Button').children[0].children.find((child) => child.name === 'Icon')!;
+
+    expect(slot.type).toBe('FRAME');
+    expect(done.warnings.join(' ')).not.toContain('Icons Library page');
+  });
+
   it('adds the text and boolean properties to the set, attached to real layers', async () => {
     const stub = createStub();
     await stub.run(buildBundle());
 
-    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
-    const button = page.children.find((child) => child.name === 'Button')!;
-    expect(Object.keys(button.componentProperties!)).toEqual(['Label', 'Icon']);
-    expect(button.componentProperties!.Icon.defaultValue).toBe(false);
+    const button = stub.componentSet('Button');
+    // Without an Icons Library in the file there is nothing to swap to, so the set declares the
+    // two properties that still work and leaves the swap out rather than offering a dead control.
+    expect(Object.keys(button.componentProperties!)).toEqual(['Label', 'Show icon']);
+    expect(button.componentProperties!['Show icon'].defaultValue).toBe(false);
 
     const variant = button.children[0];
     const label = variant.children.find((child) => child.name === 'Label')!;
     const icon = variant.children.find((child) => child.name === 'Icon')!;
     expect(label.componentPropertyReferences!.characters).toMatch(/^Label#/);
-    expect(icon.componentPropertyReferences!.visible).toMatch(/^Icon#/);
+    expect(icon.componentPropertyReferences!.visible).toMatch(/^Show icon#/);
     // The icon ships hidden; the boolean property is what reveals it.
     expect(icon.visible).toBe(false);
   });
@@ -995,11 +1278,11 @@ describe('figma-plugin/code.js', () => {
   it('leaves an existing component set alone unless the run asks to replace it', async () => {
     const stub = createStub();
     await stub.run(buildBundle());
-    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    const page = stub.pages.find((candidate) => candidate.name === 'Button')!;
     const before = page.children.filter((child) => child.type === 'COMPONENT_SET').length;
 
     const second = await stub.run(buildBundle());
-    expect(second.done.warnings.join(' ')).toContain('already on the Components page');
+    expect(second.done.warnings.join(' ')).toContain('already on the Button page');
     expect(page.children.filter((child) => child.type === 'COMPONENT_SET')).toHaveLength(before);
     expect(second.done.log.join(' ')).toContain('Built 0 component sets');
   });
@@ -1007,15 +1290,18 @@ describe('figma-plugin/code.js', () => {
   it('replaces the set when the run asks, without leaving the old one behind', async () => {
     const stub = createStub();
     await stub.run(buildBundle());
-    const page = stub.pages.find((candidate) => candidate.name === 'Components')!;
+    const page = stub.pages.find((candidate) => candidate.name === 'Button')!;
 
     const bundle = buildBundle() as Record<string, unknown>;
     bundle.replaceComponents = true;
     const { done } = await stub.run(bundle);
 
-    expect(done.log.join(' ')).toContain('Built 8 component sets');
-    const sets = page.children.filter((child) => child.type === 'COMPONENT_SET');
-    expect(sets.map((set) => set.name).sort()).toEqual(['Alert', 'Button', 'Card', 'Checkbox', 'Input', 'Radio', 'Switch', 'Tag']);
+    expect(done.log.join(' ')).toContain('Built 37 component sets');
+    // One set per page now, and the rebuilt one replaced the old rather than joining it.
+    expect(page.children.filter((child) => child.type === 'COMPONENT_SET').map((set) => set.name)).toEqual(['Button']);
+    for (const name of ["Alert", "Avatar", "Badge", "Breadcrumb", "Card", "Checkbox", "Collapse", "Divider", "Drawer", "Dropdown", "Empty", "Form", "Input", "InputNumber", "Menu", "Message", "Modal", "Notification", "Pagination", "Popconfirm", "Progress", "Radio", "Result", "Segmented", "Select", "Skeleton", "Slider", "Spin", "Statistic", "Steps", "Switch", "Table", "Tabs", "Tag", "Timeline", "Tooltip"]) {
+      expect(stub.componentSet(name).name, name).toBe(name);
+    }
   });
 
   it('reports a mode limit as a plan limit rather than failing silently', async () => {

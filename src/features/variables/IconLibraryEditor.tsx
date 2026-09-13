@@ -57,7 +57,31 @@ export interface IconSet {
   iconClass: (weight: IconWeight, icon: string) => string;
   /** A handful of icons that exist in this set, for the preview row. */
   sample: string[];
+  /**
+   * What each set calls the icons the components need.
+   *
+   * Components ask for a role — the thing the icon means — because the two sets disagree on four
+   * of the seven names. Spelling `magnifying-glass` into a Button would have quietly bound nothing
+   * the moment someone adopted Lucide.
+   */
+  roles: Record<IconRole, string>;
 }
+
+export type IconRole =
+  | 'add'
+  | 'search'
+  | 'close'
+  | 'success'
+  | 'info'
+  | 'warning'
+  | 'error'
+  | 'chevron-up'
+  | 'chevron-down'
+  | 'chevron-right'
+  | 'spinner'
+  | 'empty'
+  | 'chevron-left'
+  | 'ellipsis';
 
 /**
  * Versions are pinned rather than floating: the token records a font family, and a set that
@@ -84,7 +108,24 @@ export const ICON_SETS: IconSet[] = [
     defaultWeight: 'regular',
     stylesheet: (weight) => `https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/${weight.id}/style.css`,
     iconClass: (weight, icon) => `${weight.className} ph-${icon}`,
-    sample: ['house', 'magnifying-glass', 'user', 'gear', 'bell', 'check-circle', 'trash', 'arrow-right']
+    sample: ['house', 'magnifying-glass', 'user', 'gear', 'bell', 'check-circle', 'trash', 'arrow-right'],
+    roles: {
+      add: 'plus',
+      search: 'magnifying-glass',
+      close: 'x',
+      success: 'check-circle',
+      info: 'info',
+      warning: 'warning',
+      error: 'x-circle',
+      // Phosphor draws these as carets; Lucide as chevrons. Same role, different drawing.
+      'chevron-up': 'caret-up',
+      'chevron-down': 'caret-down',
+      'chevron-right': 'caret-right',
+      spinner: 'spinner-gap',
+      empty: 'tray',
+      'chevron-left': 'caret-left',
+      ellipsis: 'dots-three'
+    }
   },
   {
     id: 'lucide',
@@ -100,9 +141,34 @@ export const ICON_SETS: IconSet[] = [
     defaultWeight: 'regular',
     stylesheet: () => 'https://cdn.jsdelivr.net/npm/lucide-static@1.45.0/font/lucide.css',
     iconClass: (_weight, icon) => `icon-${icon}`,
-    sample: ['house', 'search', 'user', 'settings', 'bell', 'circle-check', 'trash', 'arrow-right']
+    sample: ['house', 'search', 'user', 'settings', 'bell', 'circle-check', 'trash', 'arrow-right'],
+    roles: {
+      add: 'plus',
+      search: 'search',
+      close: 'x',
+      success: 'circle-check',
+      info: 'info',
+      warning: 'triangle-alert',
+      error: 'circle-x',
+      'chevron-up': 'chevron-up',
+      'chevron-down': 'chevron-down',
+      'chevron-right': 'chevron-right',
+      spinner: 'loader-circle',
+      empty: 'inbox',
+      'chevron-left': 'chevron-left',
+      ellipsis: 'ellipsis'
+    }
   }
 ];
+
+/** The size the components take their icons from. Vectors, so one source scales to every slot. */
+export const COMPONENT_ICON_SIZE = 24;
+
+/** The component a role resolves to on the Icons Library page, e.g. `Phosphor/24/x`. */
+export function iconComponentName(setId: string, role: IconRole): string {
+  const set = findIconSet(setId);
+  return set.name + '/' + COMPONENT_ICON_SIZE + '/' + set.roles[role];
+}
 
 /** One set at one weight, as the geometry the plugin draws. */
 export interface IconArtwork {

@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { sampleLibrary } from '../domain/sampleLibrary';
 import { COMPONENT_DEFINITIONS } from '../features/variables/ComponentSetupPanel';
 import { buildSyncedLibrary } from './syncedLibrary';
+import type { IconLibrarySelection } from '../features/variables/IconLibraryEditor';
 import {
   buildComponentsExport,
+  COMPONENT_CATEGORIES,
   COMPONENTS_EXPORT_FILENAME,
   createComponentsExportFile,
   referencedVariables,
+  variantRef,
   type RenderNode
 } from './figmaComponents';
 
@@ -20,18 +23,21 @@ function walk(node: RenderNode, visit: (node: RenderNode) => void): void {
 }
 
 describe('component specs', () => {
-  it('covers the eight components the token layer supports', () => {
-    expect(spec.sets.map((set) => set.name)).toEqual([
-      'Button',
-      'Input',
-      'Card',
-      'Tag',
-      'Switch',
-      'Checkbox',
-      'Radio',
-      'Alert'
-    ]);
-    expect(spec.page).toBe('Components');
+  it('covers the components the token layer supports', () => {
+    expect(spec.sets.map((set) => set.name)).toEqual(["Button", "Input", "Card", "Tag", "Switch", "Checkbox", "Radio", "Modal", "Form", "Table", "Menu", "Dropdown", "Drawer", "Popconfirm", "Select", "Pagination", "Empty", "Result", "Statistic", "Message", "Notification", "Skeleton", "Slider", "Steps", "Timeline", "Collapse", "Segmented", "InputNumber", "Breadcrumb", "Tabs", "Tooltip", "Spin", "Avatar", "Badge", "Divider", "Progress", "Alert"]);
+    expect(spec.categories).toEqual(['General', 'Layout', 'Navigation', 'Data Entry', 'Data Display', 'Feedback', 'Other']);
+  });
+
+  it('files every set under a category antd actually uses', () => {
+    // The page order follows the documentation's order, so a set with no category — or one with a
+    // category the export never lists — would land outside the groups.
+    for (const set of spec.sets) {
+      expect(COMPONENT_CATEGORIES, set.name).toContain(set.category);
+    }
+    expect(setNamed('Button').category).toBe('General');
+    expect(setNamed('Input').category).toBe('Data Entry');
+    expect(setNamed('Card').category).toBe('Data Display');
+    expect(setNamed('Alert').category).toBe('Feedback');
   });
 
   it('expands every axis combination exactly once', () => {
@@ -80,8 +86,13 @@ describe('component specs', () => {
   });
 
   it('models per-instance content as component properties, not as variants', () => {
-    expect(setNamed('Button').properties.map((property) => property.name)).toEqual(['Label', 'Icon']);
-    expect(setNamed('Input').properties.map((property) => property.name)).toEqual(['Placeholder', 'Prefix']);
+    // `Icon` names the icon now; `Show icon` is whether one appears at all.
+    expect(setNamed('Button').properties.map((property) => property.name)).toEqual(['Label', 'Show icon', 'Icon']);
+    expect(setNamed('Input').properties.map((property) => property.name)).toEqual([
+      'Placeholder',
+      'Show prefix',
+      'Prefix'
+    ]);
 
     // Every declared property is attached to a node in every variant, or the set would expose a
     // control that changes nothing on some of its rows.
@@ -90,6 +101,7 @@ describe('component specs', () => {
         const attached = new Set<string>();
         walk(variant.node, (node) => {
           if (node.componentProperty) attached.add(node.componentProperty.name);
+          if (node.swapProperty) attached.add(node.swapProperty.name);
         });
         const label = `${set.name} ${JSON.stringify(variant.variant)}`;
         const required = set.properties.filter((property) => !property.optional).map((property) => property.name);
@@ -110,12 +122,91 @@ describe('component specs', () => {
           let found = false;
           walk(variant.node, (node) => {
             if (node.componentProperty?.name === property.name) found = true;
+            if (node.swapProperty?.name === property.name) found = true;
           });
           return found;
         });
         expect(rows.length, `${set.name}/${property.name}`).toBeGreaterThan(0);
         expect(rows.length, `${set.name}/${property.name}`).toBeLessThan(set.variants.length);
       }
+    }
+  });
+
+  it('names the icon by the role it plays, in the adopted set\'s own spelling', () => {
+    // The two sets disagree on four of seven names. Spelling one into a component would have
+    // bound nothing the moment someone adopted the other.
+    const lucide: IconLibrarySelection = [{ set: 'lucide', weight: 'regular' }];
+    const withLucide = buildComponentsExport(buildSyncedLibrary(sampleLibrary, undefined, undefined, lucide));
+
+    const prefixOf = (built: ReturnType<typeof buildComponentsExport>) =>
+      built.sets.find((set) => set.name === 'Input')!.variants[0].node.children!.find((child) => child.name === 'Prefix')!
+        .instanceOf;
+
+    expect(prefixOf(spec)).toBe('Phosphor/24/magnifying-glass');
+    expect(prefixOf(withLucide)).toBe('Lucide/24/search');
+  });
+
+  it('points each alert type at the icon that means it', () => {
+    const alert = setNamed('Alert');
+    const iconFor = (type: string) =>
+      alert.variants.find((variant) => variant.variant.Type === type)!.node.children!.find(
+        (child) => child.name === 'Icon'
+      )!.instanceOf;
+
+    expect(iconFor('Success')).toBe('Phosphor/24/check-circle');
+    expect(iconFor('Warning')).toBe('Phosphor/24/warning');
+    expect(iconFor('Error')).toBe('Phosphor/24/x-circle');
+  });
+
+  it('offers no icon swap when no icon set is adopted', () => {
+    // A swap property with nothing to swap to is a control that cannot work, and the slot has to
+    // stay the placeholder it has always been. A slot pointing at another *component* is a
+    // different matter: Modal's buttons are there either way.
+    const none = buildComponentsExport(buildSyncedLibrary(sampleLibrary, undefined, undefined, []));
+    expect(none.sets.find((set) => set.name === 'Button')!.properties.map((property) => property.name)).toEqual([
+      'Label',
+      'Show icon'
+    ]);
+
+    const iconSlots = ['Icon', 'Prefix', 'Close', 'Chevron', 'Illustration', 'Separator', 'Spinner', 'Mark', 'Trend'];
+    for (const set of none.sets) {
+      for (const variant of set.variants) {
+        walk(variant.node, (node) => {
+          if (iconSlots.includes(node.name) && node.instanceOf !== undefined) {
+            expect(node.instanceOf, `${set.name}/${node.name}`).toBeNull();
+          }
+        });
+      }
+    }
+  });
+
+  it('points a nested component at a variant that exists, built before it', () => {
+    // The plugin builds sets in array order, so a Modal that wants a Button must come after it —
+    // and the reference has to spell the variant Figma will actually name.
+    const modal = setNamed('Modal');
+    const button = setNamed('Button');
+    expect(spec.sets.indexOf(button)).toBeLessThan(spec.sets.indexOf(modal));
+
+    const footer = modal.variants
+      .find((variant) => variant.variant.Footer === 'True')!
+      .node.children!.find((child) => child.name === 'Footer')!;
+    const refs = footer.children!.map((child) => child.instanceOf);
+
+    const buttonVariantNames = button.variants.map((variant) => variantRef('Button', button.axes, variant.variant));
+    for (const ref of refs) expect(buttonVariantNames, String(ref)).toContain(ref);
+  });
+
+  it('keeps every nested reference resolvable to a set that comes earlier', () => {
+    const seen = new Set<string>();
+    for (const set of spec.sets) {
+      for (const variant of set.variants) {
+        walk(variant.node, (node) => {
+          if (!node.instanceOf || !node.instanceOf.includes('=')) return;
+          const owner = node.instanceOf.slice(0, node.instanceOf.indexOf('/'));
+          expect(seen, `${set.name} -> ${node.instanceOf}`).toContain(owner);
+        });
+      }
+      seen.add(set.name);
     }
   });
 

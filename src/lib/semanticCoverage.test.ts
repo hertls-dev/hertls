@@ -7,6 +7,7 @@ import { BRAND_DEFINITIONS, createInitialBrands, resolveBrandTarget } from '../f
 import { SPACING_DEFINITIONS } from '../features/variables/SpacingSetupPanel';
 import { COMPONENT_DEFINITIONS } from '../features/variables/ComponentSetupPanel';
 import { buildImportManifest } from './figmaDtcg';
+import { buildComponentsExport } from './figmaComponents';
 import { buildSyncedLibrary } from './syncedLibrary';
 import { validateVariableSpec } from './variableSpecRules';
 
@@ -327,11 +328,18 @@ describe('component layer completeness', () => {
     expect(missing).toEqual([]);
   });
 
-  it('stays narrow enough that instance-level overrides remain the default', () => {
-    // The tier covers the eight components the library actually ships. The bound exists to
-    // stop it growing a family per screen, not to freeze the shipped set.
-    const components = new Set([...componentNames].map((name) => name.split('/')[0]));
-    expect(components.size).toBeLessThanOrEqual(8);
+  it('gives every token family a component, and every component its family', () => {
+    // A bound that gets raised every time a component lands is not a guard. What actually has to
+    // hold is the pairing: a `progress/*` family with no Progress set is a tier growing on its
+    // own, and a set with no family is a component reaching past the tier for its values.
+    const families = new Set([...componentNames].map((name) => name.split('/')[0]));
+    // `InputNumber` owns the `input-number/*` family, so the comparison is on the slug rather
+    // than on a bare lowercase of the name.
+    const slug = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
+    const sets = new Set(buildComponentsExport(synced).sets.map((set) => slug(set.name)));
+
+    expect([...families].filter((family) => !sets.has(family)).sort()).toEqual([]);
+    expect([...sets].filter((set) => !families.has(set)).sort()).toEqual([]);
     expect(component.variables.length).toBe(COMPONENT_DEFINITIONS.length);
   });
 });

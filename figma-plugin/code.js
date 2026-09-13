@@ -509,6 +509,15 @@ function boundPaint(variable, label, warn) {
  * Resize first, then sizing mode. `resize()` pins a node to FIXED, so doing it the other way round
  * quietly undoes a HUG the spec asked for.
  */
+const loadedFontKeys = new Set();
+
+async function loadFontOnce(fontName) {
+  const key = keyFor(fontName.family, fontName.style);
+  if (loadedFontKeys.has(key)) return;
+  await figma.loadFontAsync(fontName);
+  loadedFontKeys.add(key);
+}
+
 function applySizing(node, spec, warn) {
   if (spec.width !== undefined || spec.height !== undefined) {
     node.resize(spec.width === undefined ? node.width : spec.width, spec.height === undefined ? node.height : spec.height);
@@ -522,14 +531,29 @@ function applySizing(node, spec, warn) {
   }
 }
 
-async function renderNode(spec, resolveVariable, warn, propertyNodes) {
+async function renderNode(spec, resolveVariable, warn, propertyNodes, icons) {
   let node;
 
-  if (spec.type === 'TEXT') {
+  // An icon slot is an instance of the Icons Library component that plays its role — when that
+  // library is in the file. Without it the slot stays the placeholder box it has always been,
+  // which is what makes importing the icons optional rather than a prerequisite.
+  const iconMain = spec.instanceOf && icons ? icons.get(spec.instanceOf) : null;
+  // An empty index means nothing instantiable is in the file yet, which is a supported choice
+  // rather than a fault — the slot falls back quietly. A *populated* index missing one key is
+  // worth saying: that one is a spec naming something that should be there and is not.
+  if (spec.instanceOf && !iconMain && shouldWarnAboutMissing(icons, spec.instanceOf)) {
+    warn('"' + spec.instanceOf + '" is not in this file, so ' + spec.name + ' kept its placeholder.');
+  }
+
+  if (iconMain) {
+    node = iconMain.createInstance();
+  } else if (spec.type === 'TEXT') {
     node = figma.createText();
     const fontName = { family: spec.fontFamily, style: spec.fontStyle || 'Regular' };
     try {
-      await figma.loadFontAsync(fontName);
+      // Every text node in 134 variants asked for the same two faces. The load is idempotent but
+      // each await is still a trip through the scheduler, so the answer is remembered.
+      await loadFontOnce(fontName);
       node.fontName = fontName;
     } catch (error) {
       warn('Font "' + fontName.family + ' ' + fontName.style + '" is unavailable, so "' + spec.name + '" kept the default face.');
@@ -548,15 +572,18 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes) {
   node.name = spec.name;
 
   for (const child of spec.children || []) {
-    const rendered = await renderNode(child, resolveVariable, warn, propertyNodes);
+    const rendered = await renderNode(child, resolveVariable, warn, propertyNodes, icons);
     node.appendChild(rendered);
     // Sizing waits for the append: FILL is only legal on a node that is *already* a child of an
     // auto-layout frame, so setting it while the node is still loose threw on every Alert.
     applySizing(rendered, child, warn);
   }
 
+  // An instance arrives already drawn and already coloured; repainting it with the placeholder's
+  // fill would flatten the icon into a solid block. Its size binding and its default visibility
+  // still apply, so only the paint is skipped.
   const fills = [];
-  for (const paint of spec.fills || []) {
+  for (const paint of iconMain ? [] : spec.fills || []) {
     const variable = paint.variable && resolveVariable(paint.variable);
     if (!variable) {
       if (paint.variable) warn('Component variable "' + paint.variable + '" does not exist; ' + spec.name + ' has no fill.');
@@ -564,10 +591,10 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes) {
     }
     fills.push(boundPaint(variable, spec.name, warn));
   }
-  node.fills = fills;
+  if (!iconMain) node.fills = fills;
 
   const strokes = [];
-  for (const paint of spec.strokes || []) {
+  for (const paint of iconMain ? [] : spec.strokes || []) {
     const variable = paint.variable && resolveVariable(paint.variable);
     if (!variable) {
       if (paint.variable) warn('Component variable "' + paint.variable + '" does not exist; ' + spec.name + ' has no stroke.');
@@ -575,7 +602,7 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes) {
     }
     strokes.push(boundPaint(variable, spec.name, warn));
   }
-  node.strokes = strokes;
+  if (!iconMain) node.strokes = strokes;
   if (strokes.length > 0 && spec.fixed && spec.fixed.strokeWeight !== undefined) node.strokeWeight = spec.fixed.strokeWeight;
   // Glyph geometry — a tick, a bar, a radio dot — is drawn, not spaced, so it carries a
   // literal radius no token would ever describe.
@@ -601,12 +628,86 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes) {
   if (spec.componentProperty) {
     propertyNodes.push({ node: node, property: spec.componentProperty });
   }
+  if (spec.swapProperty && iconMain) {
+    propertyNodes.push({ node: node, property: { name: spec.swapProperty.name, type: 'INSTANCE_SWAP' } });
+  }
 
   return node;
 }
 
 function variantName(variant, axes) {
   return axes.map((axis) => axis.name + '=' + variant[axis.name]).join(', ');
+}
+
+/** The page name the studio declares; the plugin's own fallback, kept in step by a test. */
+const ICONS_PAGE_DEFAULT = 'Icons Library';
+
+/** Figma has no page groups, so an empty page named like a heading is what divides the list. */
+const SEPARATOR_MARK = '\u2014';
+
+function categorySeparator(category) {
+  return SEPARATOR_MARK + SEPARATOR_MARK + ' ' + category + ' ' + SEPARATOR_MARK + SEPARATOR_MARK;
+}
+
+/**
+ * Puts the pages in the order the spec asks for.
+ *
+ * Appending a page that already exists moves it to the end, so walking the list in order leaves
+ * exactly that order behind — and anything the file already had, Cover above all, stays in front
+ * because it is never appended. The icon library goes last: it is a reference shelf, not a step
+ * in the reading order.
+ */
+async function orderPages(names) {
+  for (const name of names) {
+    const page = figma.root.children.find((candidate) => candidate.name === name);
+    if (page) figma.root.appendChild(page);
+  }
+  const icons = figma.root.children.find((candidate) => candidate.name === ICONS_PAGE_DEFAULT);
+  if (icons) figma.root.appendChild(icons);
+}
+
+/**
+ * Everything a node can be an instance of, by the key the spec addresses it with.
+ *
+ * An icon is a component of its own, so it is keyed by its name. A variant of a set is keyed by
+ * its set and its variant name, because `Type=Primary, Size=Middle` means nothing without knowing
+ * which component it is a variant of.
+ *
+ * Read from the file rather than from this run: the ordinary case is a component import into a
+ * file whose icons were built weeks ago, and a Modal that wants a Button should find the Button
+ * that is already there.
+ */
+function indexComponent(index, component) {
+  const parent = component.parent;
+  const key = parent && parent.type === 'COMPONENT_SET' ? parent.name + '/' + component.name : component.name;
+  index.set(key, component);
+  index.namespaces.add(key.split('/')[0]);
+}
+
+/**
+ * Whether a missing key is worth complaining about.
+ *
+ * `Phosphor/24/plus` missing when the file has no Phosphor at all means the icons were never
+ * imported — a supported choice, and silence is the right answer. The same key missing when the
+ * file is full of Phosphor icons means the spec named one that is not there, which is a fault.
+ */
+function shouldWarnAboutMissing(index, key) {
+  return Boolean(index) && index.namespaces.has(String(key).split('/')[0]);
+}
+
+async function indexInstantiable(pageNames) {
+  const index = new Map();
+  index.namespaces = new Set();
+  for (const name of pageNames) {
+    const page = figma.root.children.find((candidate) => candidate.name === name);
+    if (!page) continue;
+    await page.loadAsync();
+    const components = page.findAllWithCriteria
+      ? page.findAllWithCriteria({ types: ['COMPONENT'] })
+      : page.findAll((node) => node.type === 'COMPONENT');
+    for (const component of components) indexComponent(index, component);
+  }
+  return index;
 }
 
 async function findOrCreatePage(name) {
@@ -630,17 +731,37 @@ async function findOrCreatePage(name) {
 /** Wide enough that the widest variant (a 480px Alert) still wraps two to a row. */
 const SET_WIDTH = 1400;
 
-async function importComponents(file, resolveVariable, warn, post, replaceExisting) {
-  const page = await findOrCreatePage(file.page || 'Components');
-  const existingSets = page.findChildren
-    ? page.findChildren((child) => child.type === 'COMPONENT_SET')
-    : [];
-
+async function importComponents(file, resolveVariable, warn, post, replaceExisting, icons) {
   let created = 0;
   let skipped = 0;
-  let cursorY = 0;
+
+  const wantsInstances = JSON.stringify(file.sets || []).indexOf('"instanceOf":"') !== -1;
+  if (wantsInstances && (!icons || icons.size === 0)) {
+    post('Nothing instantiable in this file yet, so those slots stay as placeholders.');
+  }
+
+  const pageNames = [];
+  for (const category of file.categories || []) {
+    const inCategory = (file.sets || []).filter((set) => set.category === category);
+    // A separator with nothing under it is a heading for an empty section.
+    if (inCategory.length === 0) continue;
+    pageNames.push(categorySeparator(category));
+    for (const set of inCategory) pageNames.push(set.name);
+  }
+  // Anything the spec forgot to categorise still gets a page rather than being dropped.
+  for (const set of file.sets || []) {
+    if (pageNames.indexOf(set.name) === -1) {
+      warn('"' + set.name + '" names no category, so its page sits outside the groups.');
+      pageNames.push(set.name);
+    }
+  }
 
   for (const set of file.sets || []) {
+    const page = await findOrCreatePage(set.name);
+    const existingSets = page.findChildren
+      ? page.findChildren((child) => child.type === 'COMPONENT_SET')
+      : [];
+    let cursorY = 0;
     const already = existingSets.find((candidate) => candidate.name === set.name);
     if (already && !replaceExisting) {
       warn('"' + set.name + '" is already on the ' + page.name + ' page and was left alone. Tick "replace existing components" to regenerate it.');
@@ -656,7 +777,7 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
     for (const variant of set.variants) {
       const component = figma.createComponent();
       component.name = variantName(variant.variant, set.axes);
-      const root = await renderNode(variant.node, resolveVariable, warn, propertyNodes);
+      const root = await renderNode(variant.node, resolveVariable, warn, propertyNodes, icons);
 
       // The component itself is the frame: copy the rendered root onto it, then drop the stand-in.
       component.layoutMode = root.layoutMode === 'NONE' ? 'HORIZONTAL' : root.layoutMode;
@@ -711,15 +832,33 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
     componentSet.y = cursorY;
     cursorY += componentSet.height + 120;
 
+    // A set built now is something the next set can hold an instance of — a Modal wants the
+    // Button this loop just made, and it is two iterations away.
+    for (const variant of componentSet.children) indexComponent(icons, variant);
+
     for (const property of set.properties || []) {
+      // A swap property's default is a component *key*, which only this side knows: the studio
+      // names the component, and the lookup happens where the components actually exist.
+      let defaultValue = property.defaultValue;
+      if (property.type === 'INSTANCE_SWAP') {
+        const main = icons ? icons.get(property.defaultValue) : null;
+        if (!main) {
+          if (shouldWarnAboutMissing(icons, property.defaultValue)) {
+            warn('"' + property.defaultValue + '" is not in this file, so ' + set.name + ' has no ' + property.name + ' property.');
+          }
+          continue;
+        }
+        defaultValue = main.key;
+      }
+
       let propertyId;
       try {
-        propertyId = componentSet.addComponentProperty(property.name, property.type, property.defaultValue);
+        propertyId = componentSet.addComponentProperty(property.name, property.type, defaultValue);
       } catch (error) {
         warn('Could not add the "' + property.name + '" property to ' + set.name + ': ' + (error && error.message ? error.message : String(error)));
         continue;
       }
-      const field = property.type === 'TEXT' ? 'characters' : 'visible';
+      const field = property.type === 'TEXT' ? 'characters' : property.type === 'INSTANCE_SWAP' ? 'mainComponent' : 'visible';
       for (const entry of propertyNodes) {
         if (entry.property.name !== property.name) continue;
         try {
@@ -734,7 +873,14 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
     created += 1;
   }
 
-  return { created: created, skipped: skipped, page: page.name };
+  // The separators are pages with nothing on them, so they are created only once every set that
+  // needs a page has one — a heading above an empty section is worse than no heading.
+  for (const name of pageNames) {
+    if (name.charAt(0) === SEPARATOR_MARK) await findOrCreatePage(name);
+  }
+  await orderPages(pageNames);
+
+  return { created: created, skipped: skipped, pages: pageNames.length };
 }
 
 /**
@@ -758,6 +904,19 @@ const ICON_SIZES = [
 /** Wide enough for a row of 24px icons to read as a grid rather than a column. */
 const ICON_GRID_WIDTH = 1040;
 
+/**
+ * How many icons to draw before handing the main thread back.
+ *
+ * Figma runs a plugin on the thread that paints, so a loop of several thousand nodes with no break
+ * in it freezes the window outright — not slowly, entirely. Yielding also lets the progress line
+ * actually reach the dialog, which is the difference between "working" and "hung".
+ */
+const ICON_YIELD_EVERY = 100;
+
+function yieldToUi() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function paintIconNode(node, set, paint) {
   // Descendants only. The wrapper frame Figma builds around an SVG also answers to `fills`, and
   // painting it would put a solid square behind every filled icon.
@@ -771,16 +930,44 @@ function paintIconNode(node, set, paint) {
   }
 }
 
+/**
+ * The grid is switched on *after* its icons are in it.
+ *
+ * Appending into a frame that already has auto-layout makes Figma reflow the whole wrap on every
+ * single append — 1,512 icons is over a million layout passes for one frame, and it is the reason
+ * the import appeared to hang. Filling the frame flat and turning the layout on once costs one.
+ */
+function enableIconGrid(frame) {
+  frame.layoutMode = 'HORIZONTAL';
+  frame.layoutWrap = 'WRAP';
+  frame.primaryAxisSizingMode = 'FIXED';
+  frame.counterAxisSizingMode = 'AUTO';
+  frame.itemSpacing = 16;
+  frame.counterAxisSpacing = 16;
+  frame.paddingLeft = 32;
+  frame.paddingRight = 32;
+  frame.paddingTop = 32;
+  frame.paddingBottom = 32;
+  frame.resize(ICON_GRID_WIDTH, frame.height);
+}
+
 async function importIcons(file, resolveVariable, warn, post, replaceExisting, wantedSets) {
   // Only the sets the import dialog ticked. The bundle carries every set it knows so that the
   // choice can be made here, in front of the file, rather than back in the studio.
   const sets = (file.sets || []).filter((set) => !wantedSets || wantedSets.indexOf(set.id) !== -1);
   if (sets.length === 0) return { page: null, created: 0, skipped: 0 };
 
+  // Both bound, not literal: the page is a surface with content on it like any other, and a theme
+  // switch has to move the icons and the sheet they sit on together.
   const ink = resolveVariable ? resolveVariable('color/content/primary') : null;
   const inkPaint = ink ? boundPaint(ink, 'icon', warn) : null;
+  if (!inkPaint) warn('color/content/primary is not in this file, so the icons keep the colour their artwork shipped with.');
 
-  const page = await findOrCreatePage(file.page || 'Icons Library');
+  const surface = resolveVariable ? resolveVariable('color/surface/default') : null;
+  const surfacePaint = surface ? boundPaint(surface, 'icon grid', warn) : null;
+  if (!surfacePaint) warn('color/surface/default is not in this file, so the icon grids have no background.');
+
+  const page = await findOrCreatePage(file.page || ICONS_PAGE_DEFAULT);
   const existingFrames = page.findChildren ? page.findChildren((child) => child.type === 'FRAME') : [];
 
   let created = 0;
@@ -788,59 +975,67 @@ async function importIcons(file, resolveVariable, warn, post, replaceExisting, w
   let cursorY = 0;
 
   for (const set of sets) {
+    const total = (set.icons || []).length;
+    const targets = [];
+
     for (const size of ICON_SIZES) {
       const frameName = set.name + ' · ' + size.label + ' — ' + set.family;
       const already = existingFrames.find((candidate) => candidate.name === frameName);
       if (already && !replaceExisting) {
         warn('"' + frameName + '" is already on the ' + page.name + ' page and was left alone. Tick "replace existing components" to rebuild it.');
-        skipped += (set.icons || []).length;
+        skipped += total;
         cursorY = Math.max(cursorY, already.y + already.height + 120);
         continue;
       }
       if (already) already.remove();
 
-      post('Drawing ' + set.name + ' at ' + size.label + 'px — ' + (set.icons || []).length + ' icons');
-
       const frame = figma.createFrame();
       frame.name = frameName;
-      frame.layoutMode = 'HORIZONTAL';
-      frame.layoutWrap = 'WRAP';
-      frame.primaryAxisSizingMode = 'FIXED';
-      frame.counterAxisSizingMode = 'AUTO';
-      frame.itemSpacing = 16;
-      frame.counterAxisSpacing = 16;
-      frame.paddingLeft = 32;
-      frame.paddingRight = 32;
-      frame.paddingTop = 32;
-      frame.paddingBottom = 32;
+      frame.fills = surfacePaint ? [surfacePaint] : [];
       page.appendChild(frame);
-      frame.resize(ICON_GRID_WIDTH, frame.height);
-      frame.x = 0;
-      frame.y = cursorY;
+      targets.push({ size: size, frame: frame, variable: resolveVariable ? resolveVariable(size.variable) : null });
+    }
+    if (targets.length === 0) continue;
 
-      const sizeVariable = resolveVariable ? resolveVariable(size.variable) : null;
+    post('Drawing ' + set.name + ' — ' + total + ' icons at ' + targets.length + ' sizes');
 
-      for (const icon of set.icons || []) {
-        let artwork;
-        try {
-          artwork = figma.createNodeFromSvg(
-            '<svg xmlns="http://www.w3.org/2000/svg" ' + set.svgAttributes + '>' + icon.markup + '</svg>'
-          );
-        } catch (error) {
-          warn('Could not draw ' + set.name + '/' + icon.name + ': ' + (error && error.message ? error.message : String(error)));
-          skipped += 1;
-          continue;
-        }
+    let drawn = 0;
+    for (const icon of set.icons || []) {
+      let base;
+      try {
+        base = figma.createNodeFromSvg(
+          '<svg xmlns="http://www.w3.org/2000/svg" ' + set.svgAttributes + '>' + icon.markup + '</svg>'
+        );
+      } catch (error) {
+        warn('Could not draw ' + set.name + '/' + icon.name + ': ' + (error && error.message ? error.message : String(error)));
+        skipped += targets.length;
+        continue;
+      }
+
+      // The root `fill` the wrapper inherits from the source `<svg>` would render as a solid
+      // square behind the icon. The colour belongs to the shapes, never to the box around them.
+      if ('fills' in base) base.fills = [];
+      if (inkPaint) paintIconNode(base, set, inkPaint);
+
+      for (let index = 0; index < targets.length; index += 1) {
+        const target = targets[index];
+        // Parsed once, copied for the other size. Re-parsing the same markup per size doubled the
+        // most expensive call in the pass for artwork that is identical either way.
+        const artwork = index === targets.length - 1 ? base : base.clone();
 
         const component = figma.createComponent();
         // A slash in a component name is what gives the assets panel its folders, so a set lands
         // as one browsable group per size rather than thousands of loose components.
-        component.name = set.name + '/' + size.label + '/' + icon.name;
+        component.name = set.name + '/' + target.size.label + '/' + icon.name;
         component.fills = [];
-        frame.appendChild(component);
-        component.resize(size.px, size.px);
-        // Stated rather than inherited: a bound width belongs to a node whose sizing is its own,
-        // and the grid around it would otherwise be free to reinterpret it.
+        // The component is its own auto-layout box, which is what makes its size bindable without
+        // the grid around it having to be live while it is being filled.
+        component.layoutMode = 'HORIZONTAL';
+        component.primaryAxisAlignItems = 'CENTER';
+        component.counterAxisAlignItems = 'CENTER';
+        component.clipsContent = false;
+        target.frame.appendChild(component);
+        component.resize(target.size.px, target.size.px);
         try {
           component.layoutSizingHorizontal = 'FIXED';
           component.layoutSizingVertical = 'FIXED';
@@ -849,27 +1044,34 @@ async function importIcons(file, resolveVariable, warn, post, replaceExisting, w
         }
 
         // The size is a token, not a literal: retuning size/icon/sm moves every 16px icon at once.
-        if (sizeVariable) {
-          bindField(component, 'width', sizeVariable, component.name, warn);
-          bindField(component, 'height', sizeVariable, component.name, warn);
+        if (target.variable) {
+          bindField(component, 'width', target.variable, component.name, warn);
+          bindField(component, 'height', target.variable, component.name, warn);
         }
 
         artwork.name = icon.name;
-        // The root `fill` the wrapper inherits from the source `<svg>` would render as a solid
-        // square behind the icon. The colour belongs to the shapes, never to the box around them.
-        if ('fills' in artwork) artwork.fills = [];
         component.appendChild(artwork);
         // The artwork arrives at its viewBox size — 24 for Lucide, 256 for Phosphor — so it is
         // scaled rather than resized, which would stretch the frame and leave the paths behind.
-        if (artwork.width > 0 && Math.abs(artwork.width - size.px) > 0.01) artwork.rescale(size.px / artwork.width);
-        artwork.x = 0;
-        artwork.y = 0;
-        if (inkPaint) paintIconNode(artwork, set, inkPaint);
+        if (artwork.width > 0 && Math.abs(artwork.width - target.size.px) > 0.01) {
+          artwork.rescale(target.size.px / artwork.width);
+        }
 
         created += 1;
       }
 
-      cursorY += frame.height + 120;
+      drawn += 1;
+      if (drawn % ICON_YIELD_EVERY === 0) {
+        post('Drawing ' + set.name + ' — ' + drawn + ' of ' + total);
+        await yieldToUi();
+      }
+    }
+
+    for (const target of targets) {
+      enableIconGrid(target.frame);
+      target.frame.x = 0;
+      target.frame.y = cursorY;
+      cursorY += target.frame.height + 120;
     }
   }
 
@@ -1015,22 +1217,9 @@ async function importBundle(bundle) {
     log.push('Bound ' + styles.bound + ' style properties to variables.');
   }
 
-  // ---- pass 4: components, which bind the Component-tier variables from pass 1 ----
-  if (componentsFile) {
-    const components = await importComponents(
-      componentsFile,
-      (name) => byName.get(name),
-      warn,
-      post,
-      bundle.replaceComponents === true
-    );
-    log.push(
-      'Built ' + components.created + ' component ' + (components.created === 1 ? 'set' : 'sets') +
-      ' on the "' + components.page + '" page' + (components.skipped > 0 ? ', left ' + components.skipped + ' alone' : '') + '.'
-    );
-  }
-
-  // ---- pass 5: the Icons Library page, which needs no variables of its own ----
+  // ---- pass 4: the Icons Library page, which needs no variables of its own ----
+  // Before the components, not after: a component's icon slot is an instance of an icon component,
+  // so the icons have to exist by the time the slot is built.
   // Off unless the dialog asked for it: thousands of components is not something to do to a file
   // because a JSON file happened to be in the drop.
   if (iconsFile && bundle.importIcons === true) {
@@ -1052,6 +1241,29 @@ async function importBundle(bundle) {
     }
   } else if (iconsFile) {
     log.push('Icons were in the bundle but not ticked, so no Icons Library page was built.');
+  }
+
+  // ---- pass 5: components, which bind the Component-tier variables from pass 1 ----
+  if (componentsFile) {
+    // Indexed from the page rather than from this run, so a component import finds icons a
+    // previous run left behind — which is the usual case once the library is set up.
+    const instantiable = await indexInstantiable([
+      ICONS_PAGE_DEFAULT,
+      ...(componentsFile.sets || []).map((set) => set.name)
+    ]);
+    const components = await importComponents(
+      componentsFile,
+      (name) => byName.get(name),
+      warn,
+      post,
+      bundle.replaceComponents === true,
+      instantiable
+    );
+    log.push(
+      'Built ' + components.created + ' component ' + (components.created === 1 ? 'set' : 'sets') +
+      ' across ' + components.pages + ' pages' +
+      (components.skipped > 0 ? ', left ' + components.skipped + ' alone' : '') + '.'
+    );
   }
 
   return { log: log, warnings: warnings };
