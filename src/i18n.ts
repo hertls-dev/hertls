@@ -66,6 +66,17 @@ export const translations = {
         preview: 'The quick brown fox jumps over the lazy dog. 0123456789',
         note: 'Pick a font Figma has, or type the exact family name as Figma spells it.'
       },
+      iconLibrary: {
+        title: 'Icon sets',
+        weightLabel: 'Weight',
+        defaultBadge: 'default',
+        description:
+          'Tick as many icon sets as the system uses, or none at all. Both ship as icon fonts, so each choice is a font family — a Figma STRING variable scoped to FONT_FAMILY. The first set ticked is what icon-family/default resolves to.',
+        previewLabel: 'sample icons',
+        countLabel: 'icons',
+        note: 'Phosphor registers a separate family per weight, so the weight is part of the family name. Ticking a set here creates its token; whether Figma also gets a page of icon components is a switch in the import dialog.',
+        emptyNote: 'No icon set chosen, so the library carries no icon token. Both sets still travel in every export, so you can build the "Icons Library" page from the import dialog anyway, and adopt a set here later.'
+      },
       title: '1. Variables Manager',
       description:
         'The value layer, created as Theme → Scale → Semantic → Brand → Component. One mode axis per layer.',
@@ -137,6 +148,7 @@ export const translations = {
         colorStep: 'Color system creation',
         valueStep: 'Number, spacing and type scales',
         fontStep: 'Typeface',
+        iconStep: 'Icon set',
         valuesTitle: 'Primitive value editor',
         valuesDescription:
           'Edit compact presets for spacing, sizes, radius, border width, typography, opacity and elevation. These become single-mode Value variables.',
@@ -264,8 +276,10 @@ export const translations = {
       description:
         'Download the import bundle — variables as DTCG files, right-panel styles and their bindings as styles.json — then run the bundled Hertls Design Import plugin in Figma and drop all of them in.',
       actions: {
-        figmaDtcg: 'Download Figma import bundle'
-      }
+        figmaDtcg: 'Download Figma import bundle',
+        iconsOnly: 'Download icons only'
+      },
+      iconsHint: 'Both icon sets travel in every export, ticked or not. Whether a page of icon components gets built is decided in the plugin at import time, where the person looking at the Figma file can weigh the cost.'
     },
     payloads: {
       variables: {
@@ -373,6 +387,17 @@ export const translations = {
         preview: '照照新磨剑 书阁读书学 The quick brown fox 0123456789',
         note: '选 Figma 自带的字体，或者按 Figma 里的写法精确输入字体名。'
       },
+      iconLibrary: {
+        title: '图标库',
+        weightLabel: '字重',
+        defaultBadge: '默认',
+        description:
+          '按需勾选图标库，可多选，也可以一个都不选。两个库都以字体图标形式发布，所以每个选择本质上是一个字体名——一个 scope 为 FONT_FAMILY 的 Figma STRING 变量。第一个勾选的库就是 icon-family/default 指向的那个。',
+        previewLabel: '示例图标',
+        countLabel: '个图标',
+        note: 'Phosphor 每个字重是独立的字体名，所以字重包含在字体名里。在这里勾选只决定生成哪些 token；要不要在 Figma 里再建一页图标组件，是导入对话框里的开关。',
+        emptyNote: '当前没有选图标库，所以库里不会有图标 token。但两个库在每次导出里都会带上，所以照样可以在导入对话框里建出「Icons Library」页，之后再回来勾选采用哪个。'
+      },
       title: '1. Variables 管理',
       description: '值层，按 Theme → Scale → Semantic → Brand → Component 创建；每层只有一条模式轴。',
       collectionCount: 'collections',
@@ -441,6 +466,7 @@ export const translations = {
         colorStep: '颜色体系创建',
         valueStep: '数字、间距、字号等尺度',
         fontStep: '字体',
+        iconStep: '图标库',
         valuesTitle: 'Scale 数值编辑',
         valuesDescription: '编辑间距、尺寸、圆角、描边、字号、行高、透明度、模糊与层级。它们全部进入单模式的 Scale。',
         groups: {
@@ -564,8 +590,10 @@ export const translations = {
       title: '4. 导入 / 导出',
       description: '下载导入包：变量是 DTCG 文件，右侧面板的 Styles 和它们的绑定在 styles.json 里。然后在 Figma 里运行仓库自带的 Hertls Design Import 插件，把这些文件一起拖进去。',
       actions: {
-        figmaDtcg: '下载 Figma 导入包'
-      }
+        figmaDtcg: '下载 Figma 导入包',
+        iconsOnly: '只下载图标'
+      },
+      iconsHint: '两个图标库在每次导出里都会带上，勾没勾都一样。要不要真的建出图标组件页，由插件在导入时决定——那时人就站在 Figma 文件前，能自己掂量代价。'
     },
     payloads: {
       variables: {

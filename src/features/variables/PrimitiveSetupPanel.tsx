@@ -6,6 +6,13 @@ import { BASE_RAMP_STEP, generateAlphaRamp, generateColorRamp, pickOnColor } fro
 import { ColorRampGenerator, deriveSystemColors, type SystemColorInput } from './ColorRampGenerator';
 import { derivePrimitiveGroups, PrimitiveValueEditor, type PrimitiveNumberGroup } from './PrimitiveValueEditor';
 import { createFontFamilyVariable, deriveFontFamily, FontFamilyEditor } from './FontFamilyEditor';
+import {
+  createIconFamilyVariables,
+  deriveIconLibrary,
+  IconLibraryEditor,
+  type IconLibrarySelection
+} from './IconLibraryEditor';
+import { applyIconRole } from './SemanticSetupPanel';
 import { applyGlobalFont } from '../../lib/globalFont';
 
 function toCssVariable(name: string): string {
@@ -178,6 +185,7 @@ export function PrimitiveSetupPanel({
   const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
   const [groups, setGroups] = useState<PrimitiveNumberGroup[]>(() => derivePrimitiveGroups(library));
   const [fontFamily, setFontFamily] = useState<string>(() => deriveFontFamily(library));
+  const [iconLibrary, setIconLibrary] = useState<IconLibrarySelection>(() => deriveIconLibrary(library));
   const [synced, setSynced] = useState(false);
 
   // A hex that fails to parse produces no ramp at all. Syncing anyway would delete twelve
@@ -191,12 +199,16 @@ export function PrimitiveSetupPanel({
     // The typeface is a Scale variable like the numeric scales, but it also has to reach the text
     // styles — a font token nothing reads is not a global font.
     onLibraryChange(
-      applyGlobalFont(
-        updateScaleCollection(updateThemeCollection(library, createColorVariables(colors)), [
-          ...createNumberVariables(groups),
-          createFontFamilyVariable(fontFamily)
-        ]),
-        fontFamily
+      applyIconRole(
+        applyGlobalFont(
+          updateScaleCollection(updateThemeCollection(library, createColorVariables(colors)), [
+            ...createNumberVariables(groups),
+            createFontFamilyVariable(fontFamily),
+            ...createIconFamilyVariables(iconLibrary)
+          ]),
+          fontFamily
+        ),
+        iconLibrary
       )
     );
     setSynced(true);
@@ -245,6 +257,14 @@ export function PrimitiveSetupPanel({
           <div>
             <h4>{copy.variables.primitives.fontStep}</h4>
             <FontFamilyEditor fontFamily={fontFamily} onFontFamilyChange={setFontFamily} copy={copy} />
+          </div>
+        </div>
+
+        <div className="primitive-step">
+          <span>4</span>
+          <div>
+            <h4>{copy.variables.primitives.iconStep}</h4>
+            <IconLibraryEditor iconLibrary={iconLibrary} onIconLibraryChange={setIconLibrary} copy={copy} />
           </div>
         </div>
       </Disclosure>

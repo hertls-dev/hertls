@@ -404,7 +404,7 @@ async function preloadFonts(bundle, warn, post) {
   }
 
   for (const filename of Object.keys(files)) {
-    if (filename === STYLES_FILENAME || filename === COMPONENTS_FILENAME) continue;
+    if (filename === STYLES_FILENAME || filename === COMPONENTS_FILENAME || filename === ICONS_FILENAME) continue;
     for (const item of collectLeaves(files[filename], [], [])) {
       const leaf = item.leaf;
       if (leaf.$type !== 'string' || isAlias(leaf.$value)) continue;
@@ -412,6 +412,12 @@ async function preloadFonts(bundle, warn, post) {
       const scopes = figmaExtension.scopes || [];
       if (scopes.indexOf('FONT_FAMILY') !== -1 && typeof leaf.$value === 'string') families.add(leaf.$value);
     }
+  }
+
+  // An icons-only bundle has no manifest at all, so its families are named nowhere else.
+  const iconsFile = files[ICONS_FILENAME];
+  for (const set of (iconsFile && iconsFile.sets) || []) {
+    if (set && typeof set.family === 'string') families.add(set.family);
   }
 
   for (const style of await figma.getLocalTextStylesAsync()) {
@@ -431,10 +437,24 @@ async function preloadFonts(bundle, warn, post) {
     seen.add(key);
     wanted.push(fontName);
   };
+  const installed = new Set();
   for (const entry of await figma.listAvailableFontsAsync()) {
+    installed.add(entry.fontName.family);
     if (families.has(entry.fontName.family)) add(entry.fontName);
   }
   for (const fontName of explicit) add(fontName);
+
+  // A family the file does not have at all never reaches the loop below, so without this it would
+  // fail later as a bare "unloaded font" against whichever variable happened to carry it. Icon
+  // fonts are the common case: they arrive as a token long before anyone installs the typeface.
+  const absent = [...families].filter((family) => !installed.has(family));
+  if (absent.length > 0) {
+    warn(
+      'These families are named by the bundle but are not installed for this file: ' +
+      absent.join(', ') +
+      '. Install them locally, or their variables keep whatever value they already had.'
+    );
+  }
 
   let loaded = 0;
   const missing = [];
@@ -455,6 +475,7 @@ async function preloadFonts(bundle, warn, post) {
 
 /** The one file that describes components rather than tokens. */
 const COMPONENTS_FILENAME = 'components.json';
+const ICONS_FILENAME = 'icons.json';
 
 const ALIGN = { MIN: 'MIN', CENTER: 'CENTER', MAX: 'MAX', SPACE_BETWEEN: 'SPACE_BETWEEN' };
 
@@ -703,6 +724,105 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
   return { created: created, skipped: skipped, page: page.name };
 }
 
+/**
+ * The Icons Library page: one component per glyph, per chosen set.
+ *
+ * This runs from `icons.json` alone as readily as from a full bundle, because choosing an icon set
+ * is normally something that happens after the system is already in Figma. It creates no variables
+ * and needs no manifest.
+ *
+ * The glyphs are drawn as text in the set's own font, so the font has to be installed locally.
+ * Without it the set is skipped with the name to install, rather than filling a page with tofu.
+ */
+async function importIcons(file, resolveVariable, warn, post, replaceExisting, wantedSets) {
+  // Only the sets the import dialog ticked. The bundle carries every set it knows so that the
+  // choice can be made here, in front of the file, rather than back in the studio.
+  const sets = (file.sets || []).filter((set) => !wantedSets || wantedSets.indexOf(set.id) !== -1);
+  if (sets.length === 0) return { page: null, created: 0, skipped: 0 };
+
+  const page = await findOrCreatePage(file.page || 'Icons Library');
+  const existingFrames = page.findChildren ? page.findChildren((child) => child.type === 'FRAME') : [];
+
+  // Icon geometry is a pixel grid, not a spacing decision: the glyph box is deliberately literal.
+  const BOX = 24;
+  const ink = resolveVariable ? resolveVariable('color/content/primary') : null;
+
+  let created = 0;
+  let skipped = 0;
+  let cursorY = 0;
+
+  for (const set of sets) {
+    const frameName = set.name + ' — ' + set.family;
+    const already = existingFrames.find((candidate) => candidate.name === frameName);
+    if (already && !replaceExisting) {
+      warn('"' + set.name + '" is already on the ' + page.name + ' page and was left alone. Tick "replace existing components" to rebuild it.');
+      skipped += (set.icons || []).length;
+      cursorY = Math.max(cursorY, already.y + already.height + 120);
+      continue;
+    }
+    if (already) already.remove();
+
+    const fontName = { family: set.family, style: 'Regular' };
+    try {
+      await figma.loadFontAsync(fontName);
+    } catch (error) {
+      warn(
+        'The "' + set.family + '" font is not installed for this file, so the ' + set.name +
+        ' icons were skipped. Install ' + set.package + '@' + set.version + ' locally, then run this import again.'
+      );
+      skipped += (set.icons || []).length;
+      continue;
+    }
+
+    post('Drawing ' + set.name + ' — ' + (set.icons || []).length + ' icons');
+
+    const frame = figma.createFrame();
+    frame.name = frameName;
+    frame.layoutMode = 'HORIZONTAL';
+    frame.layoutWrap = 'WRAP';
+    frame.primaryAxisSizingMode = 'FIXED';
+    frame.counterAxisSizingMode = 'AUTO';
+    frame.itemSpacing = 16;
+    frame.counterAxisSpacing = 16;
+    frame.paddingLeft = 32;
+    frame.paddingRight = 32;
+    frame.paddingTop = 32;
+    frame.paddingBottom = 32;
+    page.appendChild(frame);
+    frame.resize(1280, frame.height);
+    frame.x = 0;
+    frame.y = cursorY;
+
+    for (const icon of set.icons || []) {
+      const component = figma.createComponent();
+      // A slash in a component name is what gives the assets panel its folders, so every set
+      // lands as one browsable group rather than 1,530 loose components.
+      component.name = set.name + '/' + icon.name;
+      component.layoutMode = 'HORIZONTAL';
+      component.primaryAxisAlignItems = 'CENTER';
+      component.counterAxisAlignItems = 'CENTER';
+      component.fills = [];
+      frame.appendChild(component);
+      component.resize(BOX, BOX);
+
+      const glyph = figma.createText();
+      glyph.name = icon.name;
+      glyph.fontName = fontName;
+      glyph.characters = String.fromCodePoint(parseInt(icon.codepoint, 16));
+      glyph.fontSize = BOX;
+      if (ink) {
+        glyph.fills = [boundPaint(ink, component.name, warn)];
+      }
+      component.appendChild(glyph);
+      created += 1;
+    }
+
+    cursorY += frame.height + 120;
+  }
+
+  return { page: page.name, created: created, skipped: skipped };
+}
+
 async function importBundle(bundle) {
   const log = [];
   const warnings = [];
@@ -714,10 +834,15 @@ async function importBundle(bundle) {
   const manifest = bundle.manifest;
   const stylesFile = (bundle.files || {})[STYLES_FILENAME];
   const componentsFile = (bundle.files || {})[COMPONENTS_FILENAME];
+  const iconsFile = (bundle.files || {})[ICONS_FILENAME];
   // Styles alone is a legitimate run: re-importing them binds against variables already in the
-  // file, so a styles-only bundle should not be rejected for lacking a manifest.
-  if ((!manifest || !manifest.collections) && !stylesFile && !componentsFile) {
-    throw new Error('The bundle has no manifest.json, no ' + STYLES_FILENAME + ' and no ' + COMPONENTS_FILENAME + '.');
+  // file, so a styles-only bundle should not be rejected for lacking a manifest. Icons alone is
+  // the same shape of run, and the common one — the set is usually chosen after the first import.
+  if ((!manifest || !manifest.collections) && !stylesFile && !componentsFile && !iconsFile) {
+    throw new Error(
+      'The bundle has no manifest.json, no ' + STYLES_FILENAME + ', no ' + COMPONENTS_FILENAME +
+      ' and no ' + ICONS_FILENAME + '.'
+    );
   }
 
   // Before any write: a font family variable cannot be set while its font is unloaded.
@@ -850,6 +975,30 @@ async function importBundle(bundle) {
       'Built ' + components.created + ' component ' + (components.created === 1 ? 'set' : 'sets') +
       ' on the "' + components.page + '" page' + (components.skipped > 0 ? ', left ' + components.skipped + ' alone' : '') + '.'
     );
+  }
+
+  // ---- pass 5: the Icons Library page, which needs no variables of its own ----
+  // Off unless the dialog asked for it: thousands of components is not something to do to a file
+  // because a JSON file happened to be in the drop.
+  if (iconsFile && bundle.importIcons === true) {
+    const icons = await importIcons(
+      iconsFile,
+      (name) => byName.get(name),
+      warn,
+      post,
+      bundle.replaceComponents === true,
+      Array.isArray(bundle.iconSets) ? bundle.iconSets : null
+    );
+    if (icons.page) {
+      log.push(
+        'Drew ' + icons.created + ' icon ' + (icons.created === 1 ? 'component' : 'components') +
+        ' on the "' + icons.page + '" page' + (icons.skipped > 0 ? ', skipped ' + icons.skipped : '') + '.'
+      );
+    } else {
+      log.push('No icon set was ticked, so the Icons Library page was left alone.');
+    }
+  } else if (iconsFile) {
+    log.push('Icons were in the bundle but not ticked, so no Icons Library page was built.');
   }
 
   return { log: log, warnings: warnings };

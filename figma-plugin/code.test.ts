@@ -7,6 +7,8 @@ import { buildSyncedLibrary } from '../src/lib/syncedLibrary';
 import { createFigmaExportFiles } from '../src/lib/figmaDtcg';
 import { createStylesExportFile } from '../src/lib/figmaStyles';
 import { createComponentsExportFile } from '../src/lib/figmaComponents';
+import { createIconsExportFile, ICONS_PAGE } from '../src/lib/figmaIcons';
+import { iconCount } from '../src/features/variables/IconLibraryEditor';
 import type { TokenLibrary } from '../src/domain/types';
 
 /**
@@ -146,6 +148,12 @@ function asAlias(value: unknown): StubAlias | null {
     : null;
 }
 
+async function buildBundleWithIcons(library = LIBRARY) {
+  const bundle = buildBundle(library);
+  const icons = await createIconsExportFile(library);
+  return { manifest: bundle.manifest, files: { ...bundle.files, [icons.filename]: icons.data } };
+}
+
 function buildBundle(library = LIBRARY) {
   const files: Record<string, unknown> = {};
   let manifest: unknown = null;
@@ -163,7 +171,10 @@ function buildBundle(library = LIBRARY) {
 function createStub({
   modeLimit = 99,
   missingFonts = false,
-  availableFonts = ['Inter', 'Poppins']
+  // Phosphor is in the default inventory because the bundle now ships an icon-font family:
+  // the ordinary case is a designer who installed it, and the case where they have not is its
+  // own test rather than the baseline every other test has to work around.
+  availableFonts = ['Inter', 'Poppins', 'Phosphor']
 }: { modeLimit?: number; missingFonts?: boolean; availableFonts?: string[] } = {}) {
   let uid = 0;
   const collections: StubCollection[] = [];
@@ -661,6 +672,105 @@ describe('figma-plugin/code.js', () => {
     expect(stub.variables.length).toBeGreaterThan(300);
     const colour = stub.variables.find((candidate) => candidate.name === 'color/neutral/9')!;
     expect(Object.keys(colour.valuesByMode).length).toBeGreaterThan(0);
+  });
+
+  it('names an icon font the file has never had, rather than failing as a bare unloaded font', async () => {
+    // An icon set arrives as a token long before anyone installs the typeface, so the warning has
+    // to say which family to install — not just that some variable was rejected.
+    const stub = createStub({ availableFonts: ['Inter', 'Poppins'] });
+    const { error, done } = await stub.run(buildBundle());
+
+    expect(error).toBeUndefined();
+    expect(done.warnings.join(' ')).toContain('Phosphor');
+    expect(done.warnings.join(' ')).toContain('not installed for this file');
+    // The run still lands everything that does not depend on that family.
+    const colour = stub.variables.find((candidate) => candidate.name === 'color/neutral/9')!;
+    expect(Object.keys(colour.valuesByMode).length).toBeGreaterThan(0);
+  });
+
+  it('builds the Icons Library page only for the sets the dialog ticked', async () => {
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    const { error, done } = await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    expect(error).toBeUndefined();
+    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library')!;
+    expect(page).toBeDefined();
+
+    const frames = page.children.filter((child) => child.type === 'FRAME');
+    expect(frames.map((frame) => frame.name)).toEqual(['Phosphor — Phosphor']);
+
+    const components = frames[0].children.filter((child) => child.type === 'COMPONENT');
+    expect(components).toHaveLength(iconCount('phosphor'));
+    // The slash is what gives the assets panel its folders.
+    expect(components.map((component) => component.name)).toContain('Phosphor/house');
+    expect(done.log.join(' ')).toContain('on the "Icons Library" page');
+  });
+
+  it('lands on the same page name the studio declares, even without one in the file', async () => {
+    // The plugin carries its own fallback for a hand-made bundle, and the studio carries the
+    // constant. Two declarations of one page name is exactly the pair that drifts.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    const withoutPageName = { ...(bundle.files['icons.json'] as Record<string, unknown>) };
+    delete withoutPageName.page;
+
+    const { error } = await stub.run({
+      manifest: null,
+      files: { 'icons.json': withoutPageName },
+      importIcons: true,
+      iconSets: ['phosphor']
+    });
+
+    expect(error).toBeUndefined();
+    expect(stub.pages.map((candidate) => candidate.name)).toContain(ICONS_PAGE);
+  });
+
+  it('leaves the file alone when the icons switch is off', async () => {
+    // Thousands of components is not something to do to a file because a JSON file was in the drop.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    const { error, done } = await stub.run(bundle);
+
+    expect(error).toBeUndefined();
+    expect(stub.pages.some((candidate) => candidate.name === 'Icons Library')).toBe(false);
+    expect(done.log.join(' ')).toContain('not ticked');
+  });
+
+  it('builds the Icons Library from icons.json alone, touching no variables', async () => {
+    // The run a designer makes when they skipped the icon set the first time round.
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    const { error, done } = await stub.run({
+      manifest: null,
+      files: { 'icons.json': bundle.files['icons.json'] },
+      importIcons: true,
+      iconSets: ['phosphor']
+    });
+
+    expect(error).toBeUndefined();
+    expect(stub.pages.some((candidate) => candidate.name === 'Icons Library')).toBe(true);
+    expect(stub.variables).toHaveLength(0);
+    expect(done.log.join(' ')).toContain('on the "Icons Library" page');
+  });
+
+  it('carries both sets so an unadopted one can still be built later', async () => {
+    const bundle = await buildBundleWithIcons();
+    const icons = bundle.files['icons.json'] as { sets: Array<{ id: string; selected: boolean }> };
+    expect(icons.sets.map((set) => set.id)).toEqual(['phosphor', 'lucide']);
+    expect(icons.sets.map((set) => set.selected)).toEqual([true, false]);
+  });
+
+  it('skips an icon set whose font is not installed, naming what to install', async () => {
+    // Tofu on 1,530 components is worse than an empty page and a sentence saying why.
+    const stub = createStub({ availableFonts: ['Inter', 'Poppins'] });
+    const bundle = await buildBundleWithIcons();
+    const { error, done } = await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    expect(error).toBeUndefined();
+    expect(done.warnings.join(' ')).toContain('@phosphor-icons/web@2.1.2');
+    const page = stub.pages.find((candidate) => candidate.name === 'Icons Library');
+    expect(page ? page.children.filter((child) => child.type === 'FRAME') : []).toHaveLength(0);
   });
 
   it('applies the rest of a text style when the font is missing, and says so', async () => {

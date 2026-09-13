@@ -1,0 +1,326 @@
+import { useEffect } from 'react';
+import type { DesignVariable, TokenLibrary } from '../../domain/types';
+import type { AppCopy } from '../../i18n';
+import { findCollection } from '../../lib/derive';
+
+/**
+ * The icon sets the system ships with, held the way the typeface is: a Scale primitive per chosen
+ * set, with the Semantic role `icon-family/default` aliasing the first of them.
+ *
+ * Both shipped sets are *icon fonts*, not SVG bundles, which is what lets a Figma variable carry
+ * them at all — an icon font is a font family, so each token is a STRING scoped to FONT_FAMILY and
+ * behaves like every other typeface token in the library. Phosphor splits its weights into
+ * separate families, so the weight is part of the resolved family name rather than a second token.
+ *
+ * The selection is a list, and an empty list is a real answer: a library with no icon set yet is
+ * the state every file starts in, and nothing downstream may assume an icon token exists.
+ */
+
+/** Primitive name for one set. The selection is the set of these that exist. */
+export function iconFamilyVariable(setId: string): string {
+  return `icon-family/${setId}`;
+}
+
+/** The role every consumer reads. Present only while at least one set is chosen. */
+export const ICON_FAMILY_ROLE = 'icon-family/default';
+
+export interface IconWeight {
+  id: string;
+  label: string;
+  /** The font family this weight actually registers, which is what the token stores. */
+  family: string;
+  /** The class the web font expects alongside the per-icon class. */
+  className: string;
+}
+
+export interface IconSet {
+  id: string;
+  name: string;
+  package: string;
+  version: string;
+  license: string;
+  repository: string;
+  /**
+   * Stated here rather than counted from the catalogue, because the catalogue is 100KB of glyph
+   * data that only the export needs. A test holds this number to what the catalogue actually has.
+   */
+  iconCount: number;
+  weights: IconWeight[];
+  /**
+   * Named rather than positional: the weights are listed light-to-heavy so the dropdown reads
+   * the way the set does, which puts Thin first — not the weight anything should fall back to.
+   */
+  defaultWeight: string;
+  /** Stylesheet that registers the font, used for the preview in this panel. */
+  stylesheet: (weight: IconWeight) => string;
+  /** Per-icon class, given an icon name in the set's own spelling. */
+  iconClass: (weight: IconWeight, icon: string) => string;
+  /** A handful of icons that exist in this set, for the preview row. */
+  sample: string[];
+}
+
+/**
+ * Versions are pinned rather than floating: the token records a font family, and a set that
+ * renames or re-maps a glyph between minor versions would silently change what a component shows.
+ * `scripts/build-icon-catalog.mjs` pins the same versions, and a test holds the two together.
+ */
+export const ICON_SETS: IconSet[] = [
+  {
+    id: 'phosphor',
+    name: 'Phosphor',
+    package: '@phosphor-icons/web',
+    version: '2.1.2',
+    license: 'MIT',
+    repository: 'https://github.com/phosphor-icons/homepage',
+    iconCount: 1530,
+    weights: [
+      { id: 'thin', label: 'Thin', family: 'Phosphor-Thin', className: 'ph-thin' },
+      { id: 'light', label: 'Light', family: 'Phosphor-Light', className: 'ph-light' },
+      { id: 'regular', label: 'Regular', family: 'Phosphor', className: 'ph' },
+      { id: 'bold', label: 'Bold', family: 'Phosphor-Bold', className: 'ph-bold' },
+      { id: 'fill', label: 'Fill', family: 'Phosphor-Fill', className: 'ph-fill' },
+      { id: 'duotone', label: 'Duotone', family: 'Phosphor-Duotone', className: 'ph-duotone' }
+    ],
+    defaultWeight: 'regular',
+    stylesheet: (weight) => `https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/${weight.id}/style.css`,
+    iconClass: (weight, icon) => `${weight.className} ph-${icon}`,
+    sample: ['house', 'magnifying-glass', 'user', 'gear', 'bell', 'check-circle', 'trash', 'arrow-right']
+  },
+  {
+    id: 'lucide',
+    name: 'Lucide',
+    package: 'lucide-static',
+    version: '1.45.0',
+    license: 'ISC',
+    repository: 'https://github.com/lucide-icons/lucide',
+    iconCount: 2098,
+    // Lucide draws one stroke-based style, so its weight axis has a single value. Keeping the
+    // shape means the panel needs no special case for a set with one weight.
+    weights: [{ id: 'regular', label: 'Regular', family: 'lucide', className: '' }],
+    defaultWeight: 'regular',
+    stylesheet: () => 'https://cdn.jsdelivr.net/npm/lucide-static@1.45.0/font/lucide.css',
+    iconClass: (_weight, icon) => `icon-${icon}`,
+    sample: ['house', 'search', 'user', 'settings', 'bell', 'circle-check', 'trash-2', 'arrow-right']
+  }
+];
+
+interface CatalogueSet {
+  version: string;
+  source: string;
+  icons: Record<string, string>;
+}
+
+/**
+ * The glyph catalogue, fetched only when something actually needs the codepoints.
+ *
+ * It is 100KB of name-to-codepoint pairs, and the only thing that reads it is the export. Loading
+ * it eagerly put all of that in the first chunk a designer downloads to look at a colour ramp, so
+ * it is a dynamic import and the panel makes do with the counts stated on the sets above.
+ */
+let cataloguePromise: Promise<Record<string, CatalogueSet>> | undefined;
+
+export async function loadIconCatalogue(): Promise<Record<string, CatalogueSet>> {
+  cataloguePromise ??= import('../../domain/iconCatalog.json').then(
+    (module) => module.default.sets as Record<string, CatalogueSet>
+  );
+  return cataloguePromise;
+}
+
+/** Name to codepoint for one set, straight from the font that draws it. */
+export async function loadIconGlyphs(setId: string): Promise<Record<string, string>> {
+  const catalogue = await loadIconCatalogue();
+  return catalogue[setId]?.icons ?? {};
+}
+
+export function iconCount(setId: string): number {
+  return ICON_SETS.find((candidate) => candidate.id === setId)?.iconCount ?? 0;
+}
+
+export interface IconLibraryChoice {
+  set: string;
+  weight: string;
+}
+
+/** Ordered, and allowed to be empty — the first entry is what `icon-family/default` points at. */
+export type IconLibrarySelection = IconLibraryChoice[];
+
+export const DEFAULT_ICON_LIBRARY: IconLibrarySelection = [{ set: 'phosphor', weight: 'regular' }];
+
+export function createInitialIconLibrary(): IconLibrarySelection {
+  return DEFAULT_ICON_LIBRARY.map((choice) => ({ ...choice }));
+}
+
+export function findIconSet(setId: string): IconSet {
+  return ICON_SETS.find((candidate) => candidate.id === setId) ?? ICON_SETS[0];
+}
+
+export function findIconWeight(set: IconSet, weightId: string): IconWeight {
+  const named = set.weights.find((candidate) => candidate.id === weightId);
+  if (named) return named;
+  return set.weights.find((candidate) => candidate.id === set.defaultWeight) ?? set.weights[0];
+}
+
+/** The font family a choice resolves to — the single value its token carries. */
+export function resolveIconFamily(choice: IconLibraryChoice): string {
+  return findIconWeight(findIconSet(choice.set), choice.weight).family;
+}
+
+/**
+ * Reads the selection back out of the library so the control re-opens on what was synced, in the
+ * order it was synced: the Scale collection keeps its variables in insertion order, and the first
+ * chosen set is the one the semantic role points at.
+ */
+export function deriveIconLibrary(library: TokenLibrary): IconLibrarySelection {
+  const scale = findCollection(library, 'SCALE');
+  if (!scale) return [];
+
+  const selection: IconLibrarySelection = [];
+  for (const variable of scale.variables) {
+    const set = ICON_SETS.find((candidate) => iconFamilyVariable(candidate.id) === variable.name);
+    if (!set) continue;
+    const family = variable.valuesByMode.value;
+    if (typeof family !== 'string') continue;
+    const weight = set.weights.find((candidate) => candidate.family === family);
+    selection.push({ set: set.id, weight: (weight ?? findIconWeight(set, set.defaultWeight)).id });
+  }
+  return selection;
+}
+
+export function createIconFamilyVariables(selection: IconLibrarySelection): DesignVariable[] {
+  return selection.map((choice) => {
+    const set = findIconSet(choice.set);
+    const weight = findIconWeight(set, choice.weight);
+    const name = iconFamilyVariable(set.id);
+    const variable: DesignVariable = {
+      id: `scale-icon-family-${set.id}`,
+      name,
+      resolvedType: 'STRING',
+      description: `${set.name} ${weight.label} (${set.package}@${set.version}, ${set.license}), ${iconCount(set.id)} icons.`,
+      scopes: ['FONT_FAMILY'],
+      codeSyntax: [{ platform: 'WEB', value: `var(--${name.replace(/\//g, '-')})` }],
+      valuesByMode: { value: weight.family }
+    };
+    return variable;
+  });
+}
+
+/**
+ * The preview needs the real font, so each chosen set's stylesheet is appended on demand. Links are
+ * kept once added: flipping between sets to compare them should not refetch either one.
+ */
+function useIconFonts(hrefs: string[]): void {
+  const key = hrefs.join('|');
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    for (const href of key.split('|').filter(Boolean)) {
+      if (document.querySelector(`link[data-icon-font="${href}"]`)) continue;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.dataset.iconFont = href;
+      document.head.append(link);
+    }
+  }, [key]);
+}
+
+export function IconLibraryEditor({
+  iconLibrary,
+  onIconLibraryChange,
+  copy
+}: {
+  iconLibrary: IconLibrarySelection;
+  onIconLibraryChange: (selection: IconLibrarySelection) => void;
+  copy: AppCopy;
+}) {
+  const text = copy.variables.iconLibrary;
+  const chosen = new Map(iconLibrary.map((choice) => [choice.set, choice]));
+
+  useIconFonts(
+    iconLibrary.map((choice) => {
+      const set = findIconSet(choice.set);
+      return set.stylesheet(findIconWeight(set, choice.weight));
+    })
+  );
+
+  function toggle(setId: string, on: boolean): void {
+    if (!on) {
+      onIconLibraryChange(iconLibrary.filter((choice) => choice.set !== setId));
+      return;
+    }
+    // Appended, not inserted: the first chosen set is what `icon-family/default` resolves to, and
+    // ticking a second box should not quietly repoint the role.
+    onIconLibraryChange([...iconLibrary, { set: setId, weight: findIconSet(setId).defaultWeight }]);
+  }
+
+  function setWeight(setId: string, weightId: string): void {
+    onIconLibraryChange(iconLibrary.map((choice) => (choice.set === setId ? { ...choice, weight: weightId } : choice)));
+  }
+
+  return (
+    <div className="icon-library-editor">
+      <p>{text.description}</p>
+
+      <div className="icon-library-editor__sets">
+        {ICON_SETS.map((set) => {
+          const choice = chosen.get(set.id);
+          const weight = findIconWeight(set, choice?.weight ?? set.defaultWeight);
+          const isDefault = iconLibrary[0]?.set === set.id;
+
+          return (
+            <div key={set.id} className={`icon-library-set${choice ? ' icon-library-set--on' : ''}`}>
+              <div className="icon-library-set__head">
+                <label className="icon-library-set__toggle">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(choice)}
+                    onChange={(event) => toggle(set.id, event.target.checked)}
+                  />
+                  <span>{set.name}</span>
+                </label>
+                {isDefault ? <span className="icon-library-set__badge">{text.defaultBadge}</span> : null}
+                <label className="icon-library-set__weight">
+                  <span>{text.weightLabel}</span>
+                  <select
+                    value={weight.id}
+                    disabled={!choice || set.weights.length === 1}
+                    onChange={(event) => setWeight(set.id, event.target.value)}
+                  >
+                    {set.weights.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="icon-library-editor__preview" aria-label={`${set.name} — ${text.previewLabel}`}>
+                {set.sample.map((icon) => (
+                  <i key={icon} className={set.iconClass(weight, icon)} title={icon} aria-hidden="true" />
+                ))}
+              </div>
+
+              <p className="icon-library-set__facts">
+                <code>
+                  {set.package}@{set.version}
+                </code>
+                {' · '}
+                {iconCount(set.id)} {text.countLabel}
+                {' · '}
+                {set.license}
+                {choice ? (
+                  <>
+                    {' · '}
+                    <code>{iconFamilyVariable(set.id)}</code> = <code>{weight.family}</code>
+                  </>
+                ) : null}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="icon-library-editor__note">{iconLibrary.length === 0 ? text.emptyNote : text.note}</p>
+    </div>
+  );
+}

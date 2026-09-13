@@ -145,6 +145,18 @@
       Replace existing component sets (detaches their instances)
     </label>
 
+    <!--
+      Icons are opt-in at import time. A set is thousands of components, and the person who should
+      weigh that is the one looking at the file, not whoever exported the bundle.
+    -->
+    <div id="icons" hidden style="color: #5f5f6b">
+      <label class="row" style="gap: 6px">
+        <input id="icons-on" type="checkbox" />
+        Build the Icons Library page
+      </label>
+      <div id="icon-sets" style="margin: 6px 0 0 22px; display: grid; gap: 4px"></div>
+    </div>
+
     <div class="row">
       <button id="run" disabled>Import</button>
       <button id="close" class="ghost" type="button">Close</button>
@@ -186,8 +198,39 @@
         }
         // Variables need a manifest to say which file feeds which mode; styles.json stands alone.
         const canImportVariables = Boolean(bundle.manifest) && names.length > 0;
-        const hasOwnFile = bundle.files['styles.json'] || bundle.files['components.json'];
+        const iconsFile = bundle.files['icons.json'];
+        const hasOwnFile = bundle.files['styles.json'] || bundle.files['components.json'] || iconsFile;
         runButton.disabled = !canImportVariables && !hasOwnFile;
+        renderIconSets(iconsFile);
+      }
+
+      function renderIconSets(iconsFile) {
+        const block = document.getElementById('icons');
+        const list = document.getElementById('icon-sets');
+        const toggle = document.getElementById('icons-on');
+        list.innerHTML = '';
+        block.hidden = !iconsFile;
+        if (!iconsFile) return;
+
+        // A drop of icons.json alone can only mean one thing, so it arrives already ticked.
+        const iconsAreTheWholeDrop = Object.keys(bundle.files).length === 1 && !bundle.manifest;
+        toggle.checked = iconsAreTheWholeDrop;
+
+        for (const set of iconsFile.sets || []) {
+          const row = document.createElement('label');
+          row.className = 'row';
+          row.style.gap = '6px';
+          const box = document.createElement('input');
+          box.type = 'checkbox';
+          box.dataset.iconSet = set.id;
+          // Pre-ticked on what the studio adopted, but still the operator's call.
+          box.checked = set.selected === true;
+          row.appendChild(box);
+          row.appendChild(
+            document.createTextNode(set.name + ' — ' + (set.icons || []).length + ' components, needs the "' + set.family + '" font')
+          );
+          list.appendChild(row);
+        }
       }
 
       function addFile(name, text) {
@@ -248,8 +291,22 @@
         status.innerHTML = '';
         say('Importing…');
         const replaceComponents = document.getElementById('replace').checked;
+        const importIcons = document.getElementById('icons-on').checked;
+        const iconSets = Array.prototype.slice
+          .call(document.querySelectorAll('#icon-sets input[type=checkbox]'))
+          .filter((box) => box.checked)
+          .map((box) => box.dataset.iconSet);
         parent.postMessage(
-          { pluginMessage: { type: 'import', bundle: Object.assign({}, bundle, { replaceComponents: replaceComponents }) } },
+          {
+            pluginMessage: {
+              type: 'import',
+              bundle: Object.assign({}, bundle, {
+                replaceComponents: replaceComponents,
+                importIcons: importIcons,
+                iconSets: iconSets
+              })
+            }
+          },
           '*'
         );
       });

@@ -17,7 +17,8 @@ The plugin now lives under `Plugins → Development → Hertls Design Import` in
    You get `manifest.json`, one file per collection/mode, `styles.json` and `components.json` — keep them together.
 2. Open the target Figma file, run the plugin, and drop all of those files onto the drop zone
    (or use `choose files` and multi-select them). `manifest.json` must be among them: it is what
-   declares the collections, their modes, and which file feeds which mode.
+   declares the collections, their modes, and which file feeds which mode — unless you are running
+   one of the standalone imports below, which need no manifest at all.
 3. Press **Import**.
 4. Publish the library in Figma if other files consume it — the plugin creates variables, it does not publish.
 
@@ -44,20 +45,27 @@ Right-panel styles, from `styles.json`:
 Styles can also be imported on their own: drop just `styles.json` and the bindings resolve against the
 variables already in the file.
 
-Components, from `components.json`, onto a page named **Components** (created if absent — the Cover page
-is never touched):
+Icons, from `icons.json`, onto a page named **Icons Library** (created if absent) — **only when the
+import dialog asks for it**:
 
-- One component set per spec, with the variant matrix already expanded: Button 36, Input 12, Card 4
-- Variant axes are the props Ant Design Vue actually exposes — `type`, `size`, `disabled`, `status`
-- Per-instance content is a component property instead of a variant, so a label or an icon toggle does
-  not multiply the matrix: Button carries `Label` (text) and `Icon` (boolean)
-- Hover and pressed are deliberately not variant axes. They are interaction states, not props, and the
-  Spec Gate's review checklist rejects modelling them as variants
-- Every fill, stroke, radius, padding, gap, height and font size binds a Component-tier variable — the
-  components carry no hardcoded colour or measurement
+- The dialog shows a *Build the Icons Library page* switch and a checkbox per set, each labelled
+  with how many components it would create and which font it needs. Nothing is built unless the
+  switch is on, because a set is thousands of components and the person who should weigh that is
+  the one looking at the file
+- The boxes arrive pre-ticked on what the studio adopted, but every export carries *both* sets, so
+  a set nobody picked can still be built later without going back to the studio
+- One component per glyph, named `Phosphor/house` — the slash is what gives the Figma assets panel
+  its folders, so a set arrives as one browsable group rather than 1,530 loose components
+- Each component is a 24px box holding a text node set in the icon font, so the glyph is real type
+  rather than an outline: recolouring it is a fill change, and its fill binds `color/content/primary`
+  when that variable is in the file
+- **The font has to be installed locally.** Without it the set is skipped and the warning names the
+  package to install, rather than filling a page with tofu
 
-**Regenerating replaces a set, and replacing a component set in Figma detaches its instances.** So an
-existing set is left alone and reported, unless you tick *Replace existing component sets*.
+`icons.json` is also a complete run on its own: drop just that one file — the switch ticks itself,
+since an icons-only drop can only mean one thing — and the page is built without a single variable
+being touched. That is the ordinary case rather than the exception: the icon set is usually chosen
+after the system is already in Figma, which is what **Download icons only** in the studio is for.
 
 ### What styles cannot carry
 

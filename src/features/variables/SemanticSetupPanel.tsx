@@ -3,6 +3,12 @@ import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollecti
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import {
+  findIconSet,
+  ICON_FAMILY_ROLE,
+  iconFamilyVariable,
+  type IconLibrarySelection
+} from './IconLibraryEditor';
 
 interface SemanticTokenDefinition {
   name: string;
@@ -568,6 +574,33 @@ export const SEMANTIC_TYPEFACE_DEFINITIONS = [
   }
 ];
 
+/**
+ * The icon role, which exists only while a set is chosen.
+ *
+ * It cannot live in the static list above: with no set chosen there is no Scale primitive to point
+ * at, and a role aliasing a variable that was never created is a dangling alias the Spec Gate is
+ * right to reject.
+ */
+export function createIconRoleVariables(selection: IconLibrarySelection): DesignVariable[] {
+  const first = selection[0];
+  if (!first) return [];
+
+  const set = findIconSet(first.set);
+  return [
+    {
+      id: toVariableId(ICON_FAMILY_ROLE),
+      name: ICON_FAMILY_ROLE,
+      resolvedType: 'STRING',
+      description: `The default icon set, as the font family its glyphs live in. Currently ${set.name}.`,
+      scopes: ['FONT_FAMILY'],
+      codeSyntax: [{ platform: 'WEB', value: toCssVariable(ICON_FAMILY_ROLE) }],
+      valuesByMode: Object.fromEntries(
+        SEMANTIC_MODES.map((mode) => [mode.id, createAliasValue('Scale', iconFamilyVariable(set.id))])
+      )
+    }
+  ];
+}
+
 export function createTypefaceVariables(): DesignVariable[] {
   return SEMANTIC_TYPEFACE_DEFINITIONS.map((definition) => ({
     id: toVariableId(definition.name),
@@ -619,6 +652,18 @@ export function upsertSemanticVariables(library: TokenLibrary, incoming: DesignV
   const merged = existing.map((variable) => incomingByName.get(variable.name) ?? variable);
   const added = incoming.filter((variable) => !existingNames.has(variable.name));
   return [...merged, ...added];
+}
+
+/**
+ * Puts the Semantic layer in step with the icon selection — including when the selection is empty.
+ *
+ * Upserting alone would be wrong here: deselecting every set has to *remove* the role, or the
+ * library keeps an alias pointing at a Scale primitive the same sync just deleted.
+ */
+export function applyIconRole(library: TokenLibrary, selection: IconLibrarySelection): TokenLibrary {
+  const existing = library.variables.collections.find((collection) => collection.role === 'SEMANTIC')?.variables ?? [];
+  const without = existing.filter((variable) => variable.name !== ICON_FAMILY_ROLE);
+  return updateSemanticCollection(library, [...without, ...createIconRoleVariables(selection)]);
 }
 
 export function updateSemanticCollection(library: TokenLibrary, variables: DesignVariable[]): TokenLibrary {

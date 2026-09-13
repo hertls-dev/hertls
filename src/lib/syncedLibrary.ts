@@ -2,6 +2,11 @@ import type { TokenLibrary } from '../domain/types';
 import { createInitialSystemColors, type SystemColorInput } from '../features/variables/ColorRampGenerator';
 import { createInitialPrimitiveGroups } from '../features/variables/PrimitiveValueEditor';
 import { createFontFamilyVariable, createInitialFontFamily } from '../features/variables/FontFamilyEditor';
+import {
+  createIconFamilyVariables,
+  createInitialIconLibrary,
+  type IconLibrarySelection
+} from '../features/variables/IconLibraryEditor';
 import { applyGlobalFont } from './globalFont';
 import {
   createColorVariables,
@@ -10,6 +15,7 @@ import {
   updateThemeCollection
 } from '../features/variables/PrimitiveSetupPanel';
 import {
+  applyIconRole,
   createInitialAliasMap,
   createSemanticVariables,
   createTypefaceVariables,
@@ -24,19 +30,21 @@ import { createComponentVariables, createInitialComponentMap, updateComponentCol
  * Theme -> Scale -> Brand -> Semantic -> Component. Used for exports and tests that need
  * the full token set rather than the small starter fixture.
  *
- * `colors` and `fontFamily` exist so a caller can swap a base hue or the typeface and still get a
- * library built by this same chain — a second hand-rolled copy of the order would drift the moment
- * a layer is added to this one.
+ * `colors`, `fontFamily` and `iconLibrary` exist so a caller can swap a base hue, the typeface or
+ * the icon set and still get a library built by this same chain — a second hand-rolled copy of the
+ * order would drift the moment a layer is added to this one.
  */
 export function buildSyncedLibrary(
   library: TokenLibrary,
   colors: SystemColorInput[] = createInitialSystemColors(),
-  fontFamily: string = createInitialFontFamily()
+  fontFamily: string = createInitialFontFamily(),
+  iconLibrary: IconLibrarySelection = createInitialIconLibrary()
 ): TokenLibrary {
   const withTheme = updateThemeCollection(library, createColorVariables(colors));
   const withScale = updateScaleCollection(withTheme, [
     ...createNumberVariables(createInitialPrimitiveGroups()),
-    createFontFamilyVariable(fontFamily)
+    createFontFamilyVariable(fontFamily),
+    ...createIconFamilyVariables(iconLibrary)
   ]);
   // Brand is built before Semantic: the brand-carrying semantic roles alias it, so creating
   // Semantic first would leave those aliases pointing at a collection that does not exist yet.
@@ -48,7 +56,10 @@ export function buildSyncedLibrary(
     ...createSpacingVariables(createInitialOverrides()),
     ...createTypefaceVariables()
   ]);
-  const withComponent = updateComponentCollection(withSemantic, createComponentVariables(createInitialComponentMap()));
+  // The icon role is applied after the semantic roles exist, and separately from them, because an
+  // empty selection has to take the role back out rather than leave it aliasing nothing.
+  const withIcons = applyIconRole(withSemantic, iconLibrary);
+  const withComponent = updateComponentCollection(withIcons, createComponentVariables(createInitialComponentMap()));
   // Last, because it reads the text styles rather than the variable collections.
   return applyGlobalFont(withComponent, fontFamily);
 }
