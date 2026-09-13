@@ -685,6 +685,25 @@ function variantName(variant, axes) {
   return axes.map((axis) => axis.name + '=' + variant[axis.name]).join(', ');
 }
 
+/**
+ * A node's name, or `''` when the node is no longer in the document.
+ *
+ * `figma.root.children` and `findAll` can hand back a node that has since been removed — a page a
+ * collaborator deleted, a component a previous run replaced — and reading anything but `removed`
+ * on one of those throws `in get_name: The node with id "89:11552" does not exist`. That threw out
+ * of a page lookup and took the whole import with it, before a single component was built. A stale
+ * node is not an error: it is a node that is not there, which is exactly what a name nothing
+ * matches says.
+ */
+function nameOf(node) {
+  try {
+    if (!node || node.removed) return '';
+    return node.name;
+  } catch (error) {
+    return '';
+  }
+}
+
 /** The page name the studio declares; the plugin's own fallback, kept in step by a test. */
 const ICONS_PAGE_DEFAULT = 'Icons Library';
 
@@ -705,10 +724,10 @@ function categorySeparator(category) {
  */
 async function orderPages(names) {
   for (const name of names) {
-    const page = figma.root.children.find((candidate) => candidate.name === name);
+    const page = figma.root.children.find((candidate) => nameOf(candidate) === name);
     if (page) figma.root.appendChild(page);
   }
-  const icons = figma.root.children.find((candidate) => candidate.name === ICONS_PAGE_DEFAULT);
+  const icons = figma.root.children.find((candidate) => nameOf(candidate) === ICONS_PAGE_DEFAULT);
   if (icons) figma.root.appendChild(icons);
 }
 
@@ -724,8 +743,10 @@ async function orderPages(names) {
  * that is already there.
  */
 function indexComponent(index, component) {
+  const own = nameOf(component);
+  if (own === '') return;
   const parent = component.parent;
-  const key = parent && parent.type === 'COMPONENT_SET' ? parent.name + '/' + component.name : component.name;
+  const key = parent && parent.type === 'COMPONENT_SET' ? nameOf(parent) + '/' + own : own;
   index.set(key, component);
   index.namespaces.add(key.split('/')[0]);
 }
@@ -745,7 +766,7 @@ async function indexInstantiable(pageNames) {
   const index = new Map();
   index.namespaces = new Set();
   for (const name of pageNames) {
-    const page = figma.root.children.find((candidate) => candidate.name === name);
+    const page = figma.root.children.find((candidate) => nameOf(candidate) === name);
     if (!page) continue;
     await page.loadAsync();
     const components = page.findAllWithCriteria
@@ -758,7 +779,7 @@ async function indexInstantiable(pageNames) {
 
 async function findOrCreatePage(name) {
   for (const page of figma.root.children) {
-    if (page.name === name) {
+    if (nameOf(page) === name) {
       await page.loadAsync();
       return page;
     }
@@ -809,7 +830,7 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
       ? page.findChildren((child) => child.type === 'COMPONENT_SET')
       : [];
     let cursorY = 0;
-    const already = existingSets.find((candidate) => candidate.name === set.name);
+    const already = existingSets.find((candidate) => nameOf(candidate) === set.name);
     if (already && !replaceExisting) {
       warn('"' + set.name + '" is already on the ' + page.name + ' page and was left alone. Tick "replace existing components" to regenerate it.');
       skipped += 1;
@@ -1050,7 +1071,7 @@ async function importIcons(file, resolveVariable, warn, post, replaceExisting, w
 
     for (const size of ICON_SIZES) {
       const frameName = set.name + ' · ' + size.label + ' — ' + set.family;
-      const already = existingFrames.find((candidate) => candidate.name === frameName);
+      const already = existingFrames.find((candidate) => nameOf(candidate) === frameName);
       if (already && !replaceExisting) {
         warn('"' + frameName + '" is already on the ' + page.name + ' page and was left alone. Tick "replace existing components" to rebuild it.');
         skipped += total;

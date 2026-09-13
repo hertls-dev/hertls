@@ -135,6 +135,7 @@ interface StubNode {
   componentPropertyReferences?: Record<string, string>;
   componentProperties?: Record<string, { type: string; defaultValue: string | boolean }>;
   boundFields: Record<string, string>;
+  removed: boolean;
   appendChild(child: StubNode): void;
   remove(): void;
   resize(width: number, height: number): void;
@@ -253,6 +254,7 @@ function createStub({
       strokeWeight: 1,
       dashPattern: [],
       boundFields: {},
+      removed: false,
       appendChild(child: StubNode) {
         if (child.parent) child.parent.children = child.parent.children.filter((candidate) => candidate !== child);
         child.parent = this;
@@ -261,6 +263,7 @@ function createStub({
       remove() {
         if (this.parent) this.parent.children = this.parent.children.filter((candidate) => candidate !== this);
         this.parent = null;
+        this.removed = true;
       },
       resize(width: number, height: number) {
         this.width = width;
@@ -419,6 +422,21 @@ function createStub({
           throw new Error(`unloaded font "${node.fontName.family} ${node.fontName.style}"`);
         }
         (node as unknown as { _c?: string })._c = value;
+      }
+    });
+
+    // Real Figma throws on every property but `removed` once a node is gone, and a removed page
+    // can still be sitting in `figma.root.children` — which is how a page lookup came to throw
+    // `in get_name: The node with id "…" does not exist` and take a whole import with it.
+    let nodeName = name;
+    Object.defineProperty(node, 'name', {
+      enumerable: true,
+      get() {
+        if (node.removed) throw new Error(`in get_name: The node with id "${node.id}" does not exist`);
+        return nodeName;
+      },
+      set(value: string) {
+        nodeName = value;
       }
     });
 
@@ -1115,6 +1133,25 @@ describe('figma-plugin/code.js', () => {
 
     // Figma has no page groups, so an empty page named like a heading is what divides the list.
     expect(stub.pages.map((page) => page.name)).toEqual(["Cover", "—— General ——", "Button", "Typography", "—— Layout ——", "Divider", "—— Navigation ——", "Menu", "Dropdown", "PageHeader", "Anchor", "Pagination", "Steps", "Breadcrumb", "—— Data Entry ——", "Input", "Switch", "Checkbox", "Radio", "Form", "Transfer", "Cascader", "TreeSelect", "DatePicker", "TimePicker", "Upload", "Rate", "Select", "Slider", "InputNumber", "—— Data Display ——", "Card", "Tag", "Table", "Calendar", "Carousel", "Image", "QRCode", "Tour", "Tree", "Descriptions", "Popover", "Empty", "Statistic", "Timeline", "Collapse", "Segmented", "Tabs", "Tooltip", "Avatar", "List", "Comment", "Badge", "—— Feedback ——", "Modal", "Drawer", "Popconfirm", "Result", "Message", "Notification", "Skeleton", "Spin", "Progress", "Alert", "—— Other ——", "FloatButton"]);
+  });
+
+  it('walks past a page that has been deleted out from under it', async () => {
+    // A removed node stays in `figma.root.children`, and reading its name throws
+    // `in get_name: The node with id "89:11552" does not exist`. That threw out of the page
+    // lookup and ended the import after the styles, with not one component built.
+    const stub = createStub();
+    await stub.run(buildBundle());
+    const tag = stub.pages.find((page) => page.name === 'Tag');
+    expect(tag).toBeDefined();
+    tag?.remove();
+
+    const { error, done } = await stub.run({ ...buildBundle(), replaceComponents: true });
+
+    expect(error).toBeUndefined();
+    expect(done.log.join(' ')).toContain('Built 58 component sets');
+    // The stale one is still in the list; what matters is that a live page took its place.
+    const live = stub.pages.filter((page) => !page.removed && page.name === 'Tag');
+    expect(live).toHaveLength(1);
   });
 
   it('puts exactly one component set on each component page', async () => {

@@ -158,6 +158,9 @@ a single value change rather than a failed import.
 
 - **Mode count is a plan limit.** Starter allows 1 mode per collection, Professional 4. Theme needs 2 and
   Semantic needs 3, so a Starter file will stop with an explicit error naming the mode it could not add.
+- **A deleted page can still be in the list.** Figma keeps handing a removed node back from
+  `figma.root.children`, and reading anything but `removed` on one throws. A page the import does
+  not find under a name it is looking for is simply a page it creates.
 - **Desktop only.** `Import plugin from manifest…` does not exist in the browser.
 - The plugin makes no network calls; `networkAccess` is `none`.
 
