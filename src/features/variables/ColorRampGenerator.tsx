@@ -14,6 +14,38 @@ import {
 } from '../../lib/colorRamp';
 import type { ColorRampStep } from '../../lib/colorRamp';
 import {
+  deriveSystemColorSeeds,
+  type GeneratedSystemSeeds,
+  isAchromaticSeed,
+  type ColorGenerationStrategy
+} from '../../lib/systemColorSeed';
+
+/** The series a chart palette publishes. One ramp each, one semantic role each. */
+export const CHART_SERIES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+
+/**
+ * Role labels, with the chart series numbered rather than listed.
+ *
+ * Eight chart roles would otherwise need eight copy entries in each language saying the same
+ * thing with a different digit — and a `roles[id]` lookup that quietly returns undefined for
+ * every one of them, which is what a `keyof` cast was hiding here.
+ */
+function chartSeriesIndex(roleId: string): number | null {
+  const match = /^chart-(\d+)$/.exec(roleId);
+  return match ? Number(match[1]) : null;
+}
+
+export function roleLabel(copy: AppCopy, roleId: string): string {
+  const series = chartSeriesIndex(roleId);
+  if (series !== null) return copy.variables.ramp.chartSeries.replace('{n}', String(series));
+  return copy.variables.ramp.roles[roleId as keyof typeof copy.variables.ramp.roles] ?? roleId;
+}
+
+export function roleUsage(copy: AppCopy, roleId: string): string {
+  if (chartSeriesIndex(roleId) !== null) return copy.variables.ramp.roleUsage.chart;
+  return copy.variables.ramp.roleUsage[roleId as keyof typeof copy.variables.ramp.roleUsage] ?? '';
+}
+import {
   formatOklch,
   isOutOfSrgbGamut,
   parseColorInput,
@@ -127,12 +159,73 @@ export const SYSTEM_COLOR_ROLES = [
     priority: 'optional',
     semanticTargets: ['color/brand/secondary/*']
   },
+  /**
+   * Eight categorical series, not three shades of one hue.
+   *
+   * The previous model pointed `series-1/2/3` at steps 9, 7 and 5 of a single ramp — a
+   * sequential palette wearing a categorical label. Three shades of the same blue tell a reader
+   * that the series are ordered and related, which for a bar chart of unrelated categories is
+   * simply wrong, and the three become indistinguishable the moment the chart is small.
+   *
+   * The defaults below are what the seed engine produces from the default primary, so a
+   * library that is never generated still ships a coherent set rather than eight hand-picked
+   * approximations.
+   */
   {
-    id: 'chart',
+    id: 'chart-1',
     name: 'color/chart-1',
-    base: '#89B4FA',
+    base: '#7BA5E9',
     priority: 'optional',
-    semanticTargets: ['color/chart/series-1', 'color/chart/series-2', 'color/chart/series-3']
+    semanticTargets: ['color/chart/series-1']
+  },
+  {
+    id: 'chart-2',
+    name: 'color/chart-2',
+    base: '#F19B81',
+    priority: 'optional',
+    semanticTargets: ['color/chart/series-2']
+  },
+  {
+    id: 'chart-3',
+    name: 'color/chart-3',
+    base: '#3AAE94',
+    priority: 'optional',
+    semanticTargets: ['color/chart/series-3']
+  },
+  {
+    id: 'chart-4',
+    name: 'color/chart-4',
+    base: '#D6A9F1',
+    priority: 'optional',
+    semanticTargets: ['color/chart/series-4']
+  },
+  {
+    id: 'chart-5',
+    name: 'color/chart-5',
+    base: '#C6A853',
+    priority: 'optional',
+    semanticTargets: ['color/chart/series-5']
+  },
+  {
+    id: 'chart-6',
+    name: 'color/chart-6',
+    base: '#61C5EE',
+    priority: 'optional',
+    semanticTargets: ['color/chart/series-6']
+  },
+  {
+    id: 'chart-7',
+    name: 'color/chart-7',
+    base: '#D88095',
+    priority: 'optional',
+    semanticTargets: ['color/chart/series-7']
+  },
+  {
+    id: 'chart-8',
+    name: 'color/chart-8',
+    base: '#87C382',
+    priority: 'optional',
+    semanticTargets: ['color/chart/series-8']
   }
 ] as const;
 
@@ -145,6 +238,35 @@ export interface SystemColorInput {
   base: string;
   priority: SystemColorPriority;
   semanticTargets: string[];
+}
+
+/** Which generated seed drives which role. Chart series take one seed each, in order. */
+const SEED_FOR_ROLE: Record<string, (seeds: NonNullable<ReturnType<typeof deriveSystemColorSeeds>>) => string> = {
+  neutral: (seeds) => seeds.neutral,
+  primary: (seeds) => seeds.primary,
+  danger: (seeds) => seeds.danger,
+  success: (seeds) => seeds.success,
+  warning: (seeds) => seeds.warning,
+  info: (seeds) => seeds.info,
+  accent: (seeds) => seeds.accent,
+  secondary: (seeds) => seeds.secondary,
+  ...Object.fromEntries(
+    CHART_SERIES.map((series) => [`chart-${series}`, (seeds: GeneratedSystemSeeds) => seeds.charts[series - 1]])
+  )
+};
+
+/**
+ * Overwrite every role a generated system covers, and leave anything it does not alone. A role
+ * the engine has no opinion about keeps whatever the designer put there.
+ */
+export function applyGeneratedSeeds(colors: SystemColorInput[], primaryHex: string, strategy: ColorGenerationStrategy): SystemColorInput[] | null {
+  const seeds = deriveSystemColorSeeds(primaryHex, { strategy });
+  if (!seeds) return null;
+
+  return colors.map((color) => {
+    const pick = SEED_FOR_ROLE[color.id];
+    return pick ? { ...color, base: pick(seeds) } : color;
+  });
 }
 
 export function createInitialSystemColors(): SystemColorInput[] {
@@ -172,6 +294,34 @@ export function ColorRampGenerator({
   copy: AppCopy;
 }) {
   const [copied, setCopied] = useState(false);
+  /**
+   * Editor state, not token state. Which mode the designer is working in and which strategy
+   * they picked describe how the values were arrived at, not what they are, so none of it is
+   * written into Theme.
+   */
+  const [mode, setMode] = useState<'generated' | 'manual'>('generated');
+  const [primarySeed, setPrimarySeed] = useState(
+    () => colors.find((color) => color.id === 'primary')?.base ?? '#381E72'
+  );
+  const [strategy, setStrategy] = useState<ColorGenerationStrategy>('balanced');
+  const [generatedAt, setGeneratedAt] = useState(0);
+
+  const seedPreview = useMemo(() => deriveSystemColorSeeds(primarySeed, { strategy }), [primarySeed, strategy]);
+
+  /**
+   * Generating is a button, never a side effect of typing.
+   *
+   * Making the primary field overwrite the other roles as it changed would be one keystroke
+   * away from destroying an afternoon of hand-tuning, and there is no undo here. So the seed
+   * is previewed live and applied only when asked.
+   */
+  function generateSystem(): void {
+    const next = applyGeneratedSeeds(colors, primarySeed, strategy);
+    if (!next) return;
+    onColorsChange(next);
+    setGeneratedAt(Date.now());
+    window.setTimeout(() => setGeneratedAt(0), 1600);
+  }
 
   /**
    * Both themes, the on-colour and the alpha companion — the same four things
@@ -212,7 +362,7 @@ export function ColorRampGenerator({
         generated.map((color) => ({
           role: color.id,
           priority: color.priority,
-          usage: copy.variables.ramp.roleUsage[color.id as keyof typeof copy.variables.ramp.roleUsage],
+          usage: roleUsage(copy, color.id),
           semanticTargets: color.semanticTargets,
           base: color.base,
           onColor: color.on
@@ -267,15 +417,109 @@ export function ColorRampGenerator({
         </div>
       </div>
 
+      <div className="seed-generator" role="group" aria-labelledby="seed-generator-title">
+        <div className="seed-generator__modes">
+          {(['generated', 'manual'] as const).map((option) => (
+            <label key={option} className="seed-generator__mode">
+              <input
+                type="radio"
+                name="color-generation-mode"
+                checked={mode === option}
+                onChange={() => setMode(option)}
+              />
+              <span>{copy.variables.ramp.generate.modes[option]}</span>
+            </label>
+          ))}
+        </div>
+
+        {mode === 'generated' ? (
+          <div className="seed-generator__body">
+            <h4 id="seed-generator-title">{copy.variables.ramp.generate.title}</h4>
+            <p>{copy.variables.ramp.generate.description}</p>
+
+            <div className="seed-generator__controls">
+              <label>
+                <span>{copy.variables.ramp.generate.primaryLabel}</span>
+                <input
+                  value={primarySeed}
+                  onChange={(event) => setPrimarySeed(event.target.value)}
+                  aria-invalid={seedPreview === null}
+                  aria-describedby="seed-generator-error"
+                />
+              </label>
+
+              <fieldset className="seed-generator__strategy">
+                <legend>{copy.variables.ramp.generate.strategyLabel}</legend>
+                {(['conservative', 'balanced', 'expressive'] as const).map((option) => (
+                  <label key={option}>
+                    <input
+                      type="radio"
+                      name="color-generation-strategy"
+                      checked={strategy === option}
+                      onChange={() => setStrategy(option)}
+                    />
+                    <span>{copy.variables.ramp.generate.strategies[option]}</span>
+                  </label>
+                ))}
+                <small>{copy.variables.ramp.generate.strategyHint}</small>
+              </fieldset>
+
+              <button type="button" onClick={generateSystem} disabled={seedPreview === null}>
+                {generatedAt ? copy.variables.ramp.generate.generated : copy.variables.ramp.generate.action}
+              </button>
+            </div>
+
+            <p className="ramp-error" id="seed-generator-error" role="alert">
+              {seedPreview === null ? copy.variables.ramp.invalidBase : ''}
+            </p>
+
+            {seedPreview ? (
+              <>
+                <div className="seed-preview" aria-label={copy.variables.ramp.generate.preview}>
+                  {(
+                    [
+                      ['neutral', seedPreview.neutral],
+                      ['primary', seedPreview.primary],
+                      ['danger', seedPreview.danger],
+                      ['success', seedPreview.success],
+                      ['warning', seedPreview.warning],
+                      ['info', seedPreview.info],
+                      ['accent', seedPreview.accent],
+                      ['secondary', seedPreview.secondary],
+                      ...CHART_SERIES.map((series) => [`chart-${series}`, seedPreview.charts[series - 1]] as const)
+                    ] as const
+                  ).map(([role, hex]) => (
+                    <div key={role} className="seed-preview__item">
+                      <span style={{ background: hex }} />
+                      <strong>{roleLabel(copy, role)}</strong>
+                      <code>{hex}</code>
+                    </div>
+                  ))}
+                </div>
+                {/* A grey brand has no hue to inherit, and a designer should hear that from the
+                    tool rather than wonder where the violet came from. */}
+                {isAchromaticSeed(primarySeed) ? (
+                  <p className="seed-generator__note">{copy.variables.ramp.generate.achromatic}</p>
+                ) : null}
+                {/* Said where the eight chart swatches are, not only in the README: this is the
+                    moment someone decides a chart is finished. */}
+                <p className="seed-generator__note">{copy.variables.ramp.generate.chartNote}</p>
+                <p className="seed-generator__note">{copy.variables.ramp.generate.overwriteNote}</p>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
       <div className="base-color-list">
         {colors.map((color) => (
           <div key={color.id} className="base-color-row">
             <div className="system-color-role">
-              <strong>{copy.variables.ramp.roles[color.id as keyof typeof copy.variables.ramp.roles]}</strong>
+              <strong>{roleLabel(copy, color.id)}</strong>
               <span className={`system-color-role__badge system-color-role__badge--${color.priority}`}>
                 {copy.variables.ramp.priority[color.priority]}
               </span>
-              <small>{copy.variables.ramp.roleUsage[color.id as keyof typeof copy.variables.ramp.roleUsage]}</small>
+              <small>{roleUsage(copy, color.id)}</small>
             </div>
             <label>
               <span>{copy.variables.ramp.primitiveName}</span>
@@ -303,7 +547,7 @@ export function ColorRampGenerator({
         {generated.map((color) => (
           <article key={color.id} className="ramp-card">
             <div className="ramp-card__title">
-              <strong>{copy.variables.ramp.roles[color.id as keyof typeof copy.variables.ramp.roles]}</strong>
+              <strong>{roleLabel(copy, color.id)}</strong>
               <div className="ramp-card__readout">
                 {color.light ? <code>{color.light[BASE_RAMP_STEP - 1].oklch}</code> : null}
                 <code>{color.light ? color.light[BASE_RAMP_STEP - 1].hex : color.base}</code>

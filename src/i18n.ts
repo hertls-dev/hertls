@@ -110,6 +110,33 @@ export const translations = {
         asHex: 'Show as Hex',
         outOfGamut: 'chroma reduced to fit sRGB',
         themes: 'Light row above, Dark row below — the two scales share every step meaning',
+        generate: {
+          title: 'Generate the system from one brand colour',
+          description:
+            'Most teams decide one colour and pick the other eight by eye. Give the primary and the rest are derived from it: a neutral tinted by the brand, status colours that stay red, green, amber and blue but carry a trace of it, and eight chart hues spaced by the golden angle. Every generated value stays editable below.',
+          modes: {
+            generated: 'Generate from primary',
+            manual: 'Advanced manual setup'
+          },
+          primaryLabel: 'Primary brand colour — Hex or OKLCH',
+          strategyLabel: 'Strategy',
+          strategyHint:
+            'Strategy changes only the derived colours — never the primary. Conservative pulls chroma, accent distance and neutral tint down; expressive pushes them up.',
+          strategies: {
+            conservative: 'Conservative',
+            balanced: 'Balanced',
+            expressive: 'Expressive'
+          },
+          action: 'Generate system',
+          generated: 'Generated',
+          preview: 'Generated seed preview',
+          chartNote:
+            'Eight hues are distinguishable to most readers, not to all — no eight-hue palette survives colour vision deficiency intact. A chart must carry a second channel: direct labels, distinct shapes or stroke patterns, or annotation.',
+          overwriteNote:
+            'Generating overwrites every role below. Nothing changes until you press it, so a hand-tuned palette survives editing the primary.',
+          achromatic:
+            'This brand colour has no usable hue — at that chroma the angle is rounding noise. The primary is kept exactly as typed; everything derived from it falls back to a violet.'
+        },
         onColor: 'Measured on-colour',
         alphaRamp: 'Neutral alpha — shadows and scrims',
         against: {
@@ -137,6 +164,7 @@ export const translations = {
           secondary: 'Secondary brand',
           chart: 'Chart series'
         },
+        chartSeries: 'Chart series {n}',
         roleUsage: {
           neutral: 'Foundation for surfaces, text, icons, borders, overlays, disabled states',
           primary: 'Brand-driving action color for main CTAs, links, selected states, focus rings',
@@ -457,6 +485,29 @@ export const translations = {
         asHex: '切换为 Hex',
         outOfGamut: '已压低彩度以落入 sRGB',
         themes: '上排明色、下排暗色——两条色阶每一档的含义完全相同',
+        generate: {
+          title: '用一个品牌色生成整套系统',
+          description:
+            '多数团队只定得下一个颜色,其余八个靠眼睛挑。给出主色,其余由它推导:带品牌色调的中性色;仍然是红、绿、琥珀、蓝,但带一丝品牌倾向的状态色;以及按黄金角分布的八个图表色相。生成的每个值在下方仍可单独编辑。',
+          modes: {
+            generated: '由主色生成',
+            manual: '高级手动配置'
+          },
+          primaryLabel: '主品牌色——Hex 或 OKLCH',
+          strategyLabel: '策略',
+          strategyHint: '策略只影响推导出的颜色,永远不改主色。Conservative 会压低彩度、缩小 accent 距离、减弱中性色偏色;Expressive 反之。',
+          strategies: {
+            conservative: 'Conservative 克制',
+            balanced: 'Balanced 均衡',
+            expressive: 'Expressive 张扬'
+          },
+          action: '生成系统',
+          generated: '已生成',
+          preview: '生成结果预览',
+          chartNote: '八个色相对多数读者可区分,但不是对所有人——没有任何八色色板能完整扛过色觉障碍。图表必须再带一层区分:直接标注、不同形状、描边样式或注释。',
+          overwriteNote: '生成会覆盖下方所有角色。不按按钮就不会有任何改动,所以手工微调过的色板不会因为改主色而丢失。',
+          achromatic: '该品牌色没有可用的色相——在这个彩度下,色相角只是取整噪声。主色会原样保留;由它推导的颜色改用紫色作为回退色相。'
+        },
         onColor: '实测前景色',
         alphaRamp: '中性透明阶——阴影与遮罩',
         against: {
@@ -484,6 +535,7 @@ export const translations = {
           secondary: '第二品牌色',
           chart: '图表色'
         },
+        chartSeries: '图表色 {n}',
         roleUsage: {
           neutral: '承载表面、文字、图标、边框、遮罩、禁用态，是 UI 系统骨架',
           primary: '承载主 CTA、链接、选中态、焦点环，是品牌与操作的主驱动色',

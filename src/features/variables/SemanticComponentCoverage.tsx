@@ -227,6 +227,11 @@ export const COMPONENT_COVERAGE_GROUPS: CoverageGroup[] = [
         'color/chart/series-1',
         'color/chart/series-2',
         'color/chart/series-3',
+        'color/chart/series-4',
+        'color/chart/series-5',
+        'color/chart/series-6',
+        'color/chart/series-7',
+        'color/chart/series-8',
         'color/shadow/raised',
         'color/shadow/sticky',
         'color/shadow/hairline'

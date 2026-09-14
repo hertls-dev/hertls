@@ -8,7 +8,9 @@ import { validateVariableSpec } from './variableSpecRules';
 /** Bases chosen to break a fixed lightness curve: very light, very dark, and achromatic. */
 const HOSTILE_BASES = [
   '#2AC0EB', '#FFE600', '#B4FF00', '#F2F2F2', '#141414',
-  '#0A1F5C', '#FF2D92', '#808080', '#FFFFFF', '#000000', '#FF7A00'
+  '#0A1F5C', '#FF2D92', '#808080', '#FFFFFF', '#000000', '#FF7A00',
+  // The two gamut corners: a cyan and a magenta sitting at the very edge of what sRGB holds.
+  '#00FFFF', '#FF00FF'
 ];
 
 const THEMES = ['light', 'dark'] as const;

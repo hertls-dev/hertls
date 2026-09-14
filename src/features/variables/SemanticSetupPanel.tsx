@@ -489,6 +489,9 @@ export const SEMANTIC_COLOR_DEFINITIONS: SemanticTokenDefinition[] = [
     scopes: ['EFFECT_COLOR'],
     target: 'color/neutral-alpha/1'
   },
+  // Each series takes step 9 of its own ramp — the solid fill — so the eight are siblings
+  // rather than a ladder. Pointing them at steps 9, 7 and 5 of one ramp, which is what this
+  // did, told a reader the series were ordered and made them merge at small sizes.
   {
     name: 'color/chart/series-1',
     description: 'First data-visualisation series.',
@@ -499,13 +502,43 @@ export const SEMANTIC_COLOR_DEFINITIONS: SemanticTokenDefinition[] = [
     name: 'color/chart/series-2',
     description: 'Second data-visualisation series.',
     scopes: ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR'],
-    target: 'color/chart-1/7'
+    target: 'color/chart-2/9'
   },
   {
     name: 'color/chart/series-3',
     description: 'Third data-visualisation series.',
     scopes: ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR'],
-    target: 'color/chart-1/5'
+    target: 'color/chart-3/9'
+  },
+  {
+    name: 'color/chart/series-4',
+    description: 'Fourth data-visualisation series.',
+    scopes: ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR'],
+    target: 'color/chart-4/9'
+  },
+  {
+    name: 'color/chart/series-5',
+    description: 'Fifth data-visualisation series.',
+    scopes: ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR'],
+    target: 'color/chart-5/9'
+  },
+  {
+    name: 'color/chart/series-6',
+    description: 'Sixth data-visualisation series.',
+    scopes: ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR'],
+    target: 'color/chart-6/9'
+  },
+  {
+    name: 'color/chart/series-7',
+    description: 'Seventh data-visualisation series.',
+    scopes: ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR'],
+    target: 'color/chart-7/9'
+  },
+  {
+    name: 'color/chart/series-8',
+    description: 'Eighth data-visualisation series.',
+    scopes: ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR'],
+    target: 'color/chart-8/9'
   }
 ];
 

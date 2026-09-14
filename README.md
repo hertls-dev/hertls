@@ -112,6 +112,58 @@ token in disagreement.
 
 `src/lib/oklch.ts` is the only place the conversion matrices live.
 
+### One brand colour, nine seeds
+
+The generator asked for nine hexes. Most teams have decided one — the brand colour — and pick the
+other eight by eye, which is where a palette starts to look assembled rather than designed: a red
+that fights the brand, a flat grey neutral beside a warm primary, eight chart colours that are
+really four.
+
+`deriveSystemColorSeeds()` derives the other eight from the one. Two rules hold whatever else
+changes:
+
+- **The primary is returned exactly as it came in.** It is the one colour the designer actually
+  decided, and "improving" it would be the algorithm overruling a brand.
+- **Semantics beat harmony.** Danger is red because danger is red, not because red sat at a
+  pleasing angle from the brand. Each status hue starts at its own anchor — danger 25°, success
+  145°, warning 85°, info whichever of 195°/250° sits further from the brand — and the brand may
+  pull it at most 10° from there. A violet product does not get a violet danger.
+
+The rest follows the brand's own measurements rather than a stock palette: a neutral tinted by the
+brand hue at 8% of its chroma, derived lightness normalised into the band a UI colour can work in
+so a near-black brand does not drag every status colour down with it, and chart hues stepped by the
+golden angle — 137.508°, which never revisits a hue, where an even eighth of the circle puts series
+1 and 2 uncomfortably close.
+
+A brand with no hue (`#808080`, `#000000`, `#FFFFFF`) falls back to a violet for everything derived
+and says so in the UI. At that chroma the hue angle is 8-bit rounding noise, and a palette built on
+it would be built on an accident.
+
+Generating is a button, never a side effect of typing: the field previews live and applies only
+when asked, because one keystroke silently overwriting a hand-tuned palette has no undo here.
+
+Three strategies are one knob table at three settings. `balanced` is the default; `conservative`
+pulls chroma, accent distance and neutral tint down for enterprise and fintech work, `expressive`
+pushes them up. The numbers are a Hertls heuristic, not anything OKLCH implies, and a strategy only
+ever moves the derived colours — never the primary.
+
+`chartHueStep` is identical in all three on purpose: the golden angle is a property of the circle,
+not a matter of taste, and turning it down would put neighbouring series close together — the one
+thing a categorical palette cannot do. Expressive separates its series with chroma instead.
+
+One consequence worth knowing, because it looks like a bug and is not: a louder setting puts the
+accent *further* from the brand, and sRGB may hold less chroma at the hue it lands on than at the
+nearer one. For a saturated brand, `expressive` can therefore produce a **less** saturated accent
+than `conservative`. The dial raises what is asked for; the gamut has the last word.
+
+### Chart series are categorical
+
+Eight ramps, `color/chart-1` to `color/chart-8`, one semantic role each pointing at that ramp's own
+step 9. The previous model pointed `series-1/2/3` at steps 9, 7 and 5 of a *single* ramp — a
+sequential palette wearing a categorical label. Three shades of the same blue tell a reader the
+series are ordered and related, which for unrelated categories is simply wrong, and they merge the
+moment the chart is small.
+
 ### The twelve steps
 
 Both scales are generated from the same base colour, in OKLCH, with **identical step semantics**:
@@ -360,7 +412,8 @@ src/
     spec-validation/            Spec Gate UI
     import-export/ preview/     export actions and payload previews
   lib/
-    oklch.ts                    the colour space: conversion, gamut mapping, oklch() notation
+    oklch.ts                    the colour space: conversion, gamut mapping, hue helpers, notation
+    systemColorSeed.ts          one brand colour into nine seeds
     colorRamp.ts                OKLCH scales, on-colour, contrast floors, alpha ramp
     variableSpecRules.ts        every Spec Gate check
     figmaDtcg.ts                DTCG bundle + import manifest

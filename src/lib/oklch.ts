@@ -275,3 +275,73 @@ export function parseColorInput(input: string): RgbaColor | null {
 export function isOutOfSrgbGamut(color: Oklch): boolean {
   return !isInSrgb(oklchToRgb(color));
 }
+
+/**
+ * Hex straight to OKLCH and back.
+ *
+ * The ramp engine works in RGBA because that is what Figma stores, but anything reasoning about
+ * colour *relationships* — a hue a step away, a chroma scaled against another — wants the polar
+ * form on both ends. Going through RGBA by hand at every call site is how two modules end up
+ * disagreeing about what a hex means.
+ */
+export function hexToOklch(input: string): Oklch | null {
+  const rgba = hexToRgba(input);
+  return rgba ? rgbToOklch(rgba) : null;
+}
+
+export function oklchToHex(color: Oklch): string {
+  return rgbaToHex(gamutMapToSrgb(color));
+}
+
+/**
+ * The same gamut mapping as `gamutMapToSrgb`, but answered in OKLCH.
+ *
+ * A caller building a palette needs to keep computing — take the fitted colour's chroma as the
+ * budget for the next one, say — and handing it sRGB channels would make it convert back and
+ * forth to do that. Lightness and hue are returned untouched, because those are the two axes
+ * the fit never spends.
+ */
+export function fitOklchToSrgb(color: Oklch): Oklch {
+  if (!isOutOfSrgbGamut(color)) return { ...color, h: wrapHue(color.h) };
+  return { ...color, c: maxChromaInSrgb(color.l, color.h), h: wrapHue(color.h) };
+}
+
+/** Any angle, expressed as the one in [0, 360) that means the same thing. */
+export function wrapHue(hue: number): number {
+  if (!Number.isFinite(hue)) return 0;
+  return ((hue % 360) + 360) % 360;
+}
+
+/**
+ * How far apart two hues are, going the short way round: 0-180, never more.
+ *
+ * Hue is a circle, so plain subtraction says 350 and 10 are 340 apart when they are 20 apart and
+ * look nearly identical. Every "is this colour far enough from that one" question in a palette
+ * depends on getting this right.
+ */
+export function hueDistance(a: number, b: number): number {
+  const raw = Math.abs(wrapHue(a) - wrapHue(b));
+  return raw > 180 ? 360 - raw : raw;
+}
+
+/**
+ * Nudge one hue towards another by a fraction of the gap, optionally capped.
+ *
+ * This is how a derived colour can carry a trace of the brand without losing its own meaning: a
+ * danger red pulled 8% of the way towards a violet primary still reads as red, where one placed
+ * at a fixed offset from the primary does not read as anything in particular. Travel is along
+ * the short way round, so a target across the 0/360 seam pulls the near way rather than the long
+ * way back through the whole wheel.
+ */
+export function moveHueToward(sourceHue: number, targetHue: number, amount: number, maxDelta = 360): number {
+  const source = wrapHue(sourceHue);
+  const target = wrapHue(targetHue);
+
+  let delta = target - source;
+  if (delta > 180) delta -= 360;
+  if (delta < -180) delta += 360;
+
+  const travelled = delta * clamp(amount, 0, 1);
+  const capped = Math.sign(travelled) * Math.min(Math.abs(travelled), Math.abs(maxDelta));
+  return wrapHue(source + capped);
+}

@@ -561,6 +561,147 @@ button:hover {
   margin-top: 6px;
 }
 
+.seed-generator {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid rgba(56, 30, 114, 0.12);
+  border-radius: 16px;
+  background: #f7f5fb;
+}
+
+.seed-generator__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.seed-generator__mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #381e72;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.seed-generator__body {
+  display: grid;
+  gap: 12px;
+}
+
+.seed-generator__body h4 {
+  margin: 0;
+  color: #211050;
+}
+
+.seed-generator__body > p {
+  margin: 0;
+  max-width: 760px;
+}
+
+.seed-generator__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+}
+
+.seed-generator__controls > label {
+  display: grid;
+  gap: 6px;
+  min-width: 240px;
+  flex: 1 1 240px;
+  color: #554a66;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.seed-generator__controls input[type='text'],
+.seed-generator__controls > label input {
+  width: 100%;
+  border: 1px solid rgba(56, 30, 114, 0.14);
+  border-radius: 12px;
+  background: #ffffff;
+  color: #211050;
+  font: inherit;
+  padding: 10px 12px;
+}
+
+.seed-generator__controls > label input[aria-invalid='true'] {
+  border-color: #8a1f1f;
+}
+
+.seed-generator__strategy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.seed-generator__strategy legend {
+  color: #554a66;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 0 6px;
+}
+
+.seed-generator__strategy label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #381e72;
+}
+
+.seed-generator__strategy > small {
+  flex-basis: 100%;
+  color: #746985;
+  font-size: 11px;
+}
+
+.seed-generator__note {
+  margin: 0;
+  color: #746985;
+  font-size: 12px;
+}
+
+.seed-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.seed-preview__item {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid rgba(56, 30, 114, 0.1);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.seed-preview__item span {
+  display: block;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 30, 114, 0.08);
+}
+
+.seed-preview__item strong {
+  color: #211050;
+  font-size: 12px;
+}
+
+.seed-preview__item code {
+  color: #554a66;
+  font-size: 11px;
+}
+
 .base-color-list,
 .ramp-list {
   display: grid;

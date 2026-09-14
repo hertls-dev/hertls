@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  fitOklchToSrgb,
   formatOklch,
+  hexToOklch,
+  hueDistance,
+  moveHueToward,
+  oklchToHex,
   gamutMapToSrgb,
   hexToRgba,
   isInSrgb,
@@ -10,7 +15,8 @@ import {
   parseColorInput,
   parseOklch,
   rgbaToHex,
-  rgbToOklch
+  rgbToOklch,
+  wrapHue
 } from './oklch';
 import { generateColorRamp } from './colorRamp';
 
@@ -198,5 +204,97 @@ describe('every ramp step reports where it sits', () => {
     const dark = generateColorRamp('color/neutral', '#89B4FA', 'dark')!;
     const darkSurfaces = dark.slice(0, 8).map((step) => step.coords.l);
     expect(darkSurfaces).toEqual([...darkSurfaces].sort((a, b) => a - b));
+  });
+});
+
+
+describe('hue is an angle, not a number', () => {
+  it('names every angle by the one in [0, 360) that means the same thing', () => {
+    expect(wrapHue(-30)).toBe(330);
+    expect(wrapHue(390)).toBe(30);
+    expect(wrapHue(0)).toBe(0);
+    expect(wrapHue(720)).toBe(0);
+    expect(wrapHue(-390)).toBe(330);
+  });
+
+  it('survives a value that is not a number rather than poisoning the palette with NaN', () => {
+    expect(wrapHue(Number.NaN)).toBe(0);
+    expect(wrapHue(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+
+  it('measures distance the short way round', () => {
+    // Plain subtraction calls these 340 apart. They are 20 apart, and look it.
+    expect(hueDistance(350, 10)).toBe(20);
+    expect(hueDistance(10, 350)).toBe(20);
+    expect(hueDistance(0, 180)).toBe(180);
+    expect(hueDistance(0, 181)).toBe(179);
+    expect(hueDistance(90, 90)).toBe(0);
+  });
+
+  it('nudges towards a target by a fraction of the gap', () => {
+    expect(moveHueToward(100, 200, 0)).toBe(100);
+    expect(moveHueToward(100, 200, 1)).toBe(200);
+    expect(moveHueToward(100, 200, 0.5)).toBe(150);
+  });
+
+  it('travels the short way even when the target is across the seam', () => {
+    // 350 -> 10 must go forward through 0, not backwards through the whole wheel.
+    expect(moveHueToward(350, 10, 0.5)).toBe(0);
+    expect(moveHueToward(10, 350, 0.5)).toBe(0);
+  });
+
+  it('honours a cap, which is what keeps a semantic hue semantic', () => {
+    // A danger red pulled all the way to a violet primary stops reading as danger, so the
+    // cap is what a palette leans on. Uncapped, 8% of the way from 25 to 290 is 17.4 — the
+    // short way runs backwards through 0, so a violet brand warms its red rather than
+    // cooling it. Both facts matter, and neither is obvious from the numbers alone.
+    expect(moveHueToward(25, 290, 0.08, 10)).toBeCloseTo(17.4, 6);
+    expect(hueDistance(moveHueToward(25, 290, 1, 10), 25)).toBe(10);
+    expect(moveHueToward(25, 290, 1, 10)).toBe(15);
+  });
+});
+
+describe('fitting to sRGB in the space the caller is working in', () => {
+  it('leaves a reachable colour alone', () => {
+    const inside = rgbToOklch(hexToRgba('#2AC0EB')!);
+    const fitted = fitOklchToSrgb(inside);
+    expect(fitted.l).toBeCloseTo(inside.l, 10);
+    expect(fitted.c).toBeCloseTo(inside.c, 10);
+    expect(fitted.h).toBeCloseTo(inside.h, 10);
+  });
+
+  it('spends chroma, keeps lightness and hue, and lands inside', () => {
+    for (const color of [
+      { l: 0.5, c: 0.4, h: 150 },
+      { l: 0.75, c: 0.35, h: 260 },
+      { l: 0.3, c: 0.3, h: 30 }
+    ]) {
+      const fitted = fitOklchToSrgb(color);
+      expect(fitted.l, `${color.h}`).toBe(color.l);
+      expect(fitted.h, `${color.h}`).toBe(color.h);
+      expect(fitted.c, `${color.h}`).toBeLessThan(color.c);
+      expect(isInSrgb(oklchToRgb(fitted)), `${color.h}`).toBe(true);
+    }
+  });
+
+  it('normalises the hue it returns, so a caller can keep computing with it', () => {
+    expect(fitOklchToSrgb({ l: 0.5, c: 0.1, h: 400 }).h).toBe(40);
+    expect(fitOklchToSrgb({ l: 0.5, c: 0.4, h: -20 }).h).toBe(340);
+  });
+});
+
+describe('hex straight to OKLCH and back', () => {
+  it.each(PROBES)('round trips %s', (hex) => {
+    expect(oklchToHex(hexToOklch(hex)!)).toBe(hex);
+  });
+
+  it('accepts the short form and rejects what is not a colour', () => {
+    expect(oklchToHex(hexToOklch('#abc')!)).toBe('#AABBCC');
+    expect(hexToOklch('#zzz')).toBeNull();
+    expect(hexToOklch('')).toBeNull();
+  });
+
+  it('maps an unreachable request rather than emitting a broken hex', () => {
+    expect(oklchToHex({ l: 0.75, c: 0.4, h: 260 })).toMatch(/^#[0-9A-F]{6}$/);
   });
 });
