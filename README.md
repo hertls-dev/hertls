@@ -156,6 +156,24 @@ accent *further* from the brand, and sRGB may hold less chroma at the hue it lan
 nearer one. For a saturated brand, `expressive` can therefore produce a **less** saturated accent
 than `conservative`. The dial raises what is asked for; the gamut has the last word.
 
+### Colour alone is never the whole answer
+
+Two things the system measures, and one it cannot:
+
+**The focus ring is measured.** It used to alias step 9 — the seed verbatim, which does not move
+with the theme — so a white brand shipped a 1.02:1 ring on the light page and the default shipped
+at 2.06:1, none of it reported. It now aliases step 11, which is solved for a contrast floor and
+flips with the theme, and the Spec Gate holds it to the 3:1 a non-text indicator needs. (Not 4.5:1:
+a ring marks something rather than says something, and a gate that rejects visible rings gets
+ignored.)
+
+**Chart colours are not measured, because colour is not enough.** Eight hues spaced by the golden
+angle are distinguishable to most readers and not to all of them — roughly one man in twelve has
+some form of colour vision deficiency, and no eight-hue palette survives deuteranopia intact. A
+chart in a real product must carry a second channel: direct labels, distinct shapes or stroke
+patterns, or annotation. Treat the generated series as the colour layer of that, never as the whole
+of it.
+
 ### Chart series are categorical
 
 Eight ramps, `color/chart-1` to `color/chart-8`, one semantic role each pointing at that ramp's own

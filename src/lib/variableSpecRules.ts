@@ -533,6 +533,12 @@ const COLOUR_PROPERTY_PATTERN = /(^|\.)color$/;
 /** WCAG AA: normal text 4.5:1, large text and UI elements 3:1. */
 const AA_TEXT = 4.5;
 
+/** WCAG's floor for a non-text indicator: a focus ring has to be seen, not read. */
+const AA_NON_TEXT = 3;
+
+/** Roles that mark something rather than say something, and so are held to the lower floor. */
+const NON_TEXT_INDICATORS = ['color/border/focus'];
+
 function resolveColor(library: TokenLibrary, collectionName: string, variableName: string, themeMode: string): RgbaColor | undefined {
   const collection = library.variables.collections.find((candidate) => candidate.name === collectionName);
   const variable = collection?.variables.find((candidate) => candidate.name === variableName);
@@ -555,9 +561,9 @@ function validateContrastPairs(library: TokenLibrary, language: Language, checks
   if (!semantic || !primitives) return;
 
   const names = new Set(semantic.variables.map((variable) => variable.name));
-  const pairs: Array<{ bg: string; fg: string }> = [...names]
+  const pairs: Array<{ bg: string; fg: string; target: number }> = [...names]
     .filter((name) => name.endsWith('/bg'))
-    .map((bg) => ({ bg, fg: bg.replace(/\/bg$/, '/fg') }))
+    .map((bg) => ({ bg, fg: bg.replace(/\/bg$/, '/fg'), target: AA_TEXT }))
     .filter((pair) => names.has(pair.fg));
 
   // Text roles never form a /bg + /fg pair, so they were never measured — which is how a
@@ -566,8 +572,16 @@ function validateContrastPairs(library: TokenLibrary, language: Language, checks
   const surface = 'color/surface/default';
   if (names.has(surface)) {
     for (const text of TEXT_ON_SURFACE) {
-      if (names.has(text)) pairs.push({ bg: surface, fg: text });
+      if (names.has(text)) pairs.push({ bg: surface, fg: text, target: AA_TEXT });
     }
+  }
+
+  // A focus ring is not text, so it is held to the 3:1 a non-text indicator needs rather than
+  // 4.5 — but it was held to nothing at all, and that is how a white brand shipped a 1.02:1
+  // ring on the light page and the shipped default measured 2.06:1. Neither raised anything,
+  // because the gate only ever measured roles that came in /bg + /fg pairs.
+  for (const indicator of NON_TEXT_INDICATORS) {
+    if (names.has(indicator) && names.has(surface)) pairs.push({ bg: surface, fg: indicator, target: AA_NON_TEXT });
   }
 
   for (const theme of primitives.modes) {
@@ -577,17 +591,17 @@ function validateContrastPairs(library: TokenLibrary, language: Language, checks
       if (!bg || !fg) continue;
 
       const ratio = Number(contrastRatio(bg, fg).toFixed(2));
-      const passes = ratio >= AA_TEXT;
+      const passes = ratio >= pair.target;
       addCheck(checks, language, 'color', passes ? 'pass' : 'error', true, {
         en: `${pair.bg} contrast in ${theme.name}`,
         zh: `${pair.bg} 在 ${theme.name} 下的对比度`
       }, {
         en: passes
           ? `${pair.fg} on ${pair.bg} measures ${ratio}:1 in ${theme.name}.`
-          : `${pair.fg} on ${pair.bg} measures ${ratio}:1 in ${theme.name}, below the ${AA_TEXT}:1 needed for normal text.`,
+          : `${pair.fg} on ${pair.bg} measures ${ratio}:1 in ${theme.name}, below the ${pair.target}:1 it needs.`,
         zh: passes
           ? `${theme.name} 下 ${pair.fg} 压在 ${pair.bg} 上实测 ${ratio}:1。`
-          : `${theme.name} 下 ${pair.fg} 压在 ${pair.bg} 上实测 ${ratio}:1，低于正文所需的 ${AA_TEXT}:1。`
+          : `${theme.name} 下 ${pair.fg} 压在 ${pair.bg} 上实测 ${ratio}:1，低于所需的 ${pair.target}:1。`
       });
     }
   }

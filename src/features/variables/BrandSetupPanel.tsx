@@ -32,7 +32,12 @@ export const BRAND_DEFINITIONS: BrandTokenDefinition[] = [
   { name: 'brand/action/primary/hover', description: 'Branded primary action hover background, light theme.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], from: 'ramp', step: 10 },
   { name: 'brand/action/primary/pressed', description: 'Branded primary action pressed background, light theme.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], from: 'ramp', step: 11 },
   { name: 'brand/surface/subtle', description: 'Subtle branded surface, light theme.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], from: 'ramp', step: 2 },
-  { name: 'brand/border/focus', description: 'Branded focus ring colour, light theme.', scopes: ['STROKE_COLOR'], from: 'ramp', step: 9 },
+  // Step 11, not step 9. Step 9 is the seed verbatim and so does not move with the theme: a
+  // white brand put a 1.02:1 focus ring on the light page, a black one a 1.11:1 ring on the
+  // dark page, and the shipped default measured 2.06:1 — all of them invisible, none of them
+  // reported. Step 11 is solved for a contrast floor and flips direction with the theme, which
+  // is exactly what a focus indicator needs; across the ten QA brands its worst case is 5.47:1.
+  { name: 'brand/border/focus', description: 'Branded focus ring colour. Step 11 tracks the theme; step 9 is the seed verbatim and can land invisibly on the page surface.', scopes: ['STROKE_COLOR'], from: 'ramp', step: 11 },
   { name: 'brand/content/link', description: 'Branded inline link colour. Step 11 is the low-contrast text step; step 9 is a solid fill and cannot carry body text.', scopes: ['TEXT_FILL'], from: 'ramp', step: 11 },
   { name: 'brand/content/on-brand', description: 'Text and icons placed directly on a branded solid surface.', scopes: ['TEXT_FILL'], from: 'on', step: BASE_RAMP_STEP },
   { name: 'brand/accent/bg', description: 'Branded accent background. Defaults to the brand hue: a product only needs a separate accent once it deliberately has one.', scopes: ['FRAME_FILL', 'SHAPE_FILL'], from: 'ramp', step: 8 },
