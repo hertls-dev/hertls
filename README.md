@@ -314,7 +314,20 @@ rectangle with a shadow.
 The one judgement left is which colour-role families publish paint styles, so that is the only
 control the panel offers — a checkbox per family, all on by default.
 
-Two things this had to get right, both caught by the existing tests rather than by inspection:
+**Not everything a style carries is a token.** Font weight, display letter-spacing, and a shadow's
+offset and spread have no role to read them from, so generating a style means carrying those values
+rather than deriving them — and the first version invented a plausible table instead of taking the
+library's. That shipped headings as `Semi Bold`, which is not a name Poppins has (it ships
+`SemiBold`), so Figma matched nothing and left every heading on whatever typeface it already had;
+it dropped the negative tracking on display type, leaving 72px headlines visibly loose; and it
+halved two shadow offsets and every spread.
+
+None of it failed a test, because the tests compared counts and names. They compare fields now, and
+the generator is restricted to the two font weights the library has actually imported — a font
+style is matched by exact string, so a plausible guess fails silently rather than loudly.
+
+Three things this had to get right, the first two caught by the existing tests rather than by
+inspection:
 
 - **A literal is a fallback, not a copy.** Figma shows a style's own value when its binding cannot
   resolve, so a literal that has drifted from its token silently wins in the UI. Semantic roles are

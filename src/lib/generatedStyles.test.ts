@@ -147,3 +147,59 @@ describe('applying the generated styles', () => {
     expect(bound.length).toBe(applied.styles.text.length);
   });
 });
+
+
+describe('generating reproduces the styles the library shipped', () => {
+  // The claim when this layer became generated was that text and effect styles come out exactly
+  // as they were. That was checked on counts and names only, and a field slipped through: the
+  // headings were generated as "Semi Bold", which is not a name Poppins has — Figma matched
+  // nothing and left every heading on whatever typeface it already had, reporting it as a
+  // warning the import was otherwise happy to continue past. Fields are compared now.
+  const applied = applyGeneratedStyles(library, generated);
+
+  it('matches every text style field for field', () => {
+    for (const shipped of sampleLibrary.styles.text) {
+      const built = applied.styles.text.find((style) => style.name === shipped.name);
+      expect(built, shipped.name).toBeDefined();
+      expect(
+        {
+          fontStyle: built!.fontStyle,
+          fontSize: built!.fontSize,
+          lineHeight: built!.lineHeight,
+          letterSpacing: built!.letterSpacing
+        },
+        shipped.name
+      ).toEqual({
+        fontStyle: shipped.fontStyle,
+        fontSize: shipped.fontSize,
+        lineHeight: shipped.lineHeight,
+        letterSpacing: shipped.letterSpacing
+      });
+    }
+  });
+
+  it('matches every effect style field for field', () => {
+    // Colour is deliberately not compared. The fixture hardcoded pure black; the generator
+    // resolves `color/shadow/*`, which lands on the neutral ramp's near-black — a difference of
+    // 0.02 of an 8-bit channel, and the resolved value is the correct one, because a literal is
+    // a fallback for the binding rather than an independent opinion. The alpha, which is the
+    // part a designer authors, is checked against its token in stylesAndBindings.test.ts.
+
+    for (const shipped of sampleLibrary.styles.effect) {
+      const built = applied.styles.effect.find((style) => style.name === shipped.name);
+      expect(built, shipped.name).toBeDefined();
+      expect(built!.effect.type, shipped.name).toBe(shipped.effect.type);
+      expect(built!.effect.radius, shipped.name).toBe(shipped.effect.radius);
+      expect(built!.effect.offset, shipped.name).toEqual(shipped.effect.offset);
+      expect(built!.effect.spread, shipped.name).toBe(shipped.effect.spread);
+    }
+  });
+
+  it('uses only weights Figma resolves by exact name', () => {
+    // Figma matches a font style by its exact string. A family's own naming wins — Poppins ships
+    // "SemiBold", not "Semi Bold" — so a plausible guess fails silently. Restricting the
+    // generator to the two weights the library has actually imported is what keeps that honest.
+    const weights = new Set(applied.styles.text.map((style) => style.fontStyle));
+    expect([...weights].sort()).toEqual(['Bold', 'Regular']);
+  });
+});

@@ -169,11 +169,15 @@ function textStyles(library: TokenLibrary, fontFamily: string): { styles: TextSt
       name,
       description: 'Type ramp style. Size and line height bind to Spacing; family and weight stay in the Text Style.',
       fontFamily,
-      fontStyle: group === 'body' ? 'Regular' : 'Semi Bold',
+      // Figma matches a style by its exact name, and the family's own naming wins: Poppins ships
+      // "SemiBold", not "Semi Bold", so a plausible-looking guess silently leaves every heading
+      // on whatever typeface it already had. These are the weights the library shipped and the
+      // plugin has actually imported.
+      fontStyle: group === 'body' ? 'Regular' : 'Bold',
       // The literal is what Figma falls back to; the binding below is what drives it.
       fontSize: resolveNumber(library, variable.name) ?? 16,
       lineHeight: resolveNumber(library, lineHeightRole) ?? 24,
-      letterSpacing: 0
+      letterSpacing: group === 'display' ? (DISPLAY_LETTER_SPACING[step] ?? 0) : 0
     });
 
     for (const [property, role] of [
@@ -195,12 +199,29 @@ function textStyles(library: TokenLibrary, fontFamily: string): { styles: TextSt
   return { styles, bindings };
 }
 
-const ELEVATION_OFFSETS: Record<string, { x: number; y: number; spread: number }> = {
-  raised: { x: 0, y: 1, spread: 0 },
-  sticky: { x: 0, y: 2, spread: 0 },
-  overlay: { x: 0, y: 8, spread: -2 },
-  modal: { x: 0, y: 16, spread: -4 }
+/**
+ * The geometry each elevation shadow is drawn with — the values the library shipped, not values
+ * that looked about right.
+ *
+ * Only the radius is a token; offset and spread are not, so generating them meant carrying them
+ * here. Inventing a plausible table instead is how the first version halved the offsets on the
+ * two lowest levels and dropped every spread, changes nothing measured and nobody asked for.
+ * Offset doubles by level and spread is half of it, negative, which is what keeps a large shadow
+ * from bleeding past the surface casting it.
+ */
+const ELEVATION_GEOMETRY: Record<string, { x: number; y: number; spread: number }> = {
+  raised: { x: 0, y: 2, spread: -1 },
+  sticky: { x: 0, y: 4, spread: -2 },
+  overlay: { x: 0, y: 8, spread: -4 },
+  modal: { x: 0, y: 16, spread: -8 }
 };
+
+/**
+ * Display type is set tighter than body type — the larger the size, the more the default
+ * tracking shows as slack. Not a token either, and not a default: generating it as zero left
+ * 72px headlines visibly loose.
+ */
+const DISPLAY_LETTER_SPACING: Record<string, number> = { sm: -0.5, md: -1, lg: -1.5 };
 
 function effectStyles(library: TokenLibrary): { styles: EffectStyleDefinition[]; bindings: StyleVariableBinding[] } {
   const semantic = findCollection(library, 'SEMANTIC');
@@ -217,7 +238,7 @@ function effectStyles(library: TokenLibrary): { styles: EffectStyleDefinition[];
     if (!semantic.variables.some((candidate) => candidate.name === shadowRole)) continue;
 
     const name = `Effect/Elevation/${step.charAt(0).toUpperCase()}${step.slice(1)}`;
-    const geometry = ELEVATION_OFFSETS[step] ?? { x: 0, y: 2, spread: 0 };
+    const geometry = ELEVATION_GEOMETRY[step] ?? { x: 0, y: 2, spread: -1 };
 
     styles.push({
       id: toId('effect', name),
