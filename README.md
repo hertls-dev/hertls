@@ -327,6 +327,34 @@ Two things this had to get right, both caught by the existing tests rather than 
 
 ---
 
+## What the browser is asked to build
+
+The page rendered **177,802 elements — 10.6MB of HTML — before anyone clicked anything.** Not the
+download: the bundle is 610KB of JS and 22KB of CSS, and the icon catalogues are already behind a
+dynamic import. This was the DOM that 610KB then built.
+
+`<details>` is the cause. Collapsing is presentation only — the children stay mounted whether the
+section is open or not — so every collapsed reference table on the page was built anyway. Two
+thirds of the total was a single panel:
+
+| | Before | After |
+|---|---|---|
+| Component role table | 708 rows × ~150 `<option>` = 104,076 option nodes | built when opened |
+| Passing Spec Gate checks | ~7,400 articles, 32,054 elements | built when opened |
+| Whole page | 10.61MB / 177,802 elements | **0.62MB / 14,153** |
+
+Two changes. Each role table builds its body only when its disclosure opens, using the `onToggle`
+hook `Disclosure` now carries. And `TokenSelect` renders only its current value until a pointer
+arrives or focus lands, then fills in the list — covering hover, keyboard focus, touch, and
+mousedown as the backstop, since React flushes a discrete event before the browser opens the
+picker. A select that has not been touched still reads correctly: it shows what it is set to, not
+an empty list.
+
+`src/lib/firstPaint.test.ts` holds the ceiling, deliberately loose enough that adding a panel does
+not fail it and tight enough that re-introducing eager rendering does.
+
+---
+
 ## Verified Figma constraints
 
 These were each found by running against a real file, not read from documentation.

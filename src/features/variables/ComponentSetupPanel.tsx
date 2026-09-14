@@ -3,6 +3,7 @@ import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollecti
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { TokenSelect } from '../../shared/ui/TokenSelect';
 
 interface ComponentTokenDefinition {
   name: string;
@@ -968,6 +969,11 @@ export function ComponentSetupPanel({
 }) {
   const [targetMap, setTargetMap] = useState<ComponentTargetMap>(() => deriveComponentMap(library));
   const [synced, setSynced] = useState(false);
+  /**
+   * `<details>` keeps its children mounted whether it is open or not, so this reference table
+   * was in the DOM from first paint even though it starts collapsed. It is built on demand now.
+   */
+  const [tableOpen, setTableOpen] = useState(false);
   const componentVariables = useMemo(() => createComponentVariables(targetMap), [targetMap]);
   const text = copy.variables.component;
 
@@ -1002,7 +1008,12 @@ export function ComponentSetupPanel({
         </button>
       </div>
 
-      <Disclosure title={copy.disclosure.roleTable} meta={`${COMPONENT_DEFINITIONS.length} ${copy.disclosure.tokens}`}>
+      <Disclosure
+        title={copy.disclosure.roleTable}
+        meta={`${COMPONENT_DEFINITIONS.length} ${copy.disclosure.tokens}`}
+        onToggle={setTableOpen}
+      >
+        {tableOpen ? (
         <div className="semantic-table">
           <div className="semantic-table__row semantic-table__row--head">
             <span>{text.token}</span>
@@ -1017,19 +1028,18 @@ export function ComponentSetupPanel({
               <div key={definition.name} className="semantic-table__row">
                 <strong>{definition.name}</strong>
                 <span className="scope-list">{binding.source}</span>
-                <select value={binding.target} onChange={(event) => updateTarget(definition.name, event.target.value)}>
-                  {options.includes(binding.target) ? null : <option value={binding.target}>{binding.target}</option>}
-                  {options.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+                <TokenSelect
+                  value={binding.target}
+                  options={options}
+                  onChange={(target) => updateTarget(definition.name, target)}
+                  ariaLabel={definition.name}
+                />
                 <span className="scope-list">{definition.scopes.join(', ')}</span>
               </div>
             );
           })}
         </div>
+        ) : null}
       </Disclosure>
     </div>
   );

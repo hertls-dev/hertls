@@ -3,6 +3,7 @@ import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollecti
 import { asAlias, findCollection } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { TokenSelect } from '../../shared/ui/TokenSelect';
 import { BASE_RAMP_STEP } from '../../lib/colorRamp';
 import { SYSTEM_COLOR_ROLES } from './ColorRampGenerator';
 
@@ -299,14 +300,13 @@ export function BrandSetupPanel({
               {brands.map((brand) => {
                 const current = targetFor(definition, brand, overrides);
                 return (
-                  <select key={brand.id} value={current} onChange={(event) => updateTarget(definition.name, brand.id, event.target.value)}>
-                    {primitiveColorNames.includes(current) ? null : <option value={current}>{current}</option>}
-                    {primitiveColorNames.map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
+                  <TokenSelect
+                    key={brand.id}
+                    value={current}
+                    options={primitiveColorNames}
+                    onChange={(target) => updateTarget(definition.name, brand.id, target)}
+                    ariaLabel={`${definition.name} — ${brand.name}`}
+                  />
                 );
               })}
               <span className="scope-list">{definition.scopes.join(', ')}</span>

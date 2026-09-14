@@ -3,6 +3,7 @@ import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollecti
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { TokenSelect } from '../../shared/ui/TokenSelect';
 import {
   findIconSet,
   ICON_FAMILY_ROLE,
@@ -762,6 +763,11 @@ export function SemanticSetupPanel({
 }) {
   const [aliasMap, setAliasMap] = useState<SemanticAliasMap>(() => deriveAliasMap(library));
   const [synced, setSynced] = useState(false);
+  /**
+   * `<details>` keeps its children mounted whether it is open or not, so this reference table
+   * was in the DOM from first paint even though it starts collapsed. It is built on demand now.
+   */
+  const [tableOpen, setTableOpen] = useState(false);
   const primitiveColorNames = useMemo(() => getPrimitiveColorNames(library), [library]);
   const brandColorNames = useMemo(() => getColorNamesFrom(library, 'Brand'), [library]);
   const optionsFor = (definition: { name: string }) =>
@@ -794,7 +800,9 @@ export function SemanticSetupPanel({
       <Disclosure
         title={copy.disclosure.roleTable}
         meta={`${SEMANTIC_COLOR_DEFINITIONS.length} ${copy.disclosure.roles}`}
+        onToggle={setTableOpen}
       >
+        {tableOpen ? (
         <div className="semantic-table">
           <div className="semantic-table__row semantic-table__row--head semantic-table__row--single">
             <span>{copy.variables.semantic.token}</span>
@@ -806,19 +814,18 @@ export function SemanticSetupPanel({
             return (
               <div key={definition.name} className="semantic-table__row semantic-table__row--single">
                 <strong>{definition.name}</strong>
-                <select value={current} onChange={(event) => updateAlias(definition.name, event.target.value)}>
-                  {optionsFor(definition).includes(current) ? null : <option value={current}>{current}</option>}
-                  {optionsFor(definition).map((primitiveName) => (
-                    <option key={primitiveName} value={primitiveName}>
-                      {primitiveName}
-                    </option>
-                  ))}
-                </select>
+                <TokenSelect
+                  value={current}
+                  options={optionsFor(definition)}
+                  onChange={(target) => updateAlias(definition.name, target)}
+                  ariaLabel={definition.name}
+                />
                 <span className="scope-list">{definition.scopes.join(', ')}</span>
               </div>
             );
           })}
         </div>
+        ) : null}
       </Disclosure>
     </div>
   );

@@ -1,8 +1,42 @@
+import { useState } from 'react';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy, Language } from '../../i18n';
-import { validateVariableSpec } from '../../lib/variableSpecRules';
+import { validateVariableSpec, type VariableSpecCheck } from '../../lib/variableSpecRules';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
+
+/**
+ * The passing checks, built only when someone asks to see them.
+ *
+ * Almost every one of the gate's ~7,500 checks passes, and a passing check is by definition the
+ * one nobody needs to read — that is why they are collapsed. But `<details>` keeps its children
+ * mounted either way, so all of them were in the DOM from first paint: 32,000 elements to say
+ * nothing is wrong. Each section keeps its own open state, so opening one does not build the
+ * rest.
+ */
+function PassingChecks({ checks, copy }: { checks: VariableSpecCheck[]; copy: AppCopy }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Disclosure
+      title={copy.disclosure.showPassing}
+      meta={`${checks.length} ${copy.disclosure.passing}`}
+      tone="success"
+      onToggle={setOpen}
+    >
+      {open
+        ? checks.map((check) => (
+            <article className="rule-item rule-item--pass" key={check.id}>
+              <div className="rule-item__title-row">
+                <strong>{check.title}</strong>
+              </div>
+              <span>{check.detail}</span>
+            </article>
+          ))
+        : null}
+    </Disclosure>
+  );
+}
 
 export function SpecValidationPanel({ library, language, copy }: { library: TokenLibrary; language: Language; copy: AppCopy }) {
   const checks = validateVariableSpec(library, language);
@@ -67,22 +101,7 @@ export function SpecValidationPanel({ library, language, copy }: { library: Toke
                 </article>
               ))}
 
-              {passing.length > 0 ? (
-                <Disclosure
-                  title={copy.disclosure.showPassing}
-                  meta={`${passing.length} ${copy.disclosure.passing}`}
-                  tone="success"
-                >
-                  {passing.map((check) => (
-                    <article className="rule-item rule-item--pass" key={check.id}>
-                      <div className="rule-item__title-row">
-                        <strong>{check.title}</strong>
-                      </div>
-                      <span>{check.detail}</span>
-                    </article>
-                  ))}
-                </Disclosure>
-              ) : null}
+              {passing.length > 0 ? <PassingChecks checks={passing} copy={copy} /> : null}
             </section>
           );
         })}

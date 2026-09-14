@@ -4,6 +4,7 @@ import { asAlias, asNumber, findVariableValue } from '../../lib/derive';
 import { SEMANTIC_MODES, updateSemanticCollection, upsertSemanticVariables } from './SemanticSetupPanel';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { TokenSelect } from '../../shared/ui/TokenSelect';
 
 type DensityMode = 'default' | 'compact' | 'comfortable';
 
@@ -589,6 +590,11 @@ export function SpacingSetupPanel({
 }) {
   const [overrides, setOverrides] = useState<SpacingOverrides>(() => deriveOverrides(library));
   const [synced, setSynced] = useState(false);
+  /**
+   * `<details>` keeps its children mounted whether it is open or not, so this reference table
+   * was in the DOM from first paint even though it starts collapsed. It is built on demand now.
+   */
+  const [tableOpen, setTableOpen] = useState(false);
   const primitiveFloatNames = useMemo(() => getPrimitiveFloatNames(library), [library]);
   const spacingVariables = useMemo(() => createSpacingVariables(overrides), [overrides]);
   const text = copy.variables.spacing;
@@ -624,7 +630,12 @@ export function SpacingSetupPanel({
         </button>
       </div>
 
-      <Disclosure title={copy.disclosure.roleTable} meta={`${SPACING_DEFINITIONS.length} ${copy.disclosure.roles}`}>
+      <Disclosure
+        title={copy.disclosure.roleTable}
+        meta={`${SPACING_DEFINITIONS.length} ${copy.disclosure.roles}`}
+        onToggle={setTableOpen}
+      >
+        {tableOpen ? (
         <div className="semantic-table semantic-table--spacing">
           <div className="semantic-table__row semantic-table__row--head">
             <span>{text.token}</span>
@@ -638,16 +649,12 @@ export function SpacingSetupPanel({
             return (
               <div key={definition.name} className="semantic-table__row">
                 <strong>{definition.name}</strong>
-                <select value={override.primitive} onChange={(event) => updatePrimitive(definition.name, event.target.value)}>
-                  {primitiveFloatNames.includes(override.primitive) ? null : (
-                    <option value={override.primitive}>{override.primitive}</option>
-                  )}
-                  {primitiveFloatNames.map((primitiveName) => (
-                    <option key={primitiveName} value={primitiveName}>
-                      {primitiveName}
-                    </option>
-                  ))}
-                </select>
+                <TokenSelect
+                  value={override.primitive}
+                  options={primitiveFloatNames}
+                  onChange={(target) => updatePrimitive(definition.name, target)}
+                  ariaLabel={definition.name}
+                />
                 {(['compact', 'comfortable'] as const).map((mode) => (
                   <input
                     key={mode}
@@ -662,6 +669,7 @@ export function SpacingSetupPanel({
             );
           })}
         </div>
+        ) : null}
       </Disclosure>
     </div>
   );
