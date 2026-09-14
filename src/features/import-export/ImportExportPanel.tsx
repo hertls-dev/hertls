@@ -1,6 +1,7 @@
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
-import { downloadJsonFiles } from '../../lib/download';
+import { downloadJson, downloadJsonFiles } from '../../lib/download';
+import { createPortableDesignTokenExport } from '../../lib/payloads';
 import { createFigmaExportFiles } from '../../lib/figmaDtcg';
 import { createStylesExportFile } from '../../lib/figmaStyles';
 import { createComponentsExportFile } from '../../lib/figmaComponents';
@@ -42,6 +43,18 @@ export function ImportExportPanel({ library, copy }: ImportExportPanelProps) {
         */}
         <button type="button" onClick={() => void downloadIcons()}>
           {copy.importExport.actions.iconsOnly}
+        </button>
+        {/*
+          Neither Figma file nor plugin payload: the whole library — variables, styles and
+          bindings — in a shape a system that is not Figma can read. It is the only export that
+          survives leaving this toolchain, which is why it belongs beside the bundle rather
+          than among the plugin payloads.
+        */}
+        <button
+          type="button"
+          onClick={() => downloadJson('portable-tokens.json', createPortableDesignTokenExport(library))}
+        >
+          {copy.importExport.actions.portableTokens}
         </button>
       </div>
       <p className="import-export__hint">{copy.importExport.iconsHint}</p>

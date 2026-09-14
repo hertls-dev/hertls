@@ -2,8 +2,17 @@ import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { rgbaToHex } from '../../lib/color';
 import { SectionCard } from '../../shared/ui/SectionCard';
+import { StylesSetupPanel } from './StylesSetupPanel';
 
-export function StylesManager({ library, copy }: { library: TokenLibrary; copy: AppCopy }) {
+export function StylesManager({
+  library,
+  onLibraryChange,
+  copy
+}: {
+  library: TokenLibrary;
+  onLibraryChange: (library: TokenLibrary) => void;
+  copy: AppCopy;
+}) {
   const styleCount =
     library.styles.paint.length + library.styles.text.length + library.styles.effect.length + library.styles.grid.length;
 
@@ -17,6 +26,8 @@ export function StylesManager({ library, copy }: { library: TokenLibrary; copy: 
         </span>
       }
     >
+      <StylesSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
+
       <div className="style-grid style-grid--four">
         <div className="style-column">
           <h3>{copy.styles.paint}</h3>

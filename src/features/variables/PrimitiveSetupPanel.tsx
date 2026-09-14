@@ -47,8 +47,8 @@ function scopesForNumberPrimitive(name: string): FigmaVariableScope[] {
 
 export function createColorVariables(colors: SystemColorInput[]): DesignVariable[] {
   return colors.flatMap((color) => {
-    const light = generateColorRamp(color.name, color.hex, 'light');
-    const dark = generateColorRamp(color.name, color.hex, 'dark');
+    const light = generateColorRamp(color.name, color.base, 'light');
+    const dark = generateColorRamp(color.name, color.base, 'dark');
     if (!light || !dark) return [];
 
     const opaque: DesignVariable[] = light.map((step, index) => ({
@@ -190,7 +190,7 @@ export function PrimitiveSetupPanel({
 
   // A hex that fails to parse produces no ramp at all. Syncing anyway would delete twelve
   // primitives and leave every semantic alias that pointed at them dangling, silently.
-  const invalidColors = useMemo(() => colors.filter((color) => !generateColorRamp(color.name, color.hex)), [colors]);
+  const invalidColors = useMemo(() => colors.filter((color) => !generateColorRamp(color.name, color.base)), [colors]);
 
   function syncPrimitives(): void {
     if (invalidColors.length > 0) return;

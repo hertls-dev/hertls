@@ -7,6 +7,7 @@ import {
   createInitialIconLibrary,
   type IconLibrarySelection
 } from '../features/variables/IconLibraryEditor';
+import { applyGeneratedStyles, generateStyles, listColorFamilies } from './generatedStyles';
 import { applyGlobalFont } from './globalFont';
 import {
   createColorVariables,
@@ -60,6 +61,14 @@ export function buildSyncedLibrary(
   // empty selection has to take the role back out rather than leave it aliasing nothing.
   const withIcons = applyIconRole(withSemantic, iconLibrary);
   const withComponent = updateComponentCollection(withIcons, createComponentVariables(createInitialComponentMap()));
-  // Last, because it reads the text styles rather than the variable collections.
-  return applyGlobalFont(withComponent, fontFamily);
+  // Styles after the roles, because every one of them is derived from a role. Every family
+  // publishes by default: a paint style for 17 of 79 colour roles, which is what the fixture
+  // held, was not a decision anyone had made.
+  const withStyles = applyGeneratedStyles(
+    withComponent,
+    generateStyles(withComponent, listColorFamilies(withComponent).map((entry) => entry.family), fontFamily)
+  );
+  // Last, because it reads the text styles rather than the variable collections — and because
+  // generating them replaced the fontFamily binding it adds.
+  return applyGlobalFont(withStyles, fontFamily);
 }

@@ -7,6 +7,7 @@ import type {
   VariableModeValue
 } from '../domain/types';
 import { channelToHex, isRgbaColor } from './color';
+import { formatOklch, rgbToOklch } from './oklch';
 
 /**
  * Targets the DTCG dialect that Figma variable-import plugins actually parse
@@ -83,6 +84,13 @@ function toLeaf(variable: DesignVariable, value: VariableModeValue): DtcgLeaf {
     // Nested object shape — the importer reads $extensions["com.figma"].scopes.
     extensions['com.figma'] = { scopes: variable.scopes };
   }
+  // The importer needs hex, so that is what `$value` stays. The OKLCH reading rides alongside
+  // it: it is the space the value was authored in, and without it a bundle that goes out and
+  // comes back has lost the only notation the scale is legible in.
+  if (isRgbaColor(value)) {
+    extensions.oklch = formatOklch(rgbToOklch(value));
+  }
+
   const web = variable.codeSyntax?.find((entry) => entry.platform === 'WEB');
   if (web) {
     extensions.codeSyntax = web.value;

@@ -14,7 +14,7 @@ const HOSTILE_BASES = [
 const THEMES = ['light', 'dark'] as const;
 
 function libraryWithPrimary(hex: string) {
-  const colors = createInitialSystemColors().map((role) => (role.id === 'primary' ? { ...role, hex } : role));
+  const colors = createInitialSystemColors().map((role) => (role.id === 'primary' ? { ...role, base: hex } : role));
   return buildSyncedLibrary(sampleLibrary, colors);
 }
 

@@ -31,6 +31,8 @@ export const translations = {
         styles: 'styles',
         bindings: 'bindings'
       },
+      restored: 'Restored your library from {when}. Every change is saved in this browser.',
+      reset: 'Start from the defaults',
       flow: [
         '1. Create Variables',
         '2. Create Styles',
@@ -101,9 +103,19 @@ export const translations = {
       ramp: {
         title: 'UI system color ramp generator',
         description:
-          'Start from system-level color decisions, not arbitrary swatches. Core colors are required; conditional colors need their own hue only when the product uses that feedback or brand role heavily.',
+          'Start from system-level color decisions, not arbitrary swatches. Core colors are required; conditional colors need their own hue only when the product uses that feedback or brand role heavily. Every scale is built in OKLCH, so one lightness curve serves all nine hues and a step reads as the same step whichever role it belongs to.',
         primitiveName: 'Figma variable group',
-        baseHex: 'Base Hex',
+        baseColor: 'Base colour — Hex or OKLCH',
+        asOklch: 'Show as OKLCH',
+        asHex: 'Show as Hex',
+        outOfGamut: 'chroma reduced to fit sRGB',
+        themes: 'Light row above, Dark row below — the two scales share every step meaning',
+        onColor: 'Measured on-colour',
+        alphaRamp: 'Neutral alpha — shadows and scrims',
+        against: {
+          white: 'white text',
+          ink: 'ink text'
+        },
         semanticTargets: 'Semantic targets',
         priority: {
           core: 'Core',
@@ -112,7 +124,7 @@ export const translations = {
         },
         copyJson: 'Copy JSON',
         copied: 'Copied',
-        invalidHex: 'Use a valid 3 or 6 digit Hex color.',
+        invalidBase: 'Use a 3 or 6 digit Hex colour, or CSS oklch() — for example oklch(72% 0.15 232).',
         baseStep: 'base',
         roles: {
           neutral: 'Neutral',
@@ -258,7 +270,19 @@ export const translations = {
       paint: 'Paint Styles',
       text: 'Text Styles',
       effect: 'Effect Styles',
-      grid: 'Grid Styles'
+      grid: 'Grid Styles',
+      setup: {
+        eyebrow: 'Styles setup',
+        title: 'Styles are derived from the roles, not listed by hand',
+        description:
+          'A paint style is a name and a binding to a colour role; a text style is a size role plus the line height that shares its key; an effect style is an elevation blur plus its shadow colour. All three are generated, so the styles picker tracks the roles instead of drifting from them.',
+        sync: 'Sync Styles and Bindings',
+        synced: 'Synced',
+        counts: '{paint} paint · {text} text · {effect} effect · {bindings} bindings',
+        roleCount: '{count} roles',
+        gridNote:
+          'Grid styles are left alone: Figma exposes no binding API for them, so there is nothing to derive and the Spec Gate keeps their values in step with Spacing instead.'
+      }
     },
     bindings: {
       title: '3. Bindings Manager',
@@ -277,11 +301,15 @@ export const translations = {
         'Download the import bundle — variables as DTCG files, right-panel styles and their bindings as styles.json — then run the bundled Hertls Design Import plugin in Figma and drop all of them in.',
       actions: {
         figmaDtcg: 'Download Figma import bundle',
-        iconsOnly: 'Download icons only'
+        iconsOnly: 'Download icons only',
+        portableTokens: 'Download portable tokens'
       },
       iconsHint: 'Both icon sets travel in every export, ticked or not. Whether a page of icon components gets built is decided in the plugin at import time, where the person looking at the Figma file can weigh the cost.'
     },
     payloads: {
+      copy: 'Copy',
+      copied: 'Copied',
+      download: 'Download',
       variables: {
         title: 'Variables payload',
         description: 'Creates Figma Variables only. It does not create right-panel Styles.'
@@ -352,6 +380,8 @@ export const translations = {
         styles: 'styles',
         bindings: 'bindings'
       },
+      restored: '已恢复 {when} 保存的库。所有改动都会保存在本浏览器中。',
+      reset: '恢复默认库',
       flow: [
         '1. 创建 Variables',
         '2. 创建 Styles',
@@ -420,9 +450,19 @@ export const translations = {
       },
       ramp: {
         title: 'UI 系统色阶生成器',
-        description: '从系统级颜色决策出发，而不是随意加色块。核心色必需；条件色只有在产品高频使用对应反馈或品牌角色时，才需要独立色相。',
+        description: '从系统级颜色决策出发，而不是随意加色块。核心色必需；条件色只有在产品高频使用对应反馈或品牌角色时，才需要独立色相。所有色阶都在 OKLCH 中生成——同一条明度曲线可服务全部九个色相，同一档在任何角色下看起来都是同一档。',
         primitiveName: 'Figma 变量组名称',
-        baseHex: '基础 Hex',
+        baseColor: '基准色——Hex 或 OKLCH',
+        asOklch: '切换为 OKLCH',
+        asHex: '切换为 Hex',
+        outOfGamut: '已压低彩度以落入 sRGB',
+        themes: '上排明色、下排暗色——两条色阶每一档的含义完全相同',
+        onColor: '实测前景色',
+        alphaRamp: '中性透明阶——阴影与遮罩',
+        against: {
+          white: '白色文字',
+          ink: '墨色文字'
+        },
         semanticTargets: '语义目标',
         priority: {
           core: '核心',
@@ -431,7 +471,7 @@ export const translations = {
         },
         copyJson: '复制 JSON',
         copied: '已复制',
-        invalidHex: '请输入有效的 3 位或 6 位 Hex 色值。',
+        invalidBase: '请输入 3 位或 6 位 Hex 色值，或 CSS oklch()——例如 oklch(72% 0.15 232)。',
         baseStep: '主色',
         roles: {
           neutral: '中性色',
@@ -573,7 +613,19 @@ export const translations = {
       paint: 'Paint Styles',
       text: 'Text Styles',
       effect: 'Effect Styles',
-      grid: 'Grid Styles'
+      grid: 'Grid Styles',
+      setup: {
+        eyebrow: 'Styles 生成',
+        title: 'Styles 由角色推导,而不是手工罗列',
+        description:
+          'Paint Style 就是一个名字加一条指向颜色角色的绑定;Text Style 是字号角色加上同名的行高角色;Effect Style 是高度模糊加上同名的阴影色。三者全部由角色生成,样式选择器因此始终跟着角色走,而不会与之脱节。',
+        sync: '同步 Styles 与 Bindings',
+        synced: '已同步',
+        counts: '{paint} 个 Paint · {text} 个 Text · {effect} 个 Effect · {bindings} 条绑定',
+        roleCount: '{count} 个角色',
+        gridNote:
+          'Grid Style 保持不动:Figma 没有对应的绑定 API,没有可推导的东西,改由 Spec Gate 检查它的数值是否与 Spacing 保持一致。'
+      }
     },
     bindings: {
       title: '3. Bindings 管理',
@@ -591,11 +643,15 @@ export const translations = {
       description: '下载导入包：变量是 DTCG 文件，右侧面板的 Styles 和它们的绑定在 styles.json 里。然后在 Figma 里运行仓库自带的 Hertls Design Import 插件，把这些文件一起拖进去。',
       actions: {
         figmaDtcg: '下载 Figma 导入包',
-        iconsOnly: '只下载图标'
+        iconsOnly: '只下载图标',
+        portableTokens: '下载通用 Token JSON'
       },
       iconsHint: '两个图标库在每次导出里都会带上，勾没勾都一样。要不要真的建出图标组件页，由插件在导入时决定——那时人就站在 Figma 文件前，能自己掂量代价。'
     },
     payloads: {
+      copy: '复制',
+      copied: '已复制',
+      download: '下载',
       variables: {
         title: 'Variables payload',
         description: '只创建 Figma Variables，不创建右侧 Styles。'

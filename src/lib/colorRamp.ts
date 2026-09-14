@@ -1,19 +1,27 @@
 import type { RgbaColor } from '../domain/types';
+import {
+  clamp,
+  gamutMapToSrgb,
+  formatOklch,
+  type Oklch,
+  parseColorInput,
+  rgbaToHex,
+  rgbToOklch,
+  srgbToLinear
+} from './oklch';
 
 export interface ColorRampStep {
   step: number;
   name: string;
   hex: string;
+  /** The same value in the space the step was built in — `oklch(62.31% 0.1934 259.81)`. */
+  oklch: string;
+  /** The measured coordinates, for anything that needs to reason about the curve itself. */
+  coords: { l: number; c: number; h: number };
   rgba: RgbaColor;
   cssVariable: string;
   responsibility: string;
   isBase: boolean;
-}
-
-interface OklchColor {
-  l: number;
-  c: number;
-  h: number;
 }
 
 /**
@@ -37,116 +45,6 @@ const STEP_RESPONSIBILITIES = [
   'low contrast foreground',
   'high contrast foreground'
 ];
-
-function clamp(value: number, min = 0, max = 1): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-function normalizeHex(input: string): string | null {
-  const clean = input.trim().replace(/^#/, '');
-  if (/^[0-9a-f]{3}$/i.test(clean)) {
-    return `#${clean
-      .split('')
-      .map((char) => char + char)
-      .join('')
-      .toUpperCase()}`;
-  }
-  if (/^[0-9a-f]{6}$/i.test(clean)) return `#${clean.toUpperCase()}`;
-  return null;
-}
-
-function srgbToLinear(value: number): number {
-  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-}
-
-function linearToSrgb(value: number): number {
-  return value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055;
-}
-
-function rgbToOklch(color: RgbaColor): OklchColor {
-  const r = srgbToLinear(color.r);
-  const g = srgbToLinear(color.g);
-  const b = srgbToLinear(color.b);
-
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-
-  const oklabL = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
-  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-  const bAxis = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  const hue = (Math.atan2(bAxis, a) * 180) / Math.PI;
-
-  return {
-    l: oklabL,
-    c: Math.sqrt(a * a + bAxis * bAxis),
-    h: hue < 0 ? hue + 360 : hue
-  };
-}
-
-function oklchToRgb(color: OklchColor): RgbaColor {
-  const hue = (color.h * Math.PI) / 180;
-  const a = color.c * Math.cos(hue);
-  const bAxis = color.c * Math.sin(hue);
-
-  const lPrime = color.l + 0.3963377774 * a + 0.2158037573 * bAxis;
-  const mPrime = color.l - 0.1055613458 * a - 0.0638541728 * bAxis;
-  const sPrime = color.l - 0.0894841775 * a - 1.291485548 * bAxis;
-
-  const l = lPrime ** 3;
-  const m = mPrime ** 3;
-  const s = sPrime ** 3;
-
-  return {
-    r: linearToSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    g: linearToSrgb(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    b: linearToSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
-    a: 1
-  };
-}
-
-function isInSrgb(color: RgbaColor): boolean {
-  return color.r >= 0 && color.r <= 1 && color.g >= 0 && color.g <= 1 && color.b >= 0 && color.b <= 1;
-}
-
-function oklchToDisplayRgb(color: OklchColor): RgbaColor {
-  let next = { ...color };
-  for (let attempts = 0; attempts < 24; attempts += 1) {
-    const rgb = oklchToRgb(next);
-    if (isInSrgb(rgb)) return rgb;
-    next = { ...next, c: next.c * 0.92 };
-  }
-
-  const clipped = oklchToRgb(next);
-  return {
-    r: clamp(clipped.r),
-    g: clamp(clipped.g),
-    b: clamp(clipped.b),
-    a: 1
-  };
-}
-
-function rgbaToHex(value: RgbaColor): string {
-  const toHex = (channel: number) =>
-    Math.round(clamp(channel) * 255)
-      .toString(16)
-      .padStart(2, '0')
-      .toUpperCase();
-
-  return `#${toHex(value.r)}${toHex(value.g)}${toHex(value.b)}`;
-}
-
-function hexToRgba(input: string): RgbaColor | null {
-  const hex = normalizeHex(input);
-  if (!hex) return null;
-
-  return {
-    r: parseInt(hex.slice(1, 3), 16) / 255,
-    g: parseInt(hex.slice(3, 5), 16) / 255,
-    b: parseInt(hex.slice(5, 7), 16) / 255,
-    a: 1
-  };
-}
 
 export type RampTheme = 'light' | 'dark';
 
@@ -304,13 +202,20 @@ function toPrimitiveColorPath(input: string): string {
  * surface a text step actually lands on (selection text sits on step 3, status text on step
  * 3). Clearing step 3 subsumes the page surface at step 1, which is always lighter.
  */
-const TEXT_STEP_TARGETS: Record<number, number> = { 11: 4.8, 12: 7.5 };
+export const TEXT_STEP_TARGETS: Record<number, number> = { 11: 4.8, 12: 7.5 };
+
+/**
+ * The step the text steps are measured against — the component background, the deepest surface
+ * a text step actually lands on. Exported so the generator's UI reports the same pairing the
+ * curve solved for, rather than a second, plausible-looking one.
+ */
+export const TEXT_CONTRAST_REFERENCE_STEP = 3;
 
 /** Step 12 has to stay visibly stronger than step 11 even when both end up clamped. */
 const MIN_TEXT_STEP_GAP = 0.04;
 
 function solveLightnessForContrast(
-  base: OklchColor,
+  base: Oklch,
   surface: RgbaColor,
   target: number,
   theme: RampTheme,
@@ -323,7 +228,7 @@ function solveLightnessForContrast(
 
   for (let attempts = 0; attempts < 40; attempts += 1) {
     const mid = (lo + hi) / 2;
-    const candidate = oklchToDisplayRgb({ l: mid, c: base.c, h: base.h });
+    const candidate = gamutMapToSrgb({ l: mid, c: base.c, h: base.h });
     if (contrastRatio(candidate, surface) >= target) {
       best = candidate;
       if (theme === 'light') lo = mid;
@@ -338,8 +243,13 @@ function solveLightnessForContrast(
   return best;
 }
 
-export function generateColorRamp(nameInput: string, baseHex: string, theme: RampTheme = 'light'): ColorRampStep[] | null {
-  const baseRgba = hexToRgba(baseHex);
+/**
+ * @param baseInput the seed colour, as hex or as CSS `oklch()`. Both land on the same sRGB
+ *   value; an `oklch()` outside the display gamut is mapped onto its boundary rather than
+ *   rejected, because the scale it seeds is still the scale the designer asked for.
+ */
+export function generateColorRamp(nameInput: string, baseInput: string, theme: RampTheme = 'light'): ColorRampStep[] | null {
+  const baseRgba = parseColorInput(baseInput);
   if (!baseRgba) return null;
 
   const colorPath = toPrimitiveColorPath(nameInput);
@@ -349,14 +259,14 @@ export function generateColorRamp(nameInput: string, baseHex: string, theme: Ram
   const values = Array.from({ length: 12 }, (_, index) => {
     const step = index + 1;
     if (step === 9) return baseRgba;
-    return oklchToDisplayRgb({
+    return gamutMapToSrgb({
       l: lightnessCurve[index],
       c: getTargetChroma(baseOklch.c, step, theme),
       h: baseOklch.h
     });
   });
 
-  const surface = values[2];
+  const surface = values[TEXT_CONTRAST_REFERENCE_STEP - 1];
   let previousLimit = theme === 'light' ? 1 : 0;
   for (const step of [11, 12]) {
     const index = step - 1;
@@ -378,7 +288,7 @@ export function generateColorRamp(nameInput: string, baseHex: string, theme: Ram
   const separated = theme === 'light' ? twelve <= eleven - MIN_TEXT_STEP_GAP : twelve >= eleven + MIN_TEXT_STEP_GAP;
   if (!separated) {
     const pushed = clamp(theme === 'light' ? eleven - MIN_TEXT_STEP_GAP : eleven + MIN_TEXT_STEP_GAP, 0.02, 0.98);
-    const candidate = oklchToDisplayRgb({ l: pushed, c: baseOklch.c, h: baseOklch.h });
+    const candidate = gamutMapToSrgb({ l: pushed, c: baseOklch.c, h: baseOklch.h });
     // Judge the rendered colour, not the intended lightness: at the ends of the scale a push
     // is absorbed by sRGB clamping and the two steps still land on the same 8-bit value.
     const moved = rgbaToHex(candidate) !== rgbaToHex(values[10]);
@@ -389,7 +299,7 @@ export function generateColorRamp(nameInput: string, baseHex: string, theme: Ram
       // Step 12 is already pinned at the end of the scale, so pull step 11 back instead —
       // it has the looser target and can afford to give up the room.
       const pulled = clamp(theme === 'light' ? twelve + MIN_TEXT_STEP_GAP : twelve - MIN_TEXT_STEP_GAP, 0.02, 0.98);
-      const relaxed = oklchToDisplayRgb({ l: pulled, c: baseOklch.c, h: baseOklch.h });
+      const relaxed = gamutMapToSrgb({ l: pulled, c: baseOklch.c, h: baseOklch.h });
       if (contrastRatio(relaxed, surface) >= TEXT_STEP_TARGETS[11]) values[10] = relaxed;
     }
   }
@@ -397,10 +307,16 @@ export function generateColorRamp(nameInput: string, baseHex: string, theme: Ram
   return values.map((rgba, index) => {
     const step = index + 1;
     const variableName = `${colorPath}/${step}`;
+    // Read back off the rendered colour rather than the requested one: after gamut mapping
+    // and the contrast solve, what the step *is* and what the curve asked for can differ,
+    // and the readout has to describe the value that actually ships.
+    const measured = rgbToOklch(rgba);
     return {
       step,
       name: variableName,
       hex: rgbaToHex(rgba),
+      oklch: formatOklch(measured),
+      coords: { l: measured.l, c: measured.c, h: measured.h },
       rgba,
       cssVariable: `var(--${variableName.replace(/\//g, '-')})`,
       responsibility: STEP_RESPONSIBILITIES[index],
@@ -457,6 +373,8 @@ export function pickOnColor(nameInput: string, ramp: ColorRampStep[]): OnColorCh
 export interface AlphaRampStep {
   step: number;
   name: string;
+  /** Carries its alpha, as `oklch(L C H / A)`. */
+  oklch: string;
   rgba: RgbaColor;
   cssVariable: string;
   responsibility: string;
@@ -482,10 +400,12 @@ export function generateAlphaRamp(nameInput: string, source: RgbaColor, theme: R
     const alpha = theme === 'dark' ? darkAlpha : lightAlpha;
     const step = index + 1;
     const stepName = `${name}/${step}`;
+    const rgba = { r: source.r, g: source.g, b: source.b, a: alpha };
     return {
       step,
       name: stepName,
-      rgba: { r: source.r, g: source.g, b: source.b, a: alpha },
+      oklch: formatOklch(rgbToOklch(rgba)),
+      rgba,
       cssVariable: `var(--${stepName.replace(/\//g, '-')})`,
       responsibility
     };

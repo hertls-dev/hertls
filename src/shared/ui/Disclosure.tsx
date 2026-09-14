@@ -7,6 +7,12 @@ interface DisclosureProps {
   /** Sections that need attention open themselves; bulk reference material stays shut. */
   defaultOpen?: boolean;
   tone?: 'default' | 'danger' | 'warning' | 'success';
+  /**
+   * Fires when the section opens or closes. `<details>` keeps its children mounted whether it
+   * is open or not, so a section whose contents are expensive — a megabyte of stringified
+   * payload — can use this to build them only once someone asks to see them.
+   */
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 }
 
@@ -16,9 +22,13 @@ interface DisclosureProps {
  * presentation, and `<details>` gives it for free: keyboard operable, findable by the
  * browser's own in-page search, and it survives re-render without a store.
  */
-export function Disclosure({ title, meta, defaultOpen = false, tone = 'default', children }: DisclosureProps) {
+export function Disclosure({ title, meta, defaultOpen = false, tone = 'default', onToggle, children }: DisclosureProps) {
   return (
-    <details className={`disclosure disclosure--${tone}`} open={defaultOpen}>
+    <details
+      className={`disclosure disclosure--${tone}`}
+      open={defaultOpen}
+      onToggle={(event) => onToggle?.(event.currentTarget.open)}
+    >
       <summary className="disclosure__summary">
         <span className="disclosure__chevron" aria-hidden="true" />
         <span className="disclosure__title">{title}</span>

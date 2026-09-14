@@ -26,12 +26,12 @@ describe('panel state survives a round trip through the library', () => {
   });
 
   it('recovers an edited base hex through the ramp', () => {
-    const edited = createInitialSystemColors().map((c) => (c.id === 'primary' ? { ...c, hex: '#123456' } : c));
+    const edited = createInitialSystemColors().map((c) => (c.id === 'primary' ? { ...c, base: '#123456' } : c));
     const library = updateScaleCollection(
       updateThemeCollection(synced, createColorVariables(edited)),
       createNumberVariables(createInitialPrimitiveGroups())
     );
-    expect(deriveSystemColors(library).find((c) => c.id === 'primary')!.hex).toBe('#123456');
+    expect(deriveSystemColors(library).find((c) => c.id === 'primary')!.base).toBe('#123456');
   });
 
   it('recovers the step a semantic role was re-pointed at', () => {
@@ -175,7 +175,7 @@ describe('the base ramp step', () => {
   });
 
   it('is the step deriveSystemColors reads, for every role', () => {
-    const edited = createInitialSystemColors().map((role) => ({ ...role, hex: '#abcdef' }));
+    const edited = createInitialSystemColors().map((role) => ({ ...role, base: '#ABCDEF' }));
     const library = updateScaleCollection(
       updateThemeCollection(synced, createColorVariables(edited)),
       createNumberVariables(createInitialPrimitiveGroups())
@@ -192,7 +192,7 @@ describe('the base ramp step', () => {
         )
       }
     };
-    expect(deriveSystemColors(library).every((role) => role.hex === '#abcdef')).toBe(true);
+    expect(deriveSystemColors(library).every((role) => role.base === '#ABCDEF')).toBe(true);
     expect(deriveSystemColors(stripped)).toEqual(createInitialSystemColors());
   });
 });

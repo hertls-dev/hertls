@@ -9,12 +9,12 @@ React + Vite + TypeScript. English / Chinese UI.
 
 ## What it does
 
-You give it a base hex per colour role and a few numeric scales. It derives a complete light and
-dark scale in OKLCH, works out which foreground each solid fill can actually carry, wires the
-whole token graph, and refuses to export anything that would fail in Figma.
+You give it a base colour per role — hex or CSS `oklch()` — and a few numeric scales. It derives a
+complete light and dark scale in OKLCH, works out which foreground each solid fill can actually
+carry, wires the whole token graph, and refuses to export anything that would fail in Figma.
 
 ```text
-base hex + numeric scales
+base colour + numeric scales
         │
         ▼  generate
 Theme · Scale                  raw values, one theme axis
@@ -87,14 +87,41 @@ theme. Keeping one axis per layer is what avoids that.
 
 ## Colour generation
 
-Both scales are generated from the same base hex, in OKLCH, with **identical step semantics**:
+### Why OKLCH
+
+Every scale is built in OKLCH, and sRGB is only the transport Figma and the browser happen to
+speak. Three properties are doing the work:
+
+- **A lightness step is the same step at every hue.** OKLCH's `L` is perceptual, so one twelve-step
+  curve serves all nine roles. In HSL the same numeric step reads as a large change in yellow and a
+  small one in blue, which is why an HSL-built palette has to be hand-corrected per hue.
+- **Hue survives a lightness change.** `H` is an input, not a by-product, so a blue darkened for
+  step 12 stays blue. Darkening the same blue in HSL swings it purple.
+- **Out-of-gamut is a chroma question, and only a chroma question.** `L` and `H` are the two axes a
+  token system cannot let drift — a step that darkened would break the contrast it was solved for,
+  one that shifted hue would leave its own scale. So gamut mapping binary-searches `C` down to the
+  sRGB boundary at that exact `L` and `H`. Per-channel clipping, the usual alternative, moves all
+  three at once and turns saturated darks muddy.
+
+The notation is first class throughout: a seed is accepted as hex **or** `oklch()` and the generator
+switches a role between the two in place; every ramp step carries its own reading (`L 75 C .132
+H 223`, exact string on hover); and the DTCG bundle ships the reading in `$extensions.oklch` beside
+the hex `$value` the importer requires. Precision is set where the notation round-trips to the same
+8-bit colour — at two decimals of `L` it does not, which would put the two halves of an exported
+token in disagreement.
+
+`src/lib/oklch.ts` is the only place the conversion matrices live.
+
+### The twelve steps
+
+Both scales are generated from the same base colour, in OKLCH, with **identical step semantics**:
 
 | Step | Means | In light | In dark |
 |---|---|---|---|
 | 1–2 | page and subtle surface | near-white | near-black |
 | 3–5 | component background | | |
 | 6–8 | borders | | |
-| **9** | **solid fill — the base hex, untouched in both themes** | | |
+| **9** | **solid fill — the base colour, untouched in both themes** | | |
 | 10 | solid fill hover | | |
 | **11** | **body text** ≥ 4.5:1 vs step 3 | | |
 | **12** | **high-contrast text** ≥ 7:1 vs step 3 | | |
@@ -166,6 +193,43 @@ ends at. Failures are errors, not advice.
 
 ---
 
+## The styles layer is derived, not listed
+
+Every other layer is generated from a decision someone made — Theme from the seeds, Semantic from
+the alias map, Component from the component map. Styles were the exception: a fixed list in the
+starter fixture. That is how the library came to publish paint styles for **17 of its 79 semantic
+colour roles**, with no rule saying which 17. The set could not track the roles because nothing
+connected them.
+
+None of it needed inventing:
+
+| Style | Derived from |
+|---|---|
+| Paint | one per semantic colour role, bound to that role |
+| Text | a `font-size/*` role plus the `line-height/*` role sharing its key |
+| Effect | a `blur/elevation/*` role plus the `color/shadow/*` role sharing its key |
+| Grid | **nothing** — Figma exposes no binding API, so there is nothing to derive |
+
+Shadow colours are deliberately kept out of the paint styles: the effect styles already bind them
+as `effects[0].color`, and a second publication under another name would invite someone to fill a
+rectangle with a shadow.
+
+The one judgement left is which colour-role families publish paint styles, so that is the only
+control the panel offers — a checkbox per family, all on by default.
+
+Two things this had to get right, both caught by the existing tests rather than by inspection:
+
+- **A literal is a fallback, not a copy.** Figma shows a style's own value when its binding cannot
+  resolve, so a literal that has drifted from its token silently wins in the UI. Semantic roles are
+  aliases by construction, so the generator resolves the alias chain to a real number; reading
+  `valuesByMode` directly yields an alias object and a default, which shipped nine text styles at
+  one size while their bindings all pointed elsewhere.
+- **Regenerating replaces every `TEXT` binding**, including the `fontFamily` one `applyGlobalFont`
+  adds — so the typeface is re-applied afterwards. The Spec Gate calls a text style with no
+  `fontFamily` binding an error, which is exactly how this surfaced.
+
+---
+
 ## Verified Figma constraints
 
 These were each found by running against a real file, not read from documentation.
@@ -213,15 +277,37 @@ Figma's own *export* dump is a different dialect and will not import:
 
 Aliases are dot paths in both; the importer turns `a.b.c` into the variable name `a/b/c`.
 
-The other export actions target the companion plugin and a REST proxy:
+The other export actions target the companion plugin and a REST proxy. Each is previewable in
+the page and downloadable or copyable on its own, because the full bundle is the wrong unit when
+only one step needs re-running:
 
-1. `Export Variables payload` — `CREATE_VARIABLES`
-2. `Export Styles payload` — `CREATE_STYLES`
-3. `Export Bindings payload` — `BIND_STYLES_TO_VARIABLES`
-4. `Export Create All payload`
-5. `Export REST Variables draft`
-6. `Export portable tokens`
-7. `Export Figma import bundle (manifest + variables)`
+1. `Variables payload` — `CREATE_VARIABLES`
+2. `Styles payload` — `CREATE_STYLES`
+3. `Bindings payload` — `BIND_STYLES_TO_VARIABLES`
+4. `Create All payload`
+5. `REST Variables draft`
+6. `Portable tokens` — the whole library, variables, styles and bindings, in a shape a system
+   that is not Figma can read
+7. `Figma import bundle (manifest + variables)`
+
+The payload text itself is built only when its section is opened. `<details>` keeps its children
+mounted either way, so rendering all five unconditionally put several megabytes of stringified
+JSON into the DOM on first paint.
+
+---
+
+## Where the work is kept
+
+The library is saved to `localStorage` on every change and restored on load, with a banner saying
+when the restore came from and a one-click way back to the defaults. There is no server, so the
+browser is the only place a session can survive a refresh.
+
+A save is trusted no further than it can be checked: it carries a revision, and one written by a
+different revision — or one that no longer looks like a library — is discarded rather than
+migrated. A token library is cheap to rebuild from the panels and expensive to debug when it is
+subtly wrong. Every storage call is guarded, because Safari's private mode throws on access
+rather than returning null; a user who has blocked site data gets an app that forgets, not one
+that fails to start.
 
 ---
 
@@ -261,7 +347,7 @@ src/
     sampleLibrary.ts            starter stub the sync panels build on
   features/variables/
     PrimitiveSetupPanel.tsx     writes Theme and Scale from one button
-    ColorRampGenerator.tsx      per-role base hex, blocks sync on an unparseable one
+    ColorRampGenerator.tsx      per-role base colour, hex or oklch(), blocks sync on an unparseable one
     PrimitiveValueEditor.tsx    the numeric scales
     SemanticSetupPanel.tsx      colour roles; owns the density modes and the upsert merge
     SpacingSetupPanel.tsx       numeric roles, written into Semantic alongside the colour roles
@@ -270,15 +356,19 @@ src/
     SemanticComponentCoverage.tsx   Ant Design component families vs the roles they need
   features/
     styles/ bindings/           right-panel styles and their bindings
+    styles/StylesSetupPanel.tsx which colour families publish a paint style; writes the layer
     spec-validation/            Spec Gate UI
     import-export/ preview/     export actions and payload previews
   lib/
+    oklch.ts                    the colour space: conversion, gamut mapping, oklch() notation
     colorRamp.ts                OKLCH scales, on-colour, contrast floors, alpha ramp
     variableSpecRules.ts        every Spec Gate check
     figmaDtcg.ts                DTCG bundle + import manifest
     syncedLibrary.ts            the library after every panel has synced
     derive.ts                   reads panel state back out of a library
-    payloads.ts                 plugin payloads + REST draft
+    payloads.ts                 plugin payloads + REST draft + portable tokens
+    persistence.ts              the library across a refresh, and what to do with a stale save
+    generatedStyles.ts          paint, text and effect styles derived from the semantic roles
     color.ts  download.ts
   *.test.ts                     141 guards across 7 files
 

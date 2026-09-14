@@ -19,6 +19,7 @@ const FIGMA_SCOPES = new Set([
 
 const collections = sampleLibrary.variables.collections;
 const semantic = collections.find((collection) => collection.role === 'SEMANTIC')!;
+const theme = collections.find((collection) => collection.role === 'THEME')!;
 const primitives = collections.find((collection) => collection.role === 'THEME')!;
 
 /** Mirrors microsoft/figma-variables-import: getAllTokens() flattens groups into dot paths. */
@@ -75,6 +76,14 @@ describe('figma DTCG export', () => {
     const extensions = token.$extensions as Record<string, unknown>;
     expect(extensions.codeSyntaxPlatform).toBe('WEB');
     expect(typeof extensions.codeSyntax).toBe('string');
+  });
+
+  it('carries the OKLCH reading beside the hex, without displacing it', () => {
+    const tokens = getAllTokens(buildVariableModeExport(theme, theme.modes[0]));
+    const token = Object.values(tokens).find((candidate) => candidate.$type === 'color' && typeof candidate.$value === 'string' && (candidate.$value as string).startsWith('#'))!;
+    // The importer reads $value; it would reject an oklch() string there.
+    expect(token.$value).toMatch(/^#[0-9a-f]{6}([0-9a-f]{2})?$/);
+    expect((token.$extensions as Record<string, unknown>).oklch).toMatch(/^oklch\(/);
   });
 
   it('groups tokens by name segment so dots map back to Figma slashes', () => {

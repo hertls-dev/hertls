@@ -28,8 +28,8 @@ describe('the state the app opens on', () => {
   });
 });
 
-describe('an unparseable base hex', () => {
-  const colors = createInitialSystemColors().map((color) => (color.id === 'primary' ? { ...color, hex: '#zzz' } : color));
+describe('an unparseable base colour', () => {
+  const colors = createInitialSystemColors().map((color) => (color.id === 'primary' ? { ...color, base: '#zzz' } : color));
 
   it('produces no ramp at all rather than a partial one', () => {
     expect(generateColorRamp('color/primary', '#zzz')).toBeNull();
