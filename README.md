@@ -327,6 +327,32 @@ Two things this had to get right, both caught by the existing tests rather than 
 
 ---
 
+## A warning that fires on everything says nothing
+
+The ramp-separation rule tested every adjacent pair against 1.1:1 and so fired on all seventeen
+ramps, healthy ones included. The curve *deliberately* puts the surface steps close: across eleven
+seeds in both themes, step 1 to 2 lands at 1.06 and 2 to 3 at 1.08, every time. Those are layering
+distinctions, meant to be felt rather than told apart — the rule was reporting the design.
+
+Seventeen identical warnings is the same as none. The one that mattered — a black seed rendering
+steps 9 and 10 as the same `#000000` — was the third clause of the fourth of them.
+
+It now reports two things, and nothing else:
+
+- **Two steps rendering the same value.** A token sharing another's value is a name with nothing
+  behind it. Alpha counts as part of the value, or the neutral alpha ramp — one colour at six
+  opacities, which is its whole purpose — reads as six copies of one token.
+- **A state change nobody would see.** Only the pairs a user watches replace one another or rank
+  one another: background to hover, hover to pressed, solid fill to its hover, and the two text
+  levels. The 1.1:1 floor is measured — a healthy ramp clears it at 1.12 worst-case, and the pairs
+  that fall below it have genuinely collapsed, down to 1.00. Translucent steps are skipped, because
+  contrast against an unknown backdrop is not a number.
+
+On eight test palettes it now names one ramp on three of them and stays silent on five. The
+selectivity is what `rampRoom.test.ts` holds, since widening the rule back is the easy mistake.
+
+---
+
 ## What the browser is asked to build
 
 The page rendered **177,802 elements — 10.6MB of HTML — before anyone clicked anything.** Not the

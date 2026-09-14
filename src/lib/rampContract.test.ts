@@ -86,7 +86,7 @@ describe('a ramp stays a scale at both ends', () => {
     // still generates — what must not happen is the file taking three identical steps with
     // nothing said about it.
     const collapsed = validateVariableSpec(libraryWithPrimary('#000000'), 'en').filter(
-      (check) => check.title.includes('distinct steps') && check.severity === 'warning'
+      (check) => check.title.includes('room for its steps') && check.severity === 'warning'
     );
     expect(collapsed.length).toBeGreaterThan(0);
     expect(collapsed.some((check) => check.detail.includes('color/primary'))).toBe(true);
@@ -130,7 +130,7 @@ describe('the shipped neutral seed carries the content roles', () => {
     // `content/primary` cannot be told apart. The ramp still generates — the Spec Gate is what
     // makes the trade-off visible, so the call to reseed stays the designer's.
     const warnings = validateVariableSpec(libraryWithPrimary('#2AC0EB'), 'en')
-      .filter((check) => check.severity === 'warning' && check.title.includes('distinct steps'))
+      .filter((check) => check.severity === 'warning' && check.title.includes('room for its steps'))
       .map((check) => check.detail);
     expect(warnings.some((detail) => detail.includes('color/neutral'))).toBe(true);
   });

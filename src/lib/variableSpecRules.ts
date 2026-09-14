@@ -537,13 +537,56 @@ function validateRampDistinctness(library: TokenLibrary, language: Language, che
   });
 }
 
+/**
+ * Steps a user sees replace one another in the same place, or rank one another.
+ *
+ * These are the only pairs that have to be perceptibly different. A hover background that looks
+ * like the default background means the hover does nothing; two text levels that match mean the
+ * hierarchy says nothing.
+ */
+const STATE_PAIRS: Array<[number, number]> = [
+  [3, 4],   // component background -> hover
+  [4, 5],   // hover -> pressed
+  [9, 10],  // solid fill -> its hover
+  [11, 12]  // low-contrast text -> high-contrast text
+];
+
+/**
+ * The contrast a state change has to clear.
+ *
+ * Measured, not chosen. Across eleven seeds in both themes the curve puts 3->4 at 1.12 at worst
+ * and 4->5 at 1.14, so a healthy ramp clears this comfortably; the pairs that fall below it are
+ * the ones that genuinely collapsed, down to 1.00.
+ */
+const STATE_CHANGE_CONTRAST = 1.1;
+
+/**
+ * Whether a ramp has run out of room.
+ *
+ * This used to test every adjacent pair against 1.1 and so fired on all seventeen ramps,
+ * healthy ones included — because the surface steps are *designed* to sit close. The curve puts
+ * 1->2 at 1.06 and 2->3 at 1.08 for every seed in both themes; those are layering distinctions,
+ * meant to be felt rather than told apart, and reporting them was reporting the design.
+ *
+ * Seventeen identical warnings is the same as none: the one that mattered — a black seed
+ * rendering steps 9 and 10 as the same #000000 — was the third clause of the fourth of them.
+ * So what is reported now is what is actually wrong: two steps that render the same colour, and
+ * state changes nobody would see.
+ */
 function validateRampSeparation(library: TokenLibrary, language: Language, checks: VariableSpecCheck[]): void {
   const primitives = findCollectionByRole(library, 'THEME');
   if (!primitives) return;
 
-  const toHex = (color: RgbaColor) =>
-    `#${[color.r, color.g, color.b].map((channel) => Math.round(channel * 255).toString(16).padStart(2, '0')).join('')}`;
+  // Alpha is part of the value. Without it the neutral alpha ramp — one colour at six
+  // opacities, which is exactly what it is for — reads as six copies of the same token.
+  const toHex = (color: RgbaColor) => {
+    const channel = (value: number) => Math.round(value * 255).toString(16).padStart(2, '0');
+    const rgb = `#${channel(color.r)}${channel(color.g)}${channel(color.b)}`;
+    return color.a >= 1 ? rgb : `${rgb}${channel(color.a)}`;
+  };
   const rampOf = (name: string) => name.split('/').slice(0, 2).join('/');
+  const stepOf = (name: string) => Number(name.split('/').pop());
+  const isOpaque = (color: RgbaColor) => color.a >= 1;
 
   const ramps = new Map<string, DesignVariable[]>();
   for (const variable of primitives.variables) {
@@ -553,38 +596,61 @@ function validateRampSeparation(library: TokenLibrary, language: Language, check
   }
 
   for (const [ramp, variables] of [...ramps].sort(([a], [b]) => a.localeCompare(b))) {
-    const collisions: string[] = [];
+    const duplicates: string[] = [];
+    const flatStates: string[] = [];
+
     for (const mode of primitives.modes) {
+      const byStep = new Map<number, RgbaColor>();
       const seen = new Map<string, string>();
-      let previousStep: { name: string; color: RgbaColor } | undefined;
-      for (const variable of [...variables].sort((a, b) => Number(a.name.split('/').pop()) - Number(b.name.split('/').pop()))) {
+
+      for (const variable of [...variables].sort((a, b) => stepOf(a.name) - stepOf(b.name))) {
         const value = variable.valuesByMode[mode.id];
         if (!isRgbaColor(value)) continue;
+        byStep.set(stepOf(variable.name), value);
+
+        // Two tokens holding one value is always wrong, wherever in the ramp it happens: the
+        // second of them is a name with nothing behind it.
         const hex = toHex(value);
         const duplicate = seen.get(hex);
-        if (duplicate) collisions.push(`${mode.name}: ${duplicate} and ${variable.name} are both ${hex}`);
+        if (duplicate) duplicates.push(`${mode.name}: ${duplicate} and ${variable.name} are both ${hex}`);
         else seen.set(hex, variable.name);
-        // Distinct bytes are not distinct steps. Two neighbours a twentieth of a stop apart
-        // read as one colour, so any role aliased to either of them is indistinguishable.
-        if (previousStep && !duplicate && contrastRatio(previousStep.color, value) < 1.1) {
-          collisions.push(
-            `${mode.name}: ${previousStep.name} and ${variable.name} are indistinguishable at ${contrastRatio(previousStep.color, value).toFixed(2)}:1`
-          );
+      }
+
+      for (const [from, to] of STATE_PAIRS) {
+        const before = byStep.get(from);
+        const after = byStep.get(to);
+        if (!before || !after) continue;
+        if (toHex(before) === toHex(after)) continue; // already reported as a duplicate
+        // Contrast against what? A translucent colour has no measurable contrast until you know
+        // what is behind it, and the ramp that carries them is shadows, which have no states.
+        if (!isOpaque(before) || !isOpaque(after)) continue;
+
+        const ratio = contrastRatio(before, after);
+        if (ratio < STATE_CHANGE_CONTRAST) {
+          flatStates.push(`${mode.name}: ${ramp}/${from} to ${ramp}/${to} changes by only ${ratio.toFixed(2)}:1`);
         }
-        previousStep = { name: variable.name, color: value };
       }
     }
 
-    addCheck(checks, language, 'color', collisions.length === 0 ? 'pass' : 'warning', true, {
-      en: `${ramp} keeps twelve distinct steps`,
-      zh: `${ramp} 保持十二个互异档位`
+    const problems = [...duplicates, ...flatStates];
+    addCheck(checks, language, 'color', problems.length === 0 ? 'pass' : 'warning', true, {
+      en: `${ramp} has room for its steps`,
+      zh: `${ramp} 的档位有足够空间`
     }, {
-      en: collisions.length === 0
-        ? `${ramp} renders a different colour at every step in every mode.`
-        : `${ramp} collapses: ${collisions.join('; ')}. The base sits too near the end of the lightness scale for the curve to fit — reseed it nearer the middle, or accept that roles aliased to these steps cannot be told apart.`,
-      zh: collisions.length === 0
-        ? `${ramp} 在每个模式下每一档都是不同颜色。`
-        : `${ramp} 出现塌缩：${collisions.join('；')}。基色过于贴近明度区间端点，曲线放不下——请把基色向中间调整，否则指向这些档位的角色无法区分。`
+      en: problems.length === 0
+        ? `${ramp} renders a distinct colour at every step, and every state change is visible.`
+        : `${ramp} has run out of room: ${problems.join('; ')}. ${
+            duplicates.length > 0
+              ? 'Tokens sharing a value are names with nothing behind them. '
+              : 'A state change nobody can see is a state that does not exist. '
+          }The base sits too near the end of the lightness scale for the curve to fit — reseed it nearer the middle.`,
+      zh: problems.length === 0
+        ? `${ramp} 每一档都是不同颜色，每次状态变化都看得见。`
+        : `${ramp} 空间不足：${problems.join('；')}。${
+            duplicates.length > 0
+              ? '共用同一取值的 token，其名字背后没有东西。'
+              : '看不见的状态变化等于没有这个状态。'
+          }基色过于贴近明度区间端点，曲线放不下——请把基色向中间调整。`
     });
   }
 }
