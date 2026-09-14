@@ -61,6 +61,9 @@ const DTCG_TO_FIGMA_TYPE = {
   boolean: 'BOOLEAN'
 };
 
+const ICON_FONT_VARIABLE_PREFIX = 'icon-family/';
+const TEXT_NODE_UNBINDABLE_FIELDS = new Set(['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom']);
+
 function hexToRgba(hex) {
   const clean = String(hex).trim().replace(/^#/, '');
   const expand = clean.length === 3 || clean.length === 4 ? clean.split('').map((c) => c + c).join('') : clean;
@@ -379,6 +382,8 @@ function writeValue(variable, modeId, value, variableName, modeName, warn) {
 
 async function preloadFonts(bundle, warn, post) {
   const families = new Set();
+  const reportableFamilies = new Set();
+  const iconTokenFamilies = new Set();
   const explicit = [];
   const files = bundle.files || {};
 
@@ -386,6 +391,7 @@ async function preloadFonts(bundle, warn, post) {
   for (const definition of (stylesFile && stylesFile.text) || []) {
     if (!definition.fontFamily) continue;
     families.add(definition.fontFamily);
+    reportableFamilies.add(definition.fontFamily);
     explicit.push({ family: definition.fontFamily, style: definition.fontStyle || 'Regular' });
   }
 
@@ -395,6 +401,7 @@ async function preloadFonts(bundle, warn, post) {
       const walk = (node) => {
         if (node.type === 'TEXT' && node.fontFamily) {
           families.add(node.fontFamily);
+          reportableFamilies.add(node.fontFamily);
           explicit.push({ family: node.fontFamily, style: node.fontStyle || 'Regular' });
         }
         for (const child of node.children || []) walk(child);
@@ -410,17 +417,25 @@ async function preloadFonts(bundle, warn, post) {
       if (leaf.$type !== 'string' || isAlias(leaf.$value)) continue;
       const figmaExtension = (leaf.$extensions || {})['com.figma'] || {};
       const scopes = figmaExtension.scopes || [];
-      if (scopes.indexOf('FONT_FAMILY') !== -1 && typeof leaf.$value === 'string') families.add(leaf.$value);
+      if (scopes.indexOf('FONT_FAMILY') !== -1 && typeof leaf.$value === 'string') {
+        families.add(leaf.$value);
+        if (item.name.indexOf(ICON_FONT_VARIABLE_PREFIX) === 0) {
+          iconTokenFamilies.add(leaf.$value);
+        } else {
+          reportableFamilies.add(leaf.$value);
+        }
+      }
     }
   }
 
   for (const style of await figma.getLocalTextStylesAsync()) {
     if (!style.fontName || !style.fontName.family) continue;
     families.add(style.fontName.family);
+    reportableFamilies.add(style.fontName.family);
     explicit.push(style.fontName);
   }
 
-  if (families.size === 0) return;
+  if (families.size === 0) return { unavailableIconFamilies: new Set() };
 
   // Every weight of a wanted family, because a style in the file may use one the bundle never names.
   const wanted = [];
@@ -441,7 +456,7 @@ async function preloadFonts(bundle, warn, post) {
   // A family the file does not have at all never reaches the loop below, so without this it would
   // fail later as a bare "unloaded font" against whichever variable happened to carry it. Icon
   // fonts are the common case: they arrive as a token long before anyone installs the typeface.
-  const absent = [...families].filter((family) => !installed.has(family));
+  const absent = [...reportableFamilies].filter((family) => !installed.has(family));
   if (absent.length > 0) {
     warn(
       'These families are named by the bundle but are not installed for this file: ' +
@@ -468,6 +483,9 @@ async function preloadFonts(bundle, warn, post) {
     'Loaded ' + loaded + ' font ' + (loaded === 1 ? 'style' : 'styles') +
     (arrived.length > 0 ? ' for ' + arrived.join(', ') : '')
   );
+  return {
+    unavailableIconFamilies: new Set([...iconTokenFamilies].filter((family) => !installed.has(family)))
+  };
 }
 
 
@@ -656,6 +674,9 @@ async function renderNode(spec, resolveVariable, warn, propertyNodes, icons, sty
   for (const field of Object.keys(spec.bind || {})) {
     const variableName = spec.bind[field];
     if (!variableName) continue;
+    // Older component exports put label padding on text nodes. Figma cannot bind padding there,
+    // and the surrounding auto-layout frame already owns that spacing.
+    if (node.type === 'TEXT' && TEXT_NODE_UNBINDABLE_FIELDS.has(field)) continue;
     // The style already carries the size, and binding it again would fight the style.
     if (wornText && field === 'fontSize') continue;
     const variable = resolveVariable(variableName);
@@ -848,36 +869,48 @@ async function importComponents(file, resolveVariable, warn, post, replaceExisti
       const root = await renderNode(variant.node, resolveVariable, warn, propertyNodes, icons, styles);
 
       // The component itself is the frame: copy the rendered root onto it, then drop the stand-in.
-      component.layoutMode = root.layoutMode === 'NONE' ? 'HORIZONTAL' : root.layoutMode;
-      component.primaryAxisAlignItems = root.primaryAxisAlignItems;
-      component.counterAxisAlignItems = root.counterAxisAlignItems;
+      const rootIsText = root.type === 'TEXT';
+      const rootIsInstance = root.type === 'INSTANCE';
+      if (rootIsText || rootIsInstance || (root.layoutMode && root.layoutMode !== 'NONE')) {
+        component.layoutMode = rootIsText || rootIsInstance ? 'HORIZONTAL' : root.layoutMode;
+        component.primaryAxisAlignItems = rootIsText || rootIsInstance ? 'CENTER' : root.primaryAxisAlignItems;
+        component.counterAxisAlignItems = rootIsText || rootIsInstance ? 'CENTER' : root.counterAxisAlignItems;
+      }
       component.clipsContent = false;
-      while (root.children.length > 0) component.appendChild(root.children[0]);
-      // A style is carried across as a style. Copying the paints it produced would leave the
-      // component the right colour and no longer attached to the thing that decides it.
-      if (root.fillStyleId) await component.setFillStyleIdAsync(root.fillStyleId);
-      else component.fills = root.fills;
-      if (root.strokeStyleId) await component.setStrokeStyleIdAsync(root.strokeStyleId);
-      else component.strokes = root.strokes;
-      if (root.effectStyleId) await component.setEffectStyleIdAsync(root.effectStyleId);
-      if (root.dashPattern && root.dashPattern.length > 0) component.dashPattern = root.dashPattern;
-      component.strokeWeight = root.strokeWeight;
+      if (rootIsText || rootIsInstance) {
+        component.appendChild(root);
+        component.fills = [];
+        component.strokes = [];
+      } else {
+        while (root.children.length > 0) component.appendChild(root.children[0]);
+        // A style is carried across as a style. Copying the paints it produced would leave the
+        // component the right colour and no longer attached to the thing that decides it.
+        if (root.fillStyleId) await component.setFillStyleIdAsync(root.fillStyleId);
+        else component.fills = root.fills;
+        if (root.strokeStyleId) await component.setStrokeStyleIdAsync(root.strokeStyleId);
+        else component.strokes = root.strokes;
+        if (root.effectStyleId) await component.setEffectStyleIdAsync(root.effectStyleId);
+        if (root.dashPattern && root.dashPattern.length > 0) component.dashPattern = root.dashPattern;
+        component.strokeWeight = root.strokeWeight;
+      }
 
       // Re-apply what lived on the stand-in frame, resize before sizing for the same reason.
       applySizing(component, variant.node, warn);
 
-      for (const field of Object.keys(variant.node.bind || {})) {
-        const variableName = variant.node.bind[field];
-        if (!variableName) continue;
-        const variable = resolveVariable(variableName);
-        if (!variable) continue;
-        if (field === 'cornerRadius') {
-          for (const corner of CORNER_FIELDS) bindField(component, corner, variable, component.name, warn);
-        } else {
-          bindField(component, field, variable, component.name, warn);
+      if (!rootIsText) {
+        for (const field of Object.keys(variant.node.bind || {})) {
+          const variableName = variant.node.bind[field];
+          if (!variableName) continue;
+          const variable = resolveVariable(variableName);
+          if (!variable) continue;
+          if (field === 'cornerRadius') {
+            for (const corner of CORNER_FIELDS) bindField(component, corner, variable, component.name, warn);
+          } else {
+            bindField(component, field, variable, component.name, warn);
+          }
         }
       }
-      root.remove();
+      if (!rootIsText && !rootIsInstance) root.remove();
       components.push(component);
     }
 
@@ -1195,7 +1228,7 @@ async function importBundle(bundle) {
   }
 
   // Before any write: a font family variable cannot be set while its font is unloaded.
-  await preloadFonts(bundle, warn, post);
+  const fontPreload = await preloadFonts(bundle, warn, post);
 
   const existingCollections = await figma.variables.getLocalVariableCollectionsAsync();
   const existingVariables = await figma.variables.getLocalVariablesAsync();
@@ -1275,6 +1308,13 @@ async function importBundle(bundle) {
             writeValue(variable, modeId, rgba, item.name, modeName, warn);
           } else if (resolvedType === 'FLOAT') {
             writeValue(variable, modeId, Number(leaf.$value), item.name, modeName, warn);
+          } else if (
+            resolvedType === 'STRING' &&
+            item.name.indexOf(ICON_FONT_VARIABLE_PREFIX) === 0 &&
+            typeof leaf.$value === 'string' &&
+            fontPreload.unavailableIconFamilies.has(leaf.$value)
+          ) {
+            continue;
           } else {
             writeValue(variable, modeId, leaf.$value, item.name, modeName, warn);
           }

@@ -6,7 +6,7 @@ import { sampleLibrary } from '../src/domain/sampleLibrary';
 import { buildSyncedLibrary } from '../src/lib/syncedLibrary';
 import { createFigmaExportFiles } from '../src/lib/figmaDtcg';
 import { createStylesExportFile } from '../src/lib/figmaStyles';
-import { createComponentsExportFile } from '../src/lib/figmaComponents';
+import { createComponentsExportFile, type RenderNode } from '../src/lib/figmaComponents';
 import { createIconsExportFile, ICONS_PAGE } from '../src/lib/figmaIcons';
 import { iconCount } from '../src/features/variables/IconLibraryEditor';
 import type { TokenLibrary } from '../src/domain/types';
@@ -96,7 +96,7 @@ interface StubStyle {
 
 interface StubNode {
   id: string;
-  type: 'FRAME' | 'TEXT' | 'COMPONENT' | 'COMPONENT_SET' | 'PAGE';
+  type: 'FRAME' | 'TEXT' | 'COMPONENT' | 'COMPONENT_SET' | 'PAGE' | 'INSTANCE' | 'VECTOR';
   name: string;
   description?: string;
   x: number;
@@ -234,6 +234,15 @@ function createStub({
   // Every node ever made, so a swap property can be checked against what the file actually holds.
   const allNodes: StubNode[] = [];
 
+  function isInsideInstance(node: StubNode) {
+    let parent = node.parent;
+    while (parent) {
+      if (parent.type === 'INSTANCE') return true;
+      parent = parent.parent;
+    }
+    return false;
+  }
+
   function createNode(type: StubNode['type'], name = ''): StubNode {
     const node: StubNode = {
       id: `n${(uid += 1)}`,
@@ -256,6 +265,9 @@ function createStub({
       boundFields: {},
       removed: false,
       appendChild(child: StubNode) {
+        if (child.parent && isInsideInstance(child)) {
+          throw new Error('in appendChild: Cannot move node. Node is inside of an instance');
+        }
         if (child.parent) child.parent.children = child.parent.children.filter((candidate) => candidate !== child);
         child.parent = this;
         this.children.push(child);
@@ -271,6 +283,12 @@ function createStub({
       },
       setBoundVariable(field: string, variable: StubVariable) {
         if (!BINDABLE.includes(field)) throw new Error(`${field} is not a bindable node field`);
+        if (field === 'fontSize' && this.type !== 'TEXT') {
+          throw new Error(`in setBoundVariable: invalid variable field for non-text node: '${field}'`);
+        }
+        if (this.type === 'TEXT' && field !== 'fontSize' && field !== 'characters' && field !== 'visible') {
+          throw new Error(`in setBoundVariable: invalid field for text node: '${field}'`);
+        }
         if ((field === 'width' || field === 'height') && this.layoutSizingHorizontal === undefined && this.layoutMode === 'NONE') {
           throw new Error(`cannot bind ${field} outside auto layout`);
         }
@@ -324,6 +342,7 @@ function createStub({
         instance.width = this.width;
         instance.height = this.height;
         instance.layoutMode = this.layoutMode;
+        for (const child of this.children) instance.appendChild(child.clone());
         return instance;
       },
       findAllWithCriteria({ types }: { types: string[] }) {
@@ -389,6 +408,9 @@ function createStub({
       configurable: true,
       get: () => (node as unknown as { _lm?: string })._lm ?? 'NONE',
       set(value: string) {
+        if (!['NONE', 'HORIZONTAL', 'VERTICAL'].includes(value)) {
+          throw new Error('in set_layoutMode: Property "layoutMode" failed validation: Required value missing');
+        }
         // Remembered so a test can tell whether a grid was switched on before or after it was
         // filled — the difference between one layout pass and one per child.
         if (value !== 'NONE' && (node as unknown as { _lm?: string })._lm === undefined) {
@@ -422,6 +444,16 @@ function createStub({
           throw new Error(`unloaded font "${node.fontName.family} ${node.fontName.style}"`);
         }
         (node as unknown as { _c?: string })._c = value;
+      }
+    });
+    Object.defineProperty(node, 'componentPropertyReferences', {
+      configurable: true,
+      get: () => (node as unknown as { _refs?: Record<string, string> })._refs,
+      set(value: Record<string, string> | undefined) {
+        if (isInsideInstance(node)) {
+          throw new Error('in set_componentPropertyReferences: Cannot modify a layer inside an instance');
+        }
+        (node as unknown as { _refs?: Record<string, string> })._refs = value;
       }
     });
 
@@ -883,15 +915,17 @@ describe('figma-plugin/code.js', () => {
     expect(Object.keys(colour.valuesByMode).length).toBeGreaterThan(0);
   });
 
-  it('names an icon font the file has never had, rather than failing as a bare unloaded font', async () => {
-    // An icon set arrives as a token long before anyone installs the typeface, so the warning has
-    // to say which family to install — not just that some variable was rejected.
+  it('quietly skips an icon font variable when the font is not installed', async () => {
+    // The icon page is drawn as vectors, so a missing icon font is only a code-consumption token.
+    // It should not leave a scary warning at the end of an otherwise successful library import.
     const stub = createStub({ availableFonts: ['Inter', 'Poppins'] });
     const { error, done } = await stub.run(buildBundle());
 
     expect(error).toBeUndefined();
-    expect(done.warnings.join(' ')).toContain('Phosphor');
-    expect(done.warnings.join(' ')).toContain('not installed for this file');
+    expect(done.warnings.join(' ')).not.toContain('Phosphor');
+    expect(done.warnings.join(' ')).not.toContain('not installed for this file');
+    const iconFont = stub.variables.find((candidate) => candidate.name === 'icon-family/phosphor')!;
+    expect(Object.keys(iconFont.valuesByMode)).toHaveLength(0);
     // The run still lands everything that does not depend on that family.
     const colour = stub.variables.find((candidate) => candidate.name === 'color/neutral/9')!;
     expect(Object.keys(colour.valuesByMode).length).toBeGreaterThan(0);
@@ -1113,6 +1147,33 @@ describe('figma-plugin/code.js', () => {
     const text = stub.styles.find((candidate) => candidate.kind === 'TEXT')!;
     expect(text.fontName).toBeUndefined();
     expect(text.fontSize).toBeGreaterThan(0);
+  });
+
+  it('skips text padding bindings from older component payloads without warning', async () => {
+    const stub = createStub();
+    const bundle = buildBundle();
+    const components = bundle.files['components.json'] as {
+      sets: Array<{ name: string; variants: Array<{ node: RenderNode }> }>;
+    };
+    const switchSet = components.sets.find((set) => set.name === 'Switch')!;
+
+    const walk = (node: RenderNode) => {
+      if (node.type === 'TEXT' && node.name === 'Label') {
+        node.bind = {
+          ...(node.bind || {}),
+          paddingLeft: 'switch/base/padding-x',
+          paddingRight: 'switch/base/padding-x'
+        };
+      }
+      for (const child of node.children || []) walk(child);
+    };
+    for (const variant of switchSet.variants) walk(variant.node);
+
+    const { error, done } = await stub.run(bundle);
+
+    expect(error).toBeUndefined();
+    expect(done.warnings.join(' ')).not.toContain('paddingLeft on Label');
+    expect(done.warnings.join(' ')).not.toContain('paddingRight on Label');
   });
 
   it('builds a component set per spec, with every variant', async () => {
@@ -1441,6 +1502,34 @@ describe('figma-plugin/code.js', () => {
     expect(icon.componentPropertyReferences!.visible).toMatch(/^Show icon#/);
     // The icon ships hidden; the boolean property is what reveals it.
     expect(icon.visible).toBe(false);
+  });
+
+  it('keeps a text-root component as a real text layer', async () => {
+    const stub = createStub();
+    await stub.run(buildBundle());
+
+    const typography = stub.componentSet('Typography');
+    const variant = typography.children.find((child) => child.name === 'Type=Default, Strong=False')!;
+    const text = variant.children.find((child) => child.name === 'Text')!;
+
+    expect(text.type).toBe('TEXT');
+    expect(text.characters).toBe('Text');
+    expect(text.componentPropertyReferences!.characters).toMatch(/^Text#/);
+  });
+
+  it('keeps an instance-root component as a real instance layer', async () => {
+    const stub = createStub();
+    const bundle = await buildBundleWithIcons();
+    await stub.run({ ...bundle, importIcons: true, iconSets: ['phosphor'] });
+
+    const rate = stub.componentSet('Rate');
+    const variant = rate.children.find((child) => child.name === 'Filled=True, Disabled=False')!;
+    const star = variant.children.find((child) => child.name === 'Star')!;
+
+    expect(star.type).toBe('INSTANCE');
+    expect(star.mainComponent?.name).toBe('Phosphor/24/star');
+    expect(variant.boundFields.width).toBe('rate/base/icon-size');
+    expect(variant.boundFields.height).toBe('rate/base/icon-size');
   });
 
   it('leaves an existing component set alone unless the run asks to replace it', async () => {

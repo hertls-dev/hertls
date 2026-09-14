@@ -614,7 +614,7 @@ function switchVariant(combo: Record<string, string>, fontFamily: string, icon: 
         fontFamily,
         fontStyle: 'Regular',
         fills: [{ variable: 'switch/base/fg' }],
-        bind: { fontSize: 'switch/base/font-size', paddingLeft: 'switch/base/padding-x', paddingRight: 'switch/base/padding-x' },
+        bind: { fontSize: 'switch/base/font-size' },
         visible: false,
         componentProperty: { name: 'Label', type: 'BOOLEAN' as const }
       }]),
@@ -645,7 +645,7 @@ function switchVariant(combo: Record<string, string>, fontFamily: string, icon: 
         fontFamily,
         fontStyle: 'Regular',
         fills: [{ variable: 'switch/base/fg' }],
-        bind: { fontSize: 'switch/base/font-size', paddingLeft: 'switch/base/padding-x', paddingRight: 'switch/base/padding-x' },
+        bind: { fontSize: 'switch/base/font-size' },
         visible: false,
         componentProperty: { name: 'Label', type: 'BOOLEAN' as const }
       }] : [])

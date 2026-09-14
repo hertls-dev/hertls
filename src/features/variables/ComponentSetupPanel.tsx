@@ -805,7 +805,7 @@ export const COMPONENT_DEFINITIONS: ComponentTokenDefinition[] = [
   // is a set a designer has to fake.
   { name: 'switch/base/fg', description: 'The word a switch carries inside its track.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/inverse' },
   { name: 'switch/base/font-size', description: 'Size of that word.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
-  { name: 'switch/base/padding-x', description: 'Room for it beside the thumb.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-xs' },
+  { name: 'switch/base/padding-x', description: 'Room for it beside the thumb.', scopes: ['GAP'], source: 'Semantic', target: 'space/component/padding-xs', standalone: 'Switch labels are text nodes in Figma, and Figma cannot bind padding on text; code and prototypes use this gap when drawing labelled switch tracks.' },
   { name: 'card/base/fg-extra', description: 'The link a card carries in its top corner.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/link' },
   { name: 'card/base/font-size-extra', description: 'Size of that link.', scopes: ['FONT_SIZE'], source: 'Semantic', target: 'font-size/body/sm' },
   { name: 'input/base/fg-suffix', description: 'The affix at the end of a field — a clear button, a unit, a count.', scopes: ['TEXT_FILL'], source: 'Semantic', target: 'color/content/placeholder' },
