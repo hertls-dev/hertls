@@ -13,21 +13,69 @@ import { findCollection } from '../../lib/derive';
 
 export const FONT_FAMILY_VARIABLE = 'font-family/sans';
 
-/** Fonts Figma ships with, so a pick here resolves in any file without an upload. */
-export const FONT_FAMILY_OPTIONS = [
-  'Inter',
-  'Roboto',
-  'Open Sans',
-  'Lato',
-  'Montserrat',
-  'Poppins',
-  'Work Sans',
-  'DM Sans',
-  'IBM Plex Sans',
-  'Space Grotesk',
-  'Source Sans Pro',
-  'Noto Sans'
+/**
+ * Typefaces to pick from, all of them Google Fonts — which means Figma has them without an
+ * upload, and every one is under the SIL Open Font License or Apache 2.0, so a product can ship
+ * with it commercially without a licence to buy.
+ *
+ * The names are spelled as Google and Figma spell them, which is the only spelling that works:
+ * Figma matches a family by exact string and a near miss resolves to nothing at all, silently.
+ * That is not a hypothetical — this library shipped headings asking for "Semi Bold" when Poppins
+ * calls it "SemiBold", and every heading quietly kept the typeface it already had.
+ *
+ * Grouped because a flat list of thirty is worse to use than a list of twelve was.
+ */
+export interface FontFamilyGroup {
+  id: 'ui' | 'cjk';
+  families: readonly string[];
+}
+
+export const FONT_FAMILY_GROUPS: readonly FontFamilyGroup[] = [
+  {
+    id: 'ui',
+    families: [
+      'Inter',
+      'Roboto',
+      'Open Sans',
+      'Lato',
+      'Montserrat',
+      'Poppins',
+      'Work Sans',
+      'DM Sans',
+      'IBM Plex Sans',
+      'Space Grotesk',
+      // Adobe's family was renamed upstream: Google Fonts publishes it as Source Sans 3 now.
+      // Both are kept, because a file already set to the old name should not break on sync.
+      'Source Sans Pro',
+      'Source Sans 3',
+      'Noto Sans',
+      'Figtree',
+      'Manrope',
+      'Plus Jakarta Sans',
+      'Outfit',
+      'Nunito Sans',
+      'Rubik',
+      'Karla',
+      'Public Sans',
+      'Lexend',
+      'Sora',
+      'Urbanist',
+      'Archivo',
+      'Barlow',
+      'Mulish',
+      'Red Hat Display'
+    ]
+  },
+  {
+    // The list had no CJK face at all, so a Chinese or Japanese product had to type one in. Noto
+    // is the family with full coverage across all four scripts and one consistent design, and
+    // Google ships every weight of it.
+    id: 'cjk',
+    families: ['Noto Sans SC', 'Noto Sans TC', 'Noto Sans HK', 'Noto Sans JP', 'Noto Sans KR']
+  }
 ] as const;
+
+export const FONT_FAMILY_OPTIONS: readonly string[] = FONT_FAMILY_GROUPS.flatMap((group) => group.families);
 
 export const DEFAULT_FONT_FAMILY = 'Inter';
 
@@ -65,7 +113,7 @@ export function FontFamilyEditor({
   copy: AppCopy;
 }) {
   const text = copy.variables.fontFamily;
-  const isCustom = !FONT_FAMILY_OPTIONS.includes(fontFamily as (typeof FONT_FAMILY_OPTIONS)[number]);
+  const isCustom = !FONT_FAMILY_OPTIONS.includes(fontFamily);
 
   return (
     <div className="font-family-editor">
@@ -77,10 +125,14 @@ export function FontFamilyEditor({
             value={isCustom ? '__custom__' : fontFamily}
             onChange={(event) => onFontFamilyChange(event.target.value === '__custom__' ? '' : event.target.value)}
           >
-            {FONT_FAMILY_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
+            {FONT_FAMILY_GROUPS.map((group) => (
+              <optgroup key={group.id} label={text.groups[group.id]}>
+                {group.families.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </optgroup>
             ))}
             <option value="__custom__">{text.custom}</option>
           </select>

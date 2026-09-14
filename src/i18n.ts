@@ -63,10 +63,14 @@ export const translations = {
         label: 'Font',
         nameLabel: 'Family name',
         custom: 'Other — type a name',
+        groups: {
+          ui: 'Interface sans — Latin',
+          cjk: 'Chinese, Japanese, Korean'
+        },
         description:
           'One typeface for the system. The name becomes a Figma STRING variable scoped to FONT_FAMILY, and every text style binds its font family to it — so changing the font is one edit, not six.',
         preview: 'The quick brown fox jumps over the lazy dog. 0123456789',
-        note: 'Pick a font Figma has, or type the exact family name as Figma spells it.'
+        note: 'Every listed family is a Google Font, so Figma has it without an upload, and every one is OFL or Apache 2.0 — free to ship commercially. For anything else, type the family name exactly as Figma spells it: a near miss resolves to nothing and the import says so only as a warning.'
       },
       iconLibrary: {
         title: 'Icon sets',
@@ -442,10 +446,14 @@ export const translations = {
         label: '字体',
         nameLabel: '字体名称',
         custom: '其他 — 手动输入',
+        groups: {
+          ui: '界面无衬线 — 拉丁',
+          cjk: '中日韩'
+        },
         description:
           '整套系统用一个字体。这个名称会变成 Figma 里一个 scope 为 FONT_FAMILY 的 STRING 变量，所有文本样式的字体都绑定到它——换字体只改一处，不是六处。',
         preview: '照照新磨剑 书阁读书学 The quick brown fox 0123456789',
-        note: '选 Figma 自带的字体，或者按 Figma 里的写法精确输入字体名。'
+        note: '列表里全是 Google Fonts——Figma 自带、无需上传，且都是 OFL 或 Apache 2.0 授权，可直接商用。其他字体请按 Figma 里的写法精确输入：差一个字符就匹配不到，而导入时这只是一条警告。'
       },
       iconLibrary: {
         title: '图标库',
