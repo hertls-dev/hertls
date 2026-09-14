@@ -130,6 +130,8 @@ export const translations = {
           action: 'Generate system',
           generated: 'Generated',
           preview: 'Generated seed preview',
+          collision:
+            'These roles came out the same colour: {pairs}. A status hue is its meaning and cannot be moved to dodge the brand, and the brand is not this tool\'s to change — so set one of them by hand below.',
           chartNote:
             'Eight hues are distinguishable to most readers, not to all — no eight-hue palette survives colour vision deficiency intact. A chart must carry a second channel: direct labels, distinct shapes or stroke patterns, or annotation.',
           overwriteNote:
@@ -504,6 +506,7 @@ export const translations = {
           action: '生成系统',
           generated: '已生成',
           preview: '生成结果预览',
+          collision: '以下角色推导出了同一个颜色:{pairs}。状态色相就是它的含义,不能为了避开品牌色而挪动;品牌色也不该由工具改动——请在下方手动调整其中一个。',
           chartNote: '八个色相对多数读者可区分,但不是对所有人——没有任何八色色板能完整扛过色觉障碍。图表必须再带一层区分:直接标注、不同形状、描边样式或注释。',
           overwriteNote: '生成会覆盖下方所有角色。不按按钮就不会有任何改动,所以手工微调过的色板不会因为改主色而丢失。',
           achromatic: '该品牌色没有可用的色相——在这个彩度下,色相角只是取整噪声。主色会原样保留;由它推导的颜色改用紫色作为回退色相。'

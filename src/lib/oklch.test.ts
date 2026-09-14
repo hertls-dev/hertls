@@ -5,6 +5,7 @@ import {
   hexToOklch,
   hueDistance,
   moveHueToward,
+  oklabDistance,
   oklchToHex,
   gamutMapToSrgb,
   hexToRgba,
@@ -19,14 +20,6 @@ import {
   wrapHue
 } from './oklch';
 import { generateColorRamp } from './colorRamp';
-
-/** Perceptual distance in Oklab — the units OKLCH's own just-noticeable difference is quoted in. */
-function oklabDistance(a: { l: number; c: number; h: number }, b: { l: number; c: number; h: number }): number {
-  const toLab = (o: { l: number; c: number; h: number }) => [o.l, o.c * Math.cos((o.h * Math.PI) / 180), o.c * Math.sin((o.h * Math.PI) / 180)];
-  const [al, aa, ab] = toLab(a);
-  const [bl, ba, bb] = toLab(b);
-  return Math.hypot(al - bl, aa - ba, ab - bb);
-}
 
 const PROBES = ['#2AC0EB', '#FFE600', '#B4FF00', '#F2F2F2', '#141414', '#0A1F5C', '#FF2D92', '#808080', '#FFFFFF', '#000000'];
 

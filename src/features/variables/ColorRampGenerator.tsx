@@ -15,6 +15,7 @@ import {
 import type { ColorRampStep } from '../../lib/colorRamp';
 import {
   deriveSystemColorSeeds,
+  findSeedCollisions,
   type GeneratedSystemSeeds,
   isAchromaticSeed,
   type ColorGenerationStrategy
@@ -307,6 +308,14 @@ export function ColorRampGenerator({
   const [generatedAt, setGeneratedAt] = useState(0);
 
   const seedPreview = useMemo(() => deriveSystemColorSeeds(primarySeed, { strategy }), [primarySeed, strategy]);
+  /**
+   * Told before the button is pressed, not after. The derivation places accent and secondary at
+   * fixed angles from the brand and each status colour at its own anchor, and for some brands
+   * those landing spots overlap — a blue brand puts secondary where success lives. Neither can
+   * be moved automatically: a status hue is its meaning, and the brand is not the algorithm's
+   * to change. So the designer is told which one role they will have to set by hand.
+   */
+  const collisions = useMemo(() => (seedPreview ? findSeedCollisions(seedPreview) : []), [seedPreview]);
 
   /**
    * Generating is a button, never a side effect of typing.
@@ -503,6 +512,16 @@ export function ColorRampGenerator({
                 ) : null}
                 {/* Said where the eight chart swatches are, not only in the README: this is the
                     moment someone decides a chart is finished. */}
+                {collisions.length > 0 ? (
+                  <p className="seed-generator__collision" role="alert">
+                    {copy.variables.ramp.generate.collision.replace(
+                      '{pairs}',
+                      collisions
+                        .map((collision) => collision.roles.map((role) => roleLabel(copy, role)).join(' = '))
+                        .join('、')
+                    )}
+                  </p>
+                ) : null}
                 <p className="seed-generator__note">{copy.variables.ramp.generate.chartNote}</p>
                 <p className="seed-generator__note">{copy.variables.ramp.generate.overwriteNote}</p>
               </>

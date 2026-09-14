@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { deriveSystemColorSeeds, isAchromaticSeed, type GeneratedSystemSeeds } from './systemColorSeed';
+import {
+  deriveSystemColorSeeds,
+  findSeedCollisions,
+  isAchromaticSeed,
+  SEED_COLLISION_THRESHOLD,
+  type GeneratedSystemSeeds
+} from './systemColorSeed';
 import { hexToOklch, hueDistance, normalizeHex } from './oklch';
 import { generateColorRamp } from './colorRamp';
 import { applyGeneratedSeeds, createInitialSystemColors } from '../features/variables/ColorRampGenerator';
@@ -301,5 +307,72 @@ describe('a strategy moves the derived colours, and only them', () => {
         .map((check) => check.detail);
       expect(errors, strategy).toEqual([]);
     }
+  });
+});
+
+describe('roles that mean different things are checked for looking different', () => {
+  it('names the collision a red brand causes, and no other', () => {
+    // Danger is red because danger is red, and a red brand is red. The two meet, and neither
+    // can give way: moving the status hue breaks its meaning, moving the brand is not the
+    // algorithm's call. All the tool can do is say so.
+    const collisions = findSeedCollisions(deriveSystemColorSeeds('#D92D20')!);
+    expect(collisions.map((collision) => collision.roles)).toEqual([['primary', 'danger']]);
+    expect(collisions[0].distance).toBeLessThan(SEED_COLLISION_THRESHOLD);
+  });
+
+  it('catches the collision that is not the obvious one', () => {
+    // A blue brand puts secondary at 159 degrees, which is where success already lives. At
+    // 0.006 apart they are the same colour — worse than any primary/danger case, and not the
+    // pair anyone thinks to check.
+    const collisions = findSeedCollisions(deriveSystemColorSeeds('#0066FF')!);
+    expect(collisions.map((collision) => collision.roles)).toEqual([['success', 'secondary']]);
+    expect(collisions[0].distance).toBeLessThan(0.01);
+  });
+
+  it('stays quiet on brands that have no collision', () => {
+    // A warning that fires on most palettes is one people learn to ignore.
+    for (const hex of ['#00875A', '#FFE600', '#FFFFFF', '#B4FF00', '#FF2D92']) {
+      expect(findSeedCollisions(deriveSystemColorSeeds(hex)!), hex).toEqual([]);
+    }
+  });
+
+  it('reports the closest pair first, so the worst one is read first', () => {
+    const collisions = findSeedCollisions(deriveSystemColorSeeds('#808080')!, 0.12);
+    const distances = collisions.map((collision) => collision.distance);
+    expect(distances).toEqual([...distances].sort((a, b) => a - b));
+  });
+
+  it('measures perceptual distance, not a contrast ratio', () => {
+    // Contrast is a luminance ratio: a blue brand's primary and danger measure 1.15:1, which
+    // would call them identical, and nobody would confuse them. That is the whole reason this
+    // check is in Oklab.
+    const seeds = deriveSystemColorSeeds('#0066FF')!;
+    const pairs = findSeedCollisions(seeds).map((collision) => collision.roles.join('/'));
+    expect(pairs).not.toContain('primary/danger');
+  });
+});
+
+describe('the gate reports a collision on any library, not only a generated one', () => {
+  it('flags the shipped defaults, whose info and secondary brand are the same colour', () => {
+    // #89DCEB and #94E2D5 — a cyan and a teal, 0.041 apart. Hand-picked, never measured, and
+    // shipped that way until a rule existed to ask.
+    const checks = validateVariableSpec(buildSyncedLibrary(sampleLibrary), 'en');
+    const distinctness = checks.find((check) => check.title.includes('mean different things'))!;
+    expect(distinctness.severity).toBe('warning');
+    expect(distinctness.detail).toContain('color/secondary-brand');
+  });
+
+  it('passes a palette whose roles are all separated', () => {
+    const colors = applyGeneratedSeeds(createInitialSystemColors(), '#00875A', 'balanced')!;
+    const checks = validateVariableSpec(buildSyncedLibrary(sampleLibrary, colors), 'en');
+    const distinctness = checks.find((check) => check.title.includes('mean different things'))!;
+    expect(distinctness.severity).toBe('pass');
+  });
+
+  it('warns rather than errors, because a shared hue can be deliberate', () => {
+    const colors = applyGeneratedSeeds(createInitialSystemColors(), '#D92D20', 'balanced')!;
+    const errors = validateVariableSpec(buildSyncedLibrary(sampleLibrary, colors), 'en')
+      .filter((check) => check.severity === 'error');
+    expect(errors).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import type { DesignVariable, RgbaColor, StyleVariableBinding, TokenLibrary, VariableAliasValue, VariableCollection, VariableCollectionRole, VariableModeValue } from '../domain/types';
 import { isRgbaColor } from './color';
-import { contrastRatio } from './colorRamp';
+import { BASE_RAMP_STEP, contrastRatio } from './colorRamp';
+import { oklabDistance, rgbToOklch } from './oklch';
 import type { Language } from '../i18n';
 
 export type RuleSeverity = 'error' | 'warning' | 'review' | 'pass';
@@ -470,6 +471,72 @@ function validateRampConsumption(library: TokenLibrary, language: Language, chec
  * one of them was indistinguishable from the other. Nothing measures a ramp against itself,
  * so this does.
  */
+/**
+ * Two ramps that mean different things and render the same colour.
+ *
+ * Separation *within* a ramp is checked below; nothing checked separation *between* them. The
+ * generator places accent and secondary at fixed angles from the brand and each status colour
+ * at its own hue anchor, and for some brands those landing spots overlap: a blue brand puts
+ * secondary where success already lives and the two come out 0.006 apart, a red brand puts
+ * danger four degrees from primary so confirm and delete are the same button.
+ *
+ * Measured in Oklab rather than as a contrast ratio. Contrast is a luminance ratio, so it calls
+ * a blue and a red of similar lightness indistinguishable at 1.15:1 when nobody would confuse
+ * them — the wrong question entirely for "can these two be told apart".
+ *
+ * A warning, not an error. Two roles sharing a hue can be a deliberate choice, and the fix is
+ * always a human decision: move the brand, or set that one role by hand.
+ */
+const RAMP_SEPARATION_THRESHOLD = 0.05;
+
+/** Ramps whose meanings are distinct enough that sharing a colour is a defect. */
+const DISTINCT_RAMPS = [
+  'color/primary',
+  'color/danger',
+  'color/success',
+  'color/warning',
+  'color/info',
+  'color/accent',
+  'color/secondary-brand'
+];
+
+function validateRampDistinctness(library: TokenLibrary, language: Language, checks: VariableSpecCheck[]): void {
+  const primitives = findCollectionByRole(library, 'THEME');
+  if (!primitives) return;
+
+  // Step 9 is the solid fill and the step a designer seeds, so it is where a ramp's identity
+  // is decided. It is also the same in both themes, so this is asked once.
+  const solid = new Map<string, RgbaColor>();
+  for (const ramp of DISTINCT_RAMPS) {
+    const value = resolveColor(library, primitives.name, `${ramp}/${BASE_RAMP_STEP}`, primitives.modes[0]?.name ?? '');
+    if (value) solid.set(ramp, value);
+  }
+
+  const names = [...solid.keys()];
+  const collisions: Array<{ pair: string; distance: number }> = [];
+  for (let i = 0; i < names.length; i += 1) {
+    for (let j = i + 1; j < names.length; j += 1) {
+      const distance = oklabDistance(rgbToOklch(solid.get(names[i])!), rgbToOklch(solid.get(names[j])!));
+      if (distance < RAMP_SEPARATION_THRESHOLD) {
+        collisions.push({ pair: `${names[i]} and ${names[j]}`, distance: Number(distance.toFixed(3)) });
+      }
+    }
+  }
+
+  const passes = collisions.length === 0;
+  addCheck(checks, language, 'color', passes ? 'pass' : 'warning', true, {
+    en: 'Roles that mean different things look different',
+    zh: '含义不同的角色在视觉上可区分'
+  }, {
+    en: passes
+      ? `All ${names.length} role ramps are perceptually distinct at step ${BASE_RAMP_STEP}.`
+      : `${collisions.map((entry) => `${entry.pair} are ${entry.distance} apart in Oklab`).join('; ')}. Below ${RAMP_SEPARATION_THRESHOLD} two solid fills read as one colour, so a user cannot tell these roles apart by colour. Reseed one of them by hand.`,
+    zh: passes
+      ? `${names.length} 条角色色阶在第 ${BASE_RAMP_STEP} 档上均可区分。`
+      : `${collisions.map((entry) => `${entry.pair} 在 Oklab 中相距 ${entry.distance}`).join('；')}。低于 ${RAMP_SEPARATION_THRESHOLD} 时两个实心填充会被看成同一个颜色，用户无法靠颜色区分这些角色。请手动调整其中一个的基准色。`
+  });
+}
+
 function validateRampSeparation(library: TokenLibrary, language: Language, checks: VariableSpecCheck[]): void {
   const primitives = findCollectionByRole(library, 'THEME');
   if (!primitives) return;
@@ -906,6 +973,7 @@ export function validateVariableSpec(library: TokenLibrary, language: Language =
   validateOnColorPairs(library, language, checks);
   validateRampConsumption(library, language, checks);
   validateRampSeparation(library, language, checks);
+  validateRampDistinctness(library, language, checks);
   validateContrastPairs(library, language, checks);
   validateStylesAndBindings(library, language, checks);
   addManualReviewChecklist(language, checks);

@@ -174,6 +174,33 @@ chart in a real product must carry a second channel: direct labels, distinct sha
 patterns, or annotation. Treat the generated series as the colour layer of that, never as the whole
 of it.
 
+### When two roles come out the same colour
+
+Status hues sit at fixed anchors and accent and secondary at fixed angles from the brand, and
+nothing checked whether those landing spots overlap. For some brands they do:
+
+| Brand | Collision | Oklab distance |
+|---|---|---|
+| `#0066FF` blue | success = secondary | 0.006 |
+| `#381E72` violet | info = secondary | 0.047 |
+| `#D92D20` red | primary = danger | 0.048 |
+| shipped defaults | info = secondary brand | 0.041 |
+
+A red brand's confirm and delete buttons are the same colour; a blue brand's secondary is its
+success green. The obvious case — primary against danger — turns out not to be the worst one, and
+`secondary` is involved in five of the seven collisions across the QA brands, because a fixed
+−105° offset knows nothing about where the status anchors are.
+
+This is reported, not corrected. Moving a status hue to dodge the brand breaks the rule the engine
+rests on, and moving the brand is not the tool's call — so the generate panel names the pair before
+the button is pressed, and the Spec Gate warns on any library, hand-edited ones included. It warns
+rather than errors, because two roles sharing a hue can be deliberate.
+
+Measured in Oklab, not as a contrast ratio. Contrast is a luminance ratio: a blue brand's primary
+and danger measure 1.15:1, which would call them identical, and nobody would confuse them. The
+threshold is 0.05 — well above the 0.02 where a difference becomes noticeable at all, because two
+swatches side by side are not the same test as two buttons seen minutes apart.
+
 ### Chart series are categorical
 
 Eight ramps, `color/chart-1` to `color/chart-8`, one semantic role each pointing at that ramp's own

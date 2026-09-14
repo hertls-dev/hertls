@@ -345,3 +345,26 @@ export function moveHueToward(sourceHue: number, targetHue: number, amount: numb
   const capped = Math.sign(travelled) * Math.min(Math.abs(travelled), Math.abs(maxDelta));
   return wrapHue(source + capped);
 }
+
+/**
+ * Perceptual distance between two colours, in Oklab.
+ *
+ * The right question for "can someone tell these two apart", and not the one WCAG contrast
+ * answers: contrast is a luminance ratio, so it calls a blue and a red of similar lightness
+ * indistinguishable at 1.15:1 when nobody would confuse them. Oklab distance measures the
+ * whole difference — lightness, chroma and hue together — which is what perceptual uniformity
+ * buys.
+ *
+ * Roughly: 0.02 is the threshold of noticing at all, and two colours meant to carry different
+ * meanings in a UI want considerably more than that.
+ */
+export function oklabDistance(a: Oklch, b: Oklch): number {
+  const toLab = (color: Oklch) => [
+    color.l,
+    color.c * Math.cos((color.h * Math.PI) / 180),
+    color.c * Math.sin((color.h * Math.PI) / 180)
+  ];
+  const [al, aa, ab] = toLab(a);
+  const [bl, ba, bb] = toLab(b);
+  return Math.hypot(al - bl, aa - ba, ab - bb);
+}

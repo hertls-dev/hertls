@@ -3,6 +3,7 @@ import {
   fitOklchToSrgb,
   hexToOklch,
   hueDistance,
+  oklabDistance,
   normalizeHex,
   type Oklch,
   oklchToHex,
@@ -243,4 +244,59 @@ export function deriveSystemColorSeeds(
 export function isAchromaticSeed(hex: string): boolean {
   const color = hexToOklch(hex);
   return color ? color.c < ACHROMATIC_CHROMA : false;
+}
+
+/**
+ * Two roles that mean different things, rendered as the same colour.
+ *
+ * The derivation places accent and secondary at fixed angles from the brand and each status
+ * colour at its own anchor, and nothing checks whether those landing spots overlap. For some
+ * brand hues they do, badly: a blue brand puts its secondary at 159 degrees, which is where
+ * success already lives, and the two come out 0.006 apart — the same colour. A red brand puts
+ * danger 4 degrees from primary, so confirm and delete are the same button.
+ *
+ * This is reported rather than corrected. Moving a status hue to dodge a brand would break the
+ * rule the whole engine rests on — danger is red because danger is red — and moving the brand
+ * is not the algorithm's call. What the designer needs is to be told, early, that one of these
+ * roles has to be set by hand.
+ */
+export interface SeedCollision {
+  roles: [string, string];
+  distance: number;
+}
+
+/**
+ * Below this, two solid fills in a UI read as the same colour.
+ *
+ * Not the just-noticeable difference, which is around 0.02: two swatches side by side at 0.03
+ * are visibly different, but the same two seen minutes apart on different screens are not
+ * something anyone can tell apart. Calibrated against the ten QA brands so that it names the
+ * three genuine collisions and stays quiet about the rest — a warning that fires on most
+ * palettes teaches people to ignore it.
+ */
+export const SEED_COLLISION_THRESHOLD = 0.05;
+
+/** Role pairs whose meanings are distinct enough that sharing a colour is a defect. */
+const DISTINCT_ROLES = ['primary', 'danger', 'success', 'warning', 'info', 'accent', 'secondary'] as const;
+
+export function findSeedCollisions(
+  seeds: GeneratedSystemSeeds,
+  threshold = SEED_COLLISION_THRESHOLD
+): SeedCollision[] {
+  const collisions: SeedCollision[] = [];
+
+  for (let i = 0; i < DISTINCT_ROLES.length; i += 1) {
+    for (let j = i + 1; j < DISTINCT_ROLES.length; j += 1) {
+      const a = hexToOklch(seeds[DISTINCT_ROLES[i]]);
+      const b = hexToOklch(seeds[DISTINCT_ROLES[j]]);
+      if (!a || !b) continue;
+
+      const distance = oklabDistance(a, b);
+      if (distance < threshold) {
+        collisions.push({ roles: [DISTINCT_ROLES[i], DISTINCT_ROLES[j]], distance });
+      }
+    }
+  }
+
+  return collisions.sort((left, right) => left.distance - right.distance);
 }
