@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
@@ -961,14 +961,24 @@ function getConsumableNames(library: TokenLibrary, collectionName: string): stri
 export function ComponentSetupPanel({
   library,
   onLibraryChange,
-  copy
+  copy,
+  onDirtyChange
 }: {
   library: TokenLibrary;
   onLibraryChange: (library: TokenLibrary) => void;
   copy: AppCopy;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [targetMap, setTargetMap] = useState<ComponentTargetMap>(() => deriveComponentMap(library));
   const [synced, setSynced] = useState(false);
+  const dirty = useMemo(
+    () => JSON.stringify(targetMap) !== JSON.stringify(deriveComponentMap(library)),
+    [targetMap, library]
+  );
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   /**
    * `<details>` keeps its children mounted whether it is open or not, so this reference table
    * was in the DOM from first paint even though it starts collapsed. It is built on demand now.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { applyGlobalFont } from '../../lib/globalFont';
@@ -26,15 +26,28 @@ export function deriveStyleFamilies(library: TokenLibrary): string[] {
 export function StylesSetupPanel({
   library,
   onLibraryChange,
-  copy
+  copy,
+  onDirtyChange
 }: {
   library: TokenLibrary;
   onLibraryChange: (library: TokenLibrary) => void;
   copy: AppCopy;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const families = useMemo(() => listColorFamilies(library), [library]);
   const [selected, setSelected] = useState<string[]>(() => deriveStyleFamilies(library));
   const [synced, setSynced] = useState(false);
+  // Sorted before comparing: `selected` reflects checkbox click order, which is not the order
+  // `deriveStyleFamilies` reconstructs from the library's bindings, so an unsorted compare would
+  // still read dirty immediately after a Sync that changed nothing but that order.
+  const dirty = useMemo(
+    () => JSON.stringify([...selected].sort()) !== JSON.stringify([...deriveStyleFamilies(library)].sort()),
+    [selected, library]
+  );
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const preview = useMemo(
     () => generateStyles(library, selected, deriveFontFamily(library)),

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AppCopy } from '../../i18n';
 import type { TokenLibrary } from '../../domain/types';
+import { brandRoleElementId } from '../../lib/checkLocate';
 import { isRgbaColor } from '../../lib/color';
 import { findVariableValue } from '../../lib/derive';
 import {
@@ -288,10 +289,17 @@ export function deriveSystemColors(library: TokenLibrary): SystemColorInput[] {
 export function ColorRampGenerator({
   colors,
   onColorsChange,
+  onGenerate,
   copy
 }: {
   colors: SystemColorInput[];
   onColorsChange: (colors: SystemColorInput[]) => void;
+  /**
+   * Fires only for the Generate button, never for a hand-edited row — the one action the brand
+   * step is allowed to write into the library on its own, without a separate Sync click. Manual
+   * edits to individual roles stay draft-only, like every other panel in this app.
+   */
+  onGenerate?: (colors: SystemColorInput[]) => void;
   copy: AppCopy;
 }) {
   const [copied, setCopied] = useState(false);
@@ -307,7 +315,19 @@ export function ColorRampGenerator({
   const [strategy, setStrategy] = useState<ColorGenerationStrategy>('balanced');
   const [generatedAt, setGeneratedAt] = useState(0);
 
-  const seedPreview = useMemo(() => deriveSystemColorSeeds(primarySeed, { strategy }), [primarySeed, strategy]);
+  // Debounced 300ms: a partial hex mid-keystroke should not flash an "invalid" state or a
+  // reshuffled preview grid on every character. The input itself stays instant; only the
+  // preview, collision check and achromatic note wait for a pause.
+  const [debouncedPrimarySeed, setDebouncedPrimarySeed] = useState(primarySeed);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedPrimarySeed(primarySeed), 300);
+    return () => window.clearTimeout(timer);
+  }, [primarySeed]);
+
+  const seedPreview = useMemo(
+    () => deriveSystemColorSeeds(debouncedPrimarySeed, { strategy }),
+    [debouncedPrimarySeed, strategy]
+  );
   /**
    * Told before the button is pressed, not after. The derivation places accent and secondary at
    * fixed angles from the brand and each status colour at its own anchor, and for some brands
@@ -325,9 +345,10 @@ export function ColorRampGenerator({
    * is previewed live and applied only when asked.
    */
   function generateSystem(): void {
-    const next = applyGeneratedSeeds(colors, primarySeed, strategy);
+    const next = applyGeneratedSeeds(colors, debouncedPrimarySeed, strategy);
     if (!next) return;
     onColorsChange(next);
+    onGenerate?.(next);
     setGeneratedAt(Date.now());
     window.setTimeout(() => setGeneratedAt(0), 1600);
   }
@@ -532,7 +553,7 @@ export function ColorRampGenerator({
 
       <div className="base-color-list">
         {colors.map((color) => (
-          <div key={color.id} className="base-color-row">
+          <div key={color.id} id={brandRoleElementId(color.id)} className="base-color-row">
             <div className="system-color-role">
               <strong>{roleLabel(copy, color.id)}</strong>
               <span className={`system-color-role__badge system-color-role__badge--${color.priority}`}>
@@ -606,8 +627,11 @@ export function ColorRampGenerator({
                             {themeStep.hex}
                             <em>{compactOklch(themeStep.coords)}</em>
                             {measured ? (
-                              <em className={measured.passes ? 'is-pass' : 'is-fail'}>
-                                {measured.ratio}:1 {measured.passes ? '✓' : `< ${measured.target}`}
+                              <em
+                                className={measured.passes ? 'is-pass' : 'is-fail'}
+                                title={`${measured.ratio}:1, needs ${measured.target}:1`}
+                              >
+                                {measured.passes ? '✓' : '!'} {measured.ratio}:1
                               </em>
                             ) : null}
                           </code>

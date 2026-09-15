@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary } from '../../domain/types';
 import { asAlias, asNumber, findVariableValue } from '../../lib/derive';
 import { SEMANTIC_MODES, updateSemanticCollection, upsertSemanticVariables } from './SemanticSetupPanel';
@@ -582,14 +582,24 @@ function getPrimitiveFloatNames(library: TokenLibrary): string[] {
 export function SpacingSetupPanel({
   library,
   onLibraryChange,
-  copy
+  copy,
+  onDirtyChange
 }: {
   library: TokenLibrary;
   onLibraryChange: (library: TokenLibrary) => void;
   copy: AppCopy;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [overrides, setOverrides] = useState<SpacingOverrides>(() => deriveOverrides(library));
   const [synced, setSynced] = useState(false);
+  const dirty = useMemo(
+    () => JSON.stringify(overrides) !== JSON.stringify(deriveOverrides(library)),
+    [overrides, library]
+  );
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   /**
    * `<details>` keeps its children mounted whether it is open or not, so this reference table
    * was in the DOM from first paint even though it starts collapsed. It is built on demand now.

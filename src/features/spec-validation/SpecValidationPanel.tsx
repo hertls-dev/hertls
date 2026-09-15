@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { TokenLibrary } from '../../domain/types';
-import type { AppCopy, Language } from '../../i18n';
-import { validateVariableSpec, type VariableSpecCheck } from '../../lib/variableSpecRules';
+import type { AppCopy } from '../../i18n';
+import { locateAndHighlight, resolveLocateTarget } from '../../lib/checkLocate';
+import type { VariableSpecCheck } from '../../lib/variableSpecRules';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 
@@ -38,8 +39,15 @@ function PassingChecks({ checks, copy }: { checks: VariableSpecCheck[]; copy: Ap
   );
 }
 
-export function SpecValidationPanel({ library, language, copy }: { library: TokenLibrary; language: Language; copy: AppCopy }) {
-  const checks = validateVariableSpec(library, language);
+export function SpecValidationPanel({
+  checks,
+  copy,
+  library
+}: {
+  checks: VariableSpecCheck[];
+  copy: AppCopy;
+  library: TokenLibrary;
+}) {
   const errors = checks.filter((check) => check.severity === 'error').length;
   const warnings = checks.filter((check) => check.severity === 'warning').length;
   const reviews = checks.filter((check) => check.severity === 'review').length;
@@ -98,6 +106,17 @@ export function SpecValidationPanel({ library, language, copy }: { library: Toke
                     </span>
                   </div>
                   <span>{check.detail}</span>
+                  {/* Manual review items are not computed from any single field — nothing to
+                      point at, so no Locate button rather than a fake one. */}
+                  {check.automated ? (
+                    <button
+                      type="button"
+                      className="rule-item__locate"
+                      onClick={() => locateAndHighlight(resolveLocateTarget(check, library))}
+                    >
+                      {copy.validation.locate}
+                    </button>
+                  ) : null}
                 </article>
               ))}
 

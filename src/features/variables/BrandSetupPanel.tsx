@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import { asAlias, findCollection } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
@@ -179,17 +179,31 @@ function nextBrandId(brands: BrandProfile[]): string {
 export function BrandSetupPanel({
   library,
   onLibraryChange,
-  copy
+  copy,
+  onDirtyChange
 }: {
   library: TokenLibrary;
   onLibraryChange: (library: TokenLibrary) => void;
   copy: AppCopy;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [brands, setBrands] = useState<BrandProfile[]>(() => deriveBrands(library));
   const [overrides, setOverrides] = useState<BrandOverrides>(() => deriveBrandOverrides(library, deriveBrands(library)));
   const [synced, setSynced] = useState(false);
   const primitiveColorNames = useMemo(() => getPrimitiveColorNames(library), [library]);
   const text = copy.variables.brand;
+
+  const dirty = useMemo(() => {
+    const libraryBrands = deriveBrands(library);
+    return (
+      JSON.stringify({ brands, overrides }) !==
+      JSON.stringify({ brands: libraryBrands, overrides: deriveBrandOverrides(library, libraryBrands) })
+    );
+  }, [brands, overrides, library]);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const namedBrands = brands.filter((brand) => brand.name.trim().length > 0);
   const duplicateNames = namedBrands.length !== new Set(namedBrands.map((brand) => brand.name.trim())).size;

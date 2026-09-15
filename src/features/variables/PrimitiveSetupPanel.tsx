@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { BASE_RAMP_STEP, generateAlphaRamp, generateColorRamp, pickOnColor } from '../../lib/colorRamp';
-import { ColorRampGenerator, deriveSystemColors, type SystemColorInput } from './ColorRampGenerator';
+import { deriveSystemColors, type SystemColorInput } from './ColorRampGenerator';
 import { derivePrimitiveGroups, PrimitiveValueEditor, type PrimitiveNumberGroup } from './PrimitiveValueEditor';
 import { createFontFamilyVariable, deriveFontFamily, FontFamilyEditor } from './FontFamilyEditor';
 import {
@@ -176,13 +176,20 @@ export function updateScaleCollection(library: TokenLibrary, variables: DesignVa
 export function PrimitiveSetupPanel({
   library,
   onLibraryChange,
-  copy
+  copy,
+  colors,
+  onDirtyChange
 }: {
   library: TokenLibrary;
   onLibraryChange: (library: TokenLibrary) => void;
   copy: AppCopy;
+  /**
+   * Lifted to App.tsx and owned by the brand step's colour generator now — read here only, to
+   * fold into the combined Theme + Scale write and to block that sync on an unparseable hex.
+   */
+  colors: SystemColorInput[];
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
   const [groups, setGroups] = useState<PrimitiveNumberGroup[]>(() => derivePrimitiveGroups(library));
   const [fontFamily, setFontFamily] = useState<string>(() => deriveFontFamily(library));
   const [iconLibrary, setIconLibrary] = useState<IconLibrarySelection>(() => deriveIconLibrary(library));
@@ -191,6 +198,24 @@ export function PrimitiveSetupPanel({
   // A hex that fails to parse produces no ramp at all. Syncing anyway would delete twelve
   // primitives and leave every semantic alias that pointed at them dangling, silently.
   const invalidColors = useMemo(() => colors.filter((color) => !generateColorRamp(color.name, color.base)), [colors]);
+
+  // Dirty means the draft no longer matches what re-deriving from the library would produce —
+  // the same comparison the Sync button implicitly relies on to know it has something to write.
+  const dirty = useMemo(
+    () =>
+      JSON.stringify({ colors, groups, fontFamily, iconLibrary }) !==
+      JSON.stringify({
+        colors: deriveSystemColors(library),
+        groups: derivePrimitiveGroups(library),
+        fontFamily: deriveFontFamily(library),
+        iconLibrary: deriveIconLibrary(library)
+      }),
+    [colors, groups, fontFamily, iconLibrary, library]
+  );
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   function syncPrimitives(): void {
     if (invalidColors.length > 0) return;
@@ -235,17 +260,13 @@ export function PrimitiveSetupPanel({
         </div>
       </div>
 
-      <Disclosure title={copy.disclosure.colourScales} meta={`${colors.length} ramps · ${groups.length} scales`}>
+      <p className="primitive-setup__colour-note">
+        {copy.variables.primitives.colourLivesInBrand.replace('{count}', String(colors.length))}
+      </p>
+
+      <Disclosure title={copy.disclosure.colourScales} meta={`${groups.length} scales`}>
         <div className="primitive-step">
           <span>1</span>
-          <div>
-            <h4>{copy.variables.primitives.colorStep}</h4>
-            <ColorRampGenerator colors={colors} onColorsChange={setColors} copy={copy} />
-          </div>
-        </div>
-
-        <div className="primitive-step">
-          <span>2</span>
           <div>
             <h4>{copy.variables.primitives.valueStep}</h4>
             <PrimitiveValueEditor groups={groups} onGroupsChange={setGroups} copy={copy} />
@@ -253,7 +274,7 @@ export function PrimitiveSetupPanel({
         </div>
 
         <div className="primitive-step">
-          <span>3</span>
+          <span>2</span>
           <div>
             <h4>{copy.variables.primitives.fontStep}</h4>
             <FontFamilyEditor fontFamily={fontFamily} onFontFamilyChange={setFontFamily} copy={copy} />
@@ -261,7 +282,7 @@ export function PrimitiveSetupPanel({
         </div>
 
         <div className="primitive-step">
-          <span>4</span>
+          <span>3</span>
           <div>
             <h4>{copy.variables.primitives.iconStep}</h4>
             <IconLibraryEditor iconLibrary={iconLibrary} onIconLibraryChange={setIconLibrary} copy={copy} />

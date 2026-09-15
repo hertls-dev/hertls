@@ -672,7 +672,7 @@ const AA_NON_TEXT = 3;
 /** Roles that mark something rather than say something, and so are held to the lower floor. */
 const NON_TEXT_INDICATORS = ['color/border/focus'];
 
-function resolveColor(library: TokenLibrary, collectionName: string, variableName: string, themeMode: string): RgbaColor | undefined {
+export function resolveColor(library: TokenLibrary, collectionName: string, variableName: string, themeMode: string): RgbaColor | undefined {
   const collection = library.variables.collections.find((candidate) => candidate.name === collectionName);
   const variable = collection?.variables.find((candidate) => candidate.name === variableName);
   if (!collection || !variable) return undefined;

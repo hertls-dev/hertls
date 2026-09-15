@@ -3,8 +3,11 @@ import type { AppCopy } from '../../i18n';
 import { formatVariableValue, isRgbaColor, rgbaToHex } from '../../lib/color';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
+import { collectionElementId, variableElementId } from '../../lib/checkLocate';
 import { BrandSetupPanel } from './BrandSetupPanel';
+import type { SystemColorInput } from './ColorRampGenerator';
 import { ComponentSetupPanel } from './ComponentSetupPanel';
+import { LayerDiagram } from './LayerDiagram';
 import { PrimitiveSetupPanel } from './PrimitiveSetupPanel';
 import { SemanticComponentCoverage } from './SemanticComponentCoverage';
 import { SemanticSetupPanel } from './SemanticSetupPanel';
@@ -23,11 +26,15 @@ function formatCodeSyntax(collection: VariableCollection, variableName: string):
 export function VariablesManager({
   library,
   onLibraryChange,
-  copy
+  copy,
+  colors,
+  onDirtyChange
 }: {
   library: TokenLibrary;
   onLibraryChange: (library: TokenLibrary) => void;
   copy: AppCopy;
+  colors: SystemColorInput[];
+  onDirtyChange?: (panelId: string, dirty: boolean) => void;
 }) {
   return (
     <SectionCard
@@ -39,25 +46,39 @@ export function VariablesManager({
         </span>
       }
     >
-      <div className="policy-strip">
-        <span>
-          {copy.variables.policy.sourceOfTruth}: {library.variables.creationPolicy.sourceOfTruth}
-        </span>
-        <span>
-          {copy.variables.policy.themeModes}: {library.variables.creationPolicy.themeModeNames.join(' / ')}
-        </span>
-        <span>
-          {copy.variables.policy.semanticModes}: {library.variables.creationPolicy.semanticModeName}
-        </span>
-        <span>{copy.variables.policy.scopesRequired}</span>
-        <span>{copy.variables.policy.codeSyntaxRequired}</span>
-      </div>
+      <LayerDiagram library={library} copy={copy} />
 
-      <PrimitiveSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
-      <SemanticSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
-      <SpacingSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
-      <BrandSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
-      <ComponentSetupPanel library={library} onLibraryChange={onLibraryChange} copy={copy} />
+      <PrimitiveSetupPanel
+        library={library}
+        onLibraryChange={onLibraryChange}
+        copy={copy}
+        colors={colors}
+        onDirtyChange={(dirty) => onDirtyChange?.('primitives', dirty)}
+      />
+      <SemanticSetupPanel
+        library={library}
+        onLibraryChange={onLibraryChange}
+        copy={copy}
+        onDirtyChange={(dirty) => onDirtyChange?.('semantic', dirty)}
+      />
+      <SpacingSetupPanel
+        library={library}
+        onLibraryChange={onLibraryChange}
+        copy={copy}
+        onDirtyChange={(dirty) => onDirtyChange?.('spacing', dirty)}
+      />
+      <BrandSetupPanel
+        library={library}
+        onLibraryChange={onLibraryChange}
+        copy={copy}
+        onDirtyChange={(dirty) => onDirtyChange?.('brand-overlay', dirty)}
+      />
+      <ComponentSetupPanel
+        library={library}
+        onLibraryChange={onLibraryChange}
+        copy={copy}
+        onDirtyChange={(dirty) => onDirtyChange?.('component', dirty)}
+      />
       <Disclosure title={copy.disclosure.coverage}>
         <SemanticComponentCoverage library={library} copy={copy} />
       </Disclosure>
@@ -66,7 +87,7 @@ export function VariablesManager({
         {[...library.variables.collections]
           .sort((a, b) => a.sortOrder - b.sortOrder)
           .map((collection) => (
-            <article key={collection.id} className="collection-card">
+            <article key={collection.id} id={collectionElementId(collection.name)} className="collection-card">
               <div className="collection-card__title">
                 <div>
                   <h3>{collection.name}</h3>
@@ -96,7 +117,7 @@ export function VariablesManager({
                   <span>{copy.variables.table.modeValues}</span>
                 </div>
                 {collection.variables.map((variable) => (
-                  <div key={variable.id} className="token-table__row">
+                  <div key={variable.id} id={variableElementId(collection.name, variable.name)} className="token-table__row">
                     <strong>{variable.name}</strong>
                     <span className="type-badge">{variable.resolvedType}</span>
                     <span className="scope-list">{variable.scopes.length > 0 ? variable.scopes.join(', ') : copy.variables.table.none}</span>

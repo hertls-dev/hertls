@@ -1,0 +1,125 @@
+import type { TokenLibrary } from '../domain/types';
+import { SYSTEM_COLOR_ROLES } from '../features/variables/ColorRampGenerator';
+import type { StepId } from './uiState';
+import type { VariableSpecCheck } from './variableSpecRules';
+
+/**
+ * Turns a Spec Gate finding into a place on the page, without teaching `variableSpecRules.ts`
+ * anything about the UI. Every check already names the thing it is about inside its own title —
+ * a variable name, a style name, or a collection name — so the title is parsed instead of
+ * threading a UI-shaped "locate" field through fifty call sites in a module that is otherwise
+ * pure data validation.
+ */
+
+export function variableElementId(collectionName: string, variableName: string): string {
+  return `var::${collectionName}::${variableName}`;
+}
+
+export function collectionElementId(collectionName: string): string {
+  return `collection::${collectionName}`;
+}
+
+export function brandRoleElementId(roleId: string): string {
+  return `brand-role::${roleId}`;
+}
+
+export function styleElementId(styleKind: string, styleName: string): string {
+  return `style::${styleKind}::${styleName}`;
+}
+
+/** `color/danger/9` and `color/neutral-alpha/3` both belong to the `danger`/`neutral` role row. */
+function rampRoleId(variableName: string): string | null {
+  const [group, slug] = variableName.split('/');
+  if (group !== 'color' || !slug) return null;
+  const rawSlug = slug.endsWith('-alpha') ? slug.slice(0, -'-alpha'.length) : slug;
+  const role = SYSTEM_COLOR_ROLES.find((candidate) => candidate.name === `color/${rawSlug}`);
+  return role?.id ?? null;
+}
+
+export interface LocateTarget {
+  elementId: string | null;
+  fallbackStep: StepId;
+}
+
+// A variable name: lowercase, hyphenated words, one or more `/` groups — e.g. `color/danger/9`.
+const VARIABLE_NAME_LEAD = /^[a-z][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)+/;
+// A style name: Title Case words that may contain spaces, one or more `/` groups — e.g.
+// `Color/Input/Disabled Bg` or `Grid/Mobile/4 Columns`. Mirrors STYLE_NAME_PATTERN.
+const STYLE_NAME_LEAD = /^[A-Z][A-Za-z0-9]*(?: [A-Za-z0-9]+)*(?:\/[A-Z0-9][A-Za-z0-9]*(?: [A-Za-z0-9]+)*)+/;
+const COLLECTION_NAME_LEAD = /^(Theme|Scale|Semantic|Brand|Component)\b/;
+
+function matchVariable(text: string, library: TokenLibrary): string | null {
+  const lead = VARIABLE_NAME_LEAD.exec(text)?.[0];
+  if (!lead) return null;
+
+  // Theme colours are generated and hand-tuned on the brand step now, so that is the more
+  // useful landing spot than the read-only variable table further down the page.
+  const roleId = rampRoleId(lead);
+  if (roleId) return brandRoleElementId(roleId);
+
+  for (const collection of library.variables.collections) {
+    if (collection.variables.some((variable) => variable.name === lead)) {
+      return variableElementId(collection.name, lead);
+    }
+  }
+  return null;
+}
+
+function matchStyle(text: string, library: TokenLibrary): string | null {
+  const lead = STYLE_NAME_LEAD.exec(text)?.[0];
+  if (!lead) return null;
+
+  for (const [kind, styles] of Object.entries(library.styles) as Array<[string, Array<{ name: string }>]>) {
+    if (styles.some((style) => style.name === lead)) {
+      return styleElementId(kind.toUpperCase(), lead);
+    }
+  }
+  return null;
+}
+
+function matchCollection(text: string, library: TokenLibrary): string | null {
+  const lead = COLLECTION_NAME_LEAD.exec(text)?.[1];
+  if (lead && library.variables.collections.some((collection) => collection.name === lead)) {
+    return collectionElementId(lead);
+  }
+  return null;
+}
+
+export function resolveLocateTarget(check: VariableSpecCheck, library: TokenLibrary): LocateTarget {
+  const fallbackStep: StepId = 'system';
+
+  // Most checks lead their title with the thing they are about (`${variable.name} naming`), but
+  // a few reuse one generic title across many variables and only name the offender in the detail
+  // sentence (`${variable.name}: confirm the name does not encode...`) — so both are tried,
+  // title first since it is the more deliberate, structured field.
+  for (const text of [check.title, check.detail]) {
+    const elementId = matchVariable(text, library) ?? matchStyle(text, library) ?? matchCollection(text, library);
+    if (elementId) return { elementId, fallbackStep };
+  }
+
+  // Nothing in the title or detail named a specific variable, style or collection — a purely
+  // structural check like collection order. Landing on the system step, where every collection
+  // and style lives, still beats doing nothing.
+  return { elementId: null, fallbackStep };
+}
+
+const HIGHLIGHT_CLASS = 'locate-highlight';
+const HIGHLIGHT_DURATION_MS = 2200;
+
+/** Opens the row's collapsed table if it has one, scrolls to it, and flashes it briefly. */
+export function locateAndHighlight(target: LocateTarget): void {
+  const element = target.elementId ? document.getElementById(target.elementId) : null;
+
+  if (!element) {
+    document.getElementById(target.fallbackStep)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+
+  element.closest('details')?.setAttribute('open', '');
+  element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  element.classList.remove(HIGHLIGHT_CLASS);
+  // Forces a reflow so the animation restarts if the same row is located twice in a row.
+  void element.offsetWidth;
+  element.classList.add(HIGHLIGHT_CLASS);
+  window.setTimeout(() => element.classList.remove(HIGHLIGHT_CLASS), HIGHLIGHT_DURATION_MS);
+}

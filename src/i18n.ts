@@ -11,35 +11,47 @@ export const translations = {
       title: 'Figma Studio',
       description: 'Spec-compliant Variables, separate Styles, and managed Bindings.',
       nav: {
-        overview: 'Overview',
-        variables: 'Variables',
-        styles: 'Styles',
-        bindings: 'Bindings',
-        importExport: 'Import / Export',
-        specGate: 'Spec Gate',
-        payloads: 'Payloads'
+        brand: 'Brand',
+        system: 'System',
+        check: 'Check',
+        export: 'Export'
       }
     },
     overview: {
       eyebrow: 'React frontend · Figma Variables · Right-panel Styles',
       title: 'Create Variables and Styles separately, then connect them through Bindings.',
-      description:
-        'Variables are the value layer: collections, modes, variables and aliases can be created in one action. This starter follows the uploaded Figma variable spec: numbered collections, semantic aliases, explicit scoping and Web Code Syntax. Styles remain separate right-panel Figma resources.',
-      stats: {
-        collections: 'collections',
-        variables: 'variables',
-        styles: 'styles',
-        bindings: 'bindings'
+      description: 'One brand colour becomes a full, spec-compliant Figma variable system — collections, aliases, scopes and Web Code Syntax included.',
+      health: {
+        ready: 'Ready to export',
+        blocked: '{count} blocking problems — export disabled',
+        warnings: '{count} warnings',
+        unsynced: '{count} unsynced changes'
       },
       restored: 'Restored your library from {when}. Every change is saved in this browser.',
-      reset: 'Start from the defaults',
-      flow: [
-        '1. Create Variables',
-        '2. Create Styles',
-        '3. Bind Styles to Variables',
-        '4. Import / Export',
-        '5. Spec Gate'
-      ]
+      reset: 'Reset to demo library',
+      status: {
+        demo: 'This is the demo library — explore freely.',
+        customized: 'This library has been customized.'
+      },
+      confirmReset: 'Reset to the demo library? Your current changes will be lost.',
+      justReset: 'Reset. Start exploring from the brand colour above.'
+    },
+    stepBar: {
+      label: 'Progress',
+      status: {
+        notStarted: 'Not started',
+        inProgress: 'In progress',
+        visited: 'Visited',
+        done: 'Done'
+      }
+    },
+    healthBar: {
+      label: 'Library health',
+      errors: '{count} errors',
+      warnings: '{count} warnings',
+      unsynced: '{count} unsynced',
+      exportReady: 'Ready to export',
+      exportBlocked: 'Fix {count} problems to export'
     },
     disclosure: {
       roles: 'roles',
@@ -50,7 +62,7 @@ export const translations = {
       bindings: 'bindings',
       passing: 'passing',
       showPassing: 'Passing checks',
-      colourScales: 'Colour scales and numeric scales',
+      colourScales: 'Numeric scales',
       roleTable: 'Role table',
       coverage: 'Component coverage',
       collections: 'Collections in this library',
@@ -84,15 +96,17 @@ export const translations = {
         emptyNote: 'No icon set chosen, so the library carries no icon token. Both sets still travel in every export, so you can build the "Icons Library" page from the import dialog anyway, and adopt a set here later.'
       },
       title: '1. Variables Manager',
-      description:
-        'The value layer, created as Theme → Scale → Semantic → Brand → Component. One mode axis per layer.',
+      description: 'Theme → Scale → Semantic → Brand → Component. One mode axis per layer.',
       collectionCount: 'collections',
       policy: {
         sourceOfTruth: 'Source of truth',
-        themeModes: 'Theme modes',
-        semanticModes: 'Semantic modes',
         scopesRequired: 'Scopes required',
         codeSyntaxRequired: 'Web Code Syntax required'
+      },
+      diagram: {
+        ariaLabel: 'Variable layer architecture: Theme, Scale, Semantic, Brand, Component',
+        notCreated: 'Not created yet',
+        aliasHint: 'Semantic, Brand and Component each alias back to an earlier layer — never forward.'
       },
       table: {
         variable: 'Variable',
@@ -186,12 +200,11 @@ export const translations = {
       primitives: {
         eyebrow: 'Primitive setup',
         title: 'Theme and Scale: the values everything else aliases',
-        description:
-          'Set the base decisions first. Colour scales become Theme, which carries the Light/Dark switch; the numeric scales become Scale, which has no modes at all.',
+        description: 'Colour scales become Theme (with the Light/Dark switch); numeric scales become Scale (no modes).',
         syncToPrimitives: 'Sync Theme and Scale',
         syncBlocked: 'Fix the base Hex for {roles} first — an unparseable colour would drop its whole ramp and strand every semantic alias pointing at it.',
         synced: 'Synced',
-        colorStep: 'Color system creation',
+        colourLivesInBrand: 'The {count} colour ramps generated on the Brand step are included in this sync — edit them there.',
         valueStep: 'Number, spacing and type scales',
         fontStep: 'Typeface',
         iconStep: 'Icon set',
@@ -224,8 +237,7 @@ export const translations = {
       semantic: {
         eyebrow: 'Semantic setup',
         title: 'Semantic: the roles a designer binds to',
-        description:
-          'Roles across surfaces, content, borders, actions, forms, selection and status. Each maps to one step name; the theme switch on Theme resolves it to a light or dark value.',
+        description: 'Each role aliases one step name; the Light/Dark switch on Theme resolves it.',
         syncToSemantic: 'Sync to Semantic',
         synced: 'Synced',
         token: 'Semantic token',
@@ -259,8 +271,7 @@ export const translations = {
       spacing: {
         eyebrow: 'Numeric roles',
         title: 'Density-aware spacing, size and type',
-        description:
-          'Numeric roles live in Semantic beside the colour roles. Default aliases Scale; Compact and Comfortable carry literal overrides, which is what the density switch moves between.',
+        description: 'Default aliases Scale; Compact and Comfortable override it — that is what the density switch moves between.',
         syncToSpacing: 'Sync numeric roles',
         synced: 'Synced',
         token: 'Numeric role',
@@ -273,8 +284,7 @@ export const translations = {
       brand: {
         eyebrow: 'Brand setup',
         title: 'Create the optional Brand overlay',
-        description:
-          'Each product is one mode. A product picks the hue ramp its brand tokens resolve against, so adding a product is a name plus a ramp — every value stays an alias to Theme.',
+        description: 'Each product is one mode, picking the hue ramp its brand tokens resolve against.',
         syncToBrand: 'Sync to Brand',
         synced: 'Synced',
         token: 'Brand token',
@@ -288,8 +298,7 @@ export const translations = {
       component: {
         eyebrow: 'Component setup',
         title: 'Create component-internal tokens',
-        description:
-          'The only layer a component binds to directly. Each token aliases Semantic or Brand, so a component never reaches a raw value.',
+        description: 'The only layer components bind to. Every token aliases Semantic or Brand.',
         syncToComponent: 'Sync to Component',
         synced: 'Synced',
         token: 'Component token',
@@ -299,7 +308,7 @@ export const translations = {
     },
     styles: {
       title: '2. Styles Manager',
-      description: 'Styles are right-panel Figma resources: Paint, Text, Effect and Grid. They are created separately from Variables.',
+      description: 'Right-panel Figma resources — Paint, Text, Effect, Grid — created separately from Variables.',
       count: 'styles',
       paint: 'Paint Styles',
       text: 'Text Styles',
@@ -308,8 +317,7 @@ export const translations = {
       setup: {
         eyebrow: 'Styles setup',
         title: 'Styles are derived from the roles, not listed by hand',
-        description:
-          'A paint style is a name and a binding to a colour role; a text style is a size role plus the line height that shares its key; an effect style is an elevation blur plus its shadow colour. All three are generated, so the styles picker tracks the roles instead of drifting from them.',
+        description: 'Paint, Text and Effect styles are generated from the roles, so the picker never drifts from them.',
         sync: 'Sync Styles and Bindings',
         synced: 'Synced',
         counts: '{paint} paint · {text} text · {effect} effect · {bindings} bindings',
@@ -320,7 +328,7 @@ export const translations = {
     },
     bindings: {
       title: '3. Bindings Manager',
-      description: 'Bindings are the bridge layer: they connect existing Variables to supported properties of existing Styles.',
+      description: 'Connects existing Variables to supported properties on existing Styles.',
       count: 'bindings',
       table: {
         style: 'Style',
@@ -331,14 +339,25 @@ export const translations = {
     },
     importExport: {
       title: '4. Import / Export',
-      description:
-        'Download the import bundle — variables as DTCG files, right-panel styles and their bindings as styles.json — then run the bundled Hertls Design Import plugin in Figma and drop all of them in.',
+      description: 'Download the bundle, then drop it into the Hertls Design Import plugin in Figma.',
       actions: {
         figmaDtcg: 'Download Figma import bundle',
         iconsOnly: 'Download icons only',
         portableTokens: 'Download portable tokens'
       },
-      iconsHint: 'Both icon sets travel in every export, ticked or not. Whether a page of icon components gets built is decided in the plugin at import time, where the person looking at the Figma file can weigh the cost.'
+      iconsHint: 'Both icon sets travel in every export, ticked or not. Whether a page of icon components gets built is decided in the plugin at import time, where the person looking at the Figma file can weigh the cost.',
+      confirmWarnings: '{count} warnings are still open. Export the bundle anyway?'
+    },
+    preview: {
+      title: 'Example component preview',
+      description: 'Reads live Semantic tokens — updates instantly with a new brand colour or a fresh Sync.',
+      cardTitle: 'Card title',
+      cardBody: 'Body text sits on the raised surface, one step lighter than the page behind it.',
+      cardLink: 'a link',
+      inputPlaceholder: 'Input placeholder',
+      badge: 'Success',
+      primaryAction: 'Primary action',
+      secondaryAction: 'Secondary'
     },
     payloads: {
       copy: 'Copy',
@@ -368,8 +387,7 @@ export const translations = {
     validation: {
       title: '5. Spec Gate',
       subtitle: 'Pre-submit Checklist',
-      description:
-        'A pre-submit checklist based on the uploaded Figma variable spec. Automated checks block creation; manual review items must be confirmed before publishing.',
+      description: 'Automated checks block creation; manual review items need confirming before publishing.',
       summary: {
         errors: 'errors',
         warnings: 'warnings',
@@ -381,7 +399,8 @@ export const translations = {
         warning: 'Warning',
         review: 'Review',
         pass: 'Pass'
-      }
+      },
+      locate: 'Locate'
     }
   },
   zh: {
@@ -394,35 +413,47 @@ export const translations = {
       title: 'Figma Studio',
       description: 'Variables 规范创建、Styles 独立创建、Bindings 分层管理工具。',
       nav: {
-        overview: '概览',
-        variables: '变量',
-        styles: '样式',
-        bindings: '绑定关系',
-        importExport: '导入 / 导出',
-        specGate: '变量规范检查',
-        payloads: 'Payload 预览'
+        brand: '品牌',
+        system: '系统',
+        check: '检查',
+        export: '导出'
       }
     },
     overview: {
       eyebrow: 'React 前端 · Figma Variables · 右侧面板 Styles',
       title: 'Variables 和 Styles 分开创建，再通过 Bindings 连接。',
-      description:
-        'Variables 是值层，可以一键创建 collection、mode、variable 与 alias。项目按上传的《Figma 变量创建规范》执行：集合必须数字前缀，语义层必须用 alias，变量必须设置 scoping，颜色与间距必须带 Web Code Syntax。Styles 仍是 Figma 右侧面板资源，需要单独创建。',
-      stats: {
-        collections: 'collections',
-        variables: 'variables',
-        styles: 'styles',
-        bindings: 'bindings'
+      description: '一个品牌色，生成一整套符合规范的 Figma 变量系统——集合、别名、作用域与 Web Code Syntax 一应俱全。',
+      health: {
+        ready: '可以导出',
+        blocked: '存在 {count} 个阻断问题，暂不可导出',
+        warnings: '{count} 项警告',
+        unsynced: '{count} 项未同步变更'
       },
       restored: '已恢复 {when} 保存的库。所有改动都会保存在本浏览器中。',
-      reset: '恢复默认库',
-      flow: [
-        '1. 创建 Variables',
-        '2. 创建 Styles',
-        '3. 绑定 Styles 到 Variables',
-        '4. 导入 / 导出',
-        '5. 变量规范检查'
-      ]
+      reset: '恢复演示库',
+      status: {
+        demo: '这是演示库——可以放心探索。',
+        customized: '该库已被自定义修改。'
+      },
+      confirmReset: '确定要恢复为演示库吗？当前的修改将会丢失。',
+      justReset: '已恢复演示库，从上方的品牌色开始探索吧。'
+    },
+    stepBar: {
+      label: '进度',
+      status: {
+        notStarted: '未开始',
+        inProgress: '进行中',
+        visited: '已浏览',
+        done: '已完成'
+      }
+    },
+    healthBar: {
+      label: '库健康度',
+      errors: '{count} 个阻断项',
+      warnings: '{count} 个警告',
+      unsynced: '{count} 项未同步',
+      exportReady: '可以导出',
+      exportBlocked: '修复 {count} 个问题后导出'
     },
     disclosure: {
       roles: '个角色',
@@ -433,7 +464,7 @@ export const translations = {
       bindings: '条绑定',
       passing: '条通过',
       showPassing: '已通过的检查',
-      colourScales: '色阶与数值比例',
+      colourScales: '数值比例',
       roleTable: '角色表',
       coverage: '组件覆盖检查',
       collections: '本库的集合',
@@ -467,14 +498,17 @@ export const translations = {
         emptyNote: '当前没有选图标库，所以库里不会有图标 token。但两个库在每次导出里都会带上，所以照样可以在导入对话框里建出「Icons Library」页，之后再回来勾选采用哪个。'
       },
       title: '1. Variables 管理',
-      description: '值层，按 Theme → Scale → Semantic → Brand → Component 创建；每层只有一条模式轴。',
+      description: 'Theme → Scale → Semantic → Brand → Component，每层一条模式轴。',
       collectionCount: 'collections',
       policy: {
         sourceOfTruth: '唯一真源',
-        themeModes: 'Theme 模式',
-        semanticModes: 'Semantic 模式',
         scopesRequired: '必须设置 Scoping',
         codeSyntaxRequired: '必须填写 Web Code Syntax'
+      },
+      diagram: {
+        ariaLabel: '变量分层架构：Theme、Scale、Semantic、Brand、Component',
+        notCreated: '尚未创建',
+        aliasHint: 'Semantic、Brand、Component 都指回更早的层——绝不指向后面。'
       },
       table: {
         variable: '变量',
@@ -562,11 +596,11 @@ export const translations = {
       primitives: {
         eyebrow: 'Theme 与 Scale',
         title: 'Theme 与 Scale：其余各层引用的取值',
-        description: '先定下最基础的决策。颜色色阶进入 Theme——明暗开关就挂在它上面；数值比例进入 Scale，它没有任何模式。',
+        description: '颜色色阶进入 Theme（带明暗切换）；数值比例进入 Scale（无模式）。',
         syncToPrimitives: '同步 Theme 与 Scale',
         syncBlocked: '请先修正 {roles} 的基准 Hex——无法解析的颜色会让整条色阶消失，所有指向它的语义别名都会悬空。',
         synced: '已同步',
-        colorStep: '颜色体系创建',
+        colourLivesInBrand: '本次同步包含在「品牌」步骤生成的 {count} 条色阶——需要调整请回到那里。',
         valueStep: '数字、间距、字号等尺度',
         fontStep: '字体',
         iconStep: '图标库',
@@ -598,7 +632,7 @@ export const translations = {
       semantic: {
         eyebrow: 'Semantic 创建',
         title: 'Semantic：设计师直接绑定的角色',
-        description: '覆盖表面、内容、边框、操作、表单、选择态与状态反馈。每个角色只映射一个档位名，明暗由 Theme 上的开关解析。',
+        description: '每个角色映射一个档位名，明暗由 Theme 的开关解析。',
         syncToSemantic: '同步到 Semantic',
         synced: '已同步',
         token: 'Semantic token',
@@ -631,8 +665,7 @@ export const translations = {
       spacing: {
         eyebrow: '数值角色',
         title: '密度感知的间距、尺寸与字阶',
-        description:
-          '数值角色与颜色角色同在 Semantic。Default 引用 Scale；Compact 与 Comfortable 写入具体数值，密度开关切换的就是它们。',
+        description: 'Default 引用 Scale；Compact 与 Comfortable 是密度开关切换的字面值。',
         syncToSpacing: '同步数值角色',
         synced: '已同步',
         token: 'Numeric role',
@@ -645,8 +678,7 @@ export const translations = {
       brand: {
         eyebrow: 'Brand 设置',
         title: '创建可选的 Brand 覆盖层',
-        description:
-          '一个产品即一个模式。产品选定自己的品牌色阶，brand token 按档位自动解析；新增产品只需填名称并选色阶，取值始终是 Theme 的别名。',
+        description: '一个产品即一个模式，选定自己的品牌色阶即可。',
         syncToBrand: '同步到 Brand',
         synced: '已同步',
         token: 'Brand token',
@@ -660,8 +692,7 @@ export const translations = {
       component: {
         eyebrow: 'Component 设置',
         title: '创建组件内部 token',
-        description:
-          'Component 是组件唯一直接绑定的层。每个取值都引用 Semantic 或 Brand，因此组件永远不会触碰原始值。',
+        description: '组件唯一直接绑定的层，每个取值都引用 Semantic 或 Brand。',
         syncToComponent: '同步到 Component',
         synced: '已同步',
         token: 'Component token',
@@ -671,7 +702,7 @@ export const translations = {
     },
     styles: {
       title: '2. Styles 管理',
-      description: 'Styles 是 Figma 右侧面板资源：Paint / Text / Effect / Grid，需要独立于 Variables 创建。',
+      description: 'Figma 右侧面板资源：Paint / Text / Effect / Grid，独立于 Variables 创建。',
       count: 'styles',
       paint: 'Paint Styles',
       text: 'Text Styles',
@@ -680,8 +711,7 @@ export const translations = {
       setup: {
         eyebrow: 'Styles 生成',
         title: 'Styles 由角色推导,而不是手工罗列',
-        description:
-          'Paint Style 就是一个名字加一条指向颜色角色的绑定;Text Style 是字号角色加上同名的行高角色;Effect Style 是高度模糊加上同名的阴影色。三者全部由角色生成,样式选择器因此始终跟着角色走,而不会与之脱节。',
+        description: 'Paint / Text / Effect Style 全部由角色生成，样式选择器不会与角色脱节。',
         sync: '同步 Styles 与 Bindings',
         synced: '已同步',
         counts: '{paint} 个 Paint · {text} 个 Text · {effect} 个 Effect · {bindings} 条绑定',
@@ -692,7 +722,7 @@ export const translations = {
     },
     bindings: {
       title: '3. Bindings 管理',
-      description: 'Bindings 是桥接层：把已经创建的 Variables 绑定到已有 Styles 的具体属性上。',
+      description: '把已创建的 Variables 绑定到已有 Styles 的属性上。',
       count: 'bindings',
       table: {
         style: 'Style',
@@ -703,13 +733,25 @@ export const translations = {
     },
     importExport: {
       title: '4. 导入 / 导出',
-      description: '下载导入包：变量是 DTCG 文件，右侧面板的 Styles 和它们的绑定在 styles.json 里。然后在 Figma 里运行仓库自带的 Hertls Design Import 插件，把这些文件一起拖进去。',
+      description: '下载导入包，然后拖进 Figma 里的 Hertls Design Import 插件。',
       actions: {
         figmaDtcg: '下载 Figma 导入包',
         iconsOnly: '只下载图标',
         portableTokens: '下载通用 Token JSON'
       },
-      iconsHint: '两个图标库在每次导出里都会带上，勾没勾都一样。要不要真的建出图标组件页，由插件在导入时决定——那时人就站在 Figma 文件前，能自己掂量代价。'
+      iconsHint: '两个图标库在每次导出里都会带上，勾没勾都一样。要不要真的建出图标组件页，由插件在导入时决定——那时人就站在 Figma 文件前，能自己掂量代价。',
+      confirmWarnings: '仍有 {count} 项警告未处理，确定要导出吗？'
+    },
+    preview: {
+      title: '示例组件预览',
+      description: '直接读取当前 Semantic token，换色或同步后立即更新。',
+      cardTitle: '卡片标题',
+      cardBody: '正文文字位于抬升表面上，比背后的页面浅一档。',
+      cardLink: '一个链接',
+      inputPlaceholder: '输入框占位符',
+      badge: '成功',
+      primaryAction: '主操作',
+      secondaryAction: '次操作'
     },
     payloads: {
       copy: '复制',
@@ -739,7 +781,7 @@ export const translations = {
     validation: {
       title: '5. 变量规范检查',
       subtitle: '提交前检查清单',
-      description: '基于上传的《Figma 变量创建规范》生成提交前检查清单。自动检查项用于阻断创建，人工复核项需要发布前确认。',
+      description: '自动检查项会阻断创建；人工复核项需要发布前确认。',
       summary: {
         errors: '阻断项',
         warnings: '警告项',
@@ -751,7 +793,8 @@ export const translations = {
         warning: '警告',
         review: '复核',
         pass: '通过'
-      }
+      },
+      locate: '定位'
     }
   }
 };

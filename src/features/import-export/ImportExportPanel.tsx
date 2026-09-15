@@ -11,9 +11,11 @@ import { SectionCard } from '../../shared/ui/SectionCard';
 interface ImportExportPanelProps {
   library: TokenLibrary;
   copy: AppCopy;
+  errors: number;
+  warnings: number;
 }
 
-export function ImportExportPanel({ library, copy }: ImportExportPanelProps) {
+export function ImportExportPanel({ library, copy, errors, warnings }: ImportExportPanelProps) {
   // The icons file is built on demand because its glyph catalogue is a dynamic import: it is a
   // hundred kilobytes that only this button needs, and it should not sit in the chunk a designer
   // downloads to look at a colour ramp.
@@ -26,6 +28,15 @@ export function ImportExportPanel({ library, copy }: ImportExportPanelProps) {
     ]);
   }
 
+  // Only the one-click bundle is gated: it is the plugin-ready deliverable the Spec Gate is
+  // actually about. Icons-only and the portable JSON serve different, narrower purposes and
+  // are not what "export" means in the PRD's acceptance criteria.
+  function handleBundleClick(): void {
+    if (errors > 0) return;
+    if (warnings > 0 && !window.confirm(copy.importExport.confirmWarnings.replace('{count}', String(warnings)))) return;
+    void downloadBundle();
+  }
+
   async function downloadIcons(): Promise<void> {
     await downloadJsonFiles([await createIconsExportFile(library)]);
   }
@@ -33,8 +44,8 @@ export function ImportExportPanel({ library, copy }: ImportExportPanelProps) {
   return (
     <SectionCard title={copy.importExport.title} description={copy.importExport.description}>
       <div className="button-grid">
-        <button type="button" onClick={() => void downloadBundle()}>
-          {copy.importExport.actions.figmaDtcg}
+        <button type="button" onClick={handleBundleClick} disabled={errors > 0}>
+          {errors > 0 ? copy.healthBar.exportBlocked.replace('{count}', String(errors)) : copy.importExport.actions.figmaDtcg}
         </button>
         {/*
           Icons on their own, because the set is usually chosen after the system is already in

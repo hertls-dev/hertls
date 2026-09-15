@@ -35,13 +35,10 @@ export function AppShell({ children, language, copy, onLanguageChange }: AppShel
         </div>
 
         <nav aria-label="Primary">
-          <a href="#overview">{copy.sidebar.nav.overview}</a>
-          <a href="#variables">{copy.sidebar.nav.variables}</a>
-          <a href="#styles">{copy.sidebar.nav.styles}</a>
-          <a href="#bindings">{copy.sidebar.nav.bindings}</a>
-          <a href="#import-export">{copy.sidebar.nav.importExport}</a>
-          <a href="#spec-gate">{copy.sidebar.nav.specGate}</a>
-          <a href="#payloads">{copy.sidebar.nav.payloads}</a>
+          <a href="#brand">{copy.sidebar.nav.brand}</a>
+          <a href="#system">{copy.sidebar.nav.system}</a>
+          <a href="#check">{copy.sidebar.nav.check}</a>
+          <a href="#export">{copy.sidebar.nav.export}</a>
         </nav>
       </aside>
       <main className="main-content">{children}</main>
