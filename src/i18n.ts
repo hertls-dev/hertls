@@ -360,7 +360,13 @@ export const translations = {
       inputPlaceholder: 'Input placeholder',
       badge: 'Success',
       primaryAction: 'Primary action',
-      secondaryAction: 'Secondary'
+      secondaryAction: 'Secondary',
+      densityLabel: 'Density',
+      density: {
+        default: 'Default',
+        compact: 'Compact',
+        comfortable: 'Comfortable'
+      }
     },
     payloads: {
       copy: 'Copy',
@@ -757,7 +763,13 @@ export const translations = {
       inputPlaceholder: '输入框占位符',
       badge: '成功',
       primaryAction: '主操作',
-      secondaryAction: '次操作'
+      secondaryAction: '次操作',
+      densityLabel: '密度',
+      density: {
+        default: '默认',
+        compact: '紧凑',
+        comfortable: '宽松'
+      }
     },
     payloads: {
       copy: '复制',

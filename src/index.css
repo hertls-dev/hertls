@@ -460,12 +460,57 @@ html {
   opacity: 0.6;
 }
 
+.component-preview__density {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(56, 30, 114, 0.08);
+}
+
+.component-preview__density-option {
+  padding: 6px 12px;
+  font-size: 12px;
+  box-shadow: none;
+  background: transparent;
+  color: #685e7c;
+}
+
+.component-preview__density-option:hover {
+  transform: none;
+  background: rgba(56, 30, 114, 0.08);
+}
+
+.component-preview__density-option--active,
+.component-preview__density-option--active:hover {
+  background: #381e72;
+  color: #ffffff;
+}
+
 .component-preview__card {
   display: grid;
   gap: 12px;
   padding: 20px;
   border-radius: 16px;
   border: 1px solid;
+  transition-property: padding, gap, border-radius;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-out;
+}
+
+.component-preview__input {
+  transition-property: border-radius, height;
+  transition-duration: 0.2s;
+  transition-timing-function: ease-out;
+}
+
+.component-preview__actions button {
+  /* Extends the global button transition (transform, box-shadow, background) rather than
+     replacing it — losing the hover/press animation here would make these buttons feel dead
+     next to every other button on the page. */
+  transition-property: transform, box-shadow, background, border-radius, height;
+  transition-duration: 0.16s, 0.16s, 0.16s, 0.2s, 0.2s;
+  transition-timing-function: ease-out;
 }
 
 .component-preview__card h4 {

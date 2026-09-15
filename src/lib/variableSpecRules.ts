@@ -684,6 +684,23 @@ export function resolveColor(library: TokenLibrary, collectionName: string, vari
 }
 
 /**
+ * The numeric twin of `resolveColor`. Density lives on Semantic the same way theme lives on
+ * Theme: Default aliases Scale (one mode, so the mode-name lookup below falls back to it),
+ * Compact and Comfortable are literal overrides — the recursion handles both without needing to
+ * know which case it is in.
+ */
+export function resolveNumber(library: TokenLibrary, collectionName: string, variableName: string, densityMode: string): number | undefined {
+  const collection = library.variables.collections.find((candidate) => candidate.name === collectionName);
+  const variable = collection?.variables.find((candidate) => candidate.name === variableName);
+  if (!collection || !variable) return undefined;
+
+  const mode = collection.modes.find((candidate) => candidate.name === densityMode) ?? collection.modes[0];
+  const value = variable.valuesByMode[mode.id];
+  if (isAlias(value)) return resolveNumber(library, value.collectionName, value.variableName, densityMode);
+  return typeof value === 'number' ? value : undefined;
+}
+
+/**
  * The old model checked only that a `/bg` had a matching `/fg`, never what the pair measured.
  * That is how a primary button shipped at 2.09:1 in both themes. Now that the scale carries
  * the theme, a pair can be resolved and measured once per theme.
