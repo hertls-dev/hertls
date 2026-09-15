@@ -48,7 +48,7 @@ export function StylesManager({
             <h3>{copy.styles.paint}</h3>
             {library.styles.paint.map((style) => (
               <article className="style-item" key={style.id} id={styleElementId('PAINT', style.name)}>
-                <span className="paint-dot" style={{ background: style.color ? rgbaToHex(style.color) : '#381e72' }} />
+                <span className="paint-dot" style={{ background: style.color ? rgbaToHex(style.color) : 'var(--color-primary-9)' }} />
                 <div>
                   <strong>{style.name}</strong>
                   <small>{style.description}</small>
