@@ -128,6 +128,7 @@ export const translations = {
         asHex: 'Show as Hex',
         outOfGamut: 'chroma reduced to fit sRGB',
         themes: 'Light row above, Dark row below — the two scales share every step meaning',
+        showDetail: 'Show the full 12-step ramps',
         generate: {
           title: 'Generate the system from one brand colour',
           description:
@@ -310,6 +311,7 @@ export const translations = {
       title: '2. Styles Manager',
       description: 'Right-panel Figma resources — Paint, Text, Effect, Grid — created separately from Variables.',
       count: 'styles',
+      show: 'Show all styles',
       paint: 'Paint Styles',
       text: 'Text Styles',
       effect: 'Effect Styles',
@@ -330,6 +332,7 @@ export const translations = {
       title: '3. Bindings Manager',
       description: 'Connects existing Variables to supported properties on existing Styles.',
       count: 'bindings',
+      show: 'Show all bindings',
       table: {
         style: 'Style',
         property: 'Property',
@@ -529,6 +532,7 @@ export const translations = {
         asHex: '切换为 Hex',
         outOfGamut: '已压低彩度以落入 sRGB',
         themes: '上排明色、下排暗色——两条色阶每一档的含义完全相同',
+        showDetail: '查看完整 12 档色阶',
         generate: {
           title: '用一个品牌色生成整套系统',
           description:
@@ -704,6 +708,7 @@ export const translations = {
       title: '2. Styles 管理',
       description: 'Figma 右侧面板资源：Paint / Text / Effect / Grid，独立于 Variables 创建。',
       count: 'styles',
+      show: '查看全部样式',
       paint: 'Paint Styles',
       text: 'Text Styles',
       effect: 'Effect Styles',
@@ -724,6 +729,7 @@ export const translations = {
       title: '3. Bindings 管理',
       description: '把已创建的 Variables 绑定到已有 Styles 的属性上。',
       count: 'bindings',
+      show: '查看全部绑定',
       table: {
         style: 'Style',
         property: '属性',

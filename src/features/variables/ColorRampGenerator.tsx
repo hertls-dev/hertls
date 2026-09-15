@@ -4,6 +4,7 @@ import type { TokenLibrary } from '../../domain/types';
 import { brandRoleElementId } from '../../lib/checkLocate';
 import { isRgbaColor } from '../../lib/color';
 import { findVariableValue } from '../../lib/derive';
+import { Disclosure } from '../../shared/ui/Disclosure';
 import {
   BASE_RAMP_STEP,
   contrastRatio,
@@ -314,6 +315,11 @@ export function ColorRampGenerator({
   );
   const [strategy, setStrategy] = useState<ColorGenerationStrategy>('balanced');
   const [generatedAt, setGeneratedAt] = useState(0);
+  // The full 12-step Light/Dark visualization for all sixteen roles is the single largest
+  // thing this page can render — closed by default so a fresh Brand screen is one screen, not
+  // eleven. Nothing here is a Spec Gate Locate target, unlike the row table above it, so it is
+  // safe to build only once someone actually opens it.
+  const [detailOpen, setDetailOpen] = useState(false);
 
   // Debounced 300ms: a partial hex mid-keystroke should not flash an "invalid" state or a
   // reshuffled preview grid on every character. The input itself stays instant; only the
@@ -581,8 +587,12 @@ export function ColorRampGenerator({
         ))}
       </div>
 
-      <p className="ramp-legend">{copy.variables.ramp.themes}</p>
-
+      <Disclosure
+        title={copy.variables.ramp.showDetail}
+        meta={copy.variables.ramp.themes}
+        onToggle={setDetailOpen}
+      >
+      {detailOpen ? (
       <div className="ramp-list">
         {generated.map((color) => (
           <article key={color.id} className="ramp-card">
@@ -686,6 +696,8 @@ export function ColorRampGenerator({
           </article>
         ))}
       </div>
+      ) : null}
+      </Disclosure>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { buildSyncedLibrary } from './lib/syncedLibrary';
 import type { TokenLibrary } from './domain/types';
 import { AppShell } from './components/AppShell';
 import { StepBar, computeStepStatuses, STEP_ORDER } from './components/StepBar';
+import { StepScene } from './components/StepScene';
 import { HealthBar } from './components/HealthBar';
 import { ColorRampGenerator, deriveSystemColors, type SystemColorInput } from './features/variables/ColorRampGenerator';
 import { createColorVariables, updateThemeCollection } from './features/variables/PrimitiveSetupPanel';
@@ -137,6 +138,65 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
 
+  // Separate from the scroll-spy observer above: this one only ever adds a step to the set, once,
+  // the first moment it starts entering the viewport — a one-shot entrance cue, not a live "which
+  // step is current" signal, so its timing and its trigger band are deliberately different.
+  const [visibleSteps, setVisibleSteps] = useState<Set<StepId>>(() => new Set());
+  useEffect(() => {
+    const sections = STEP_ORDER.map((id) => document.getElementById(id)).filter(
+      (element): element is HTMLElement => element !== null
+    );
+    if (sections.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = entry.target.id as StepId;
+          setVisibleSteps((current) => (current.has(id) ? current : new Set(current).add(id)));
+          observer.unobserve(entry.target);
+        }
+      },
+      { rootMargin: '0px 0px -10% 0px', threshold: 0 }
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  // Backdrop drift: a plain scroll listener rather than state, because a transform update on
+  // every scroll tick has no business triggering a React re-render. Skipped entirely under
+  // reduced motion, where the backdrops stay put (see the matching CSS override).
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    let frame = 0;
+    function updateParallax(): void {
+      frame = 0;
+      const viewportMid = window.innerHeight / 2;
+      document.querySelectorAll<HTMLElement>('.step-section__backdrop').forEach((backdrop) => {
+        const section = backdrop.parentElement;
+        if (!section) return;
+        const distanceFromMid = section.getBoundingClientRect().top - viewportMid;
+        // A fraction of how far the section has scrolled past viewport-centre — the backdrop
+        // trails the content instead of moving with it, which is what reads as depth.
+        backdrop.style.transform = `translateY(${(distanceFromMid * 0.12).toFixed(1)}px)`;
+      });
+    }
+
+    function onScroll(): void {
+      if (frame) return;
+      frame = window.requestAnimationFrame(updateParallax);
+    }
+
+    updateParallax();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
   const stepStatuses = useMemo(() => computeStepStatuses(currentStep, errorCount), [currentStep, errorCount]);
 
   function jumpToStep(step: StepId): void {
@@ -149,7 +209,7 @@ export default function App() {
       <StepBar copy={copy} current={currentStep} statuses={stepStatuses} onSelect={jumpToStep} />
       <HealthBar copy={copy} errors={errorCount} warnings={warningCount} unsynced={unsyncedCount} onJump={jumpToStep} />
 
-      <section id="brand" className="step-section">
+      <StepScene id="brand" visible={visibleSteps.has('brand')}>
         <div className="hero">
           <div>
             <p className="eyebrow">{copy.overview.eyebrow}</p>
@@ -188,9 +248,9 @@ export default function App() {
         </div>
 
         <ColorRampGenerator colors={colors} onColorsChange={setColors} onGenerate={generateColorSystem} copy={copy} />
-      </section>
+      </StepScene>
 
-      <section id="system" className="step-section">
+      <StepScene id="system" visible={visibleSteps.has('system')}>
         <VariablesManager
           library={library}
           onLibraryChange={setLibrary}
@@ -200,17 +260,17 @@ export default function App() {
         />
         <StylesManager library={library} onLibraryChange={setLibrary} copy={copy} onDirtyChange={handleDirtyChange} />
         <BindingsManager library={library} copy={copy} />
-      </section>
+      </StepScene>
 
-      <section id="check" className="step-section">
+      <StepScene id="check" visible={visibleSteps.has('check')}>
         <SpecValidationPanel checks={checks} copy={copy} library={library} />
-      </section>
+      </StepScene>
 
-      <section id="export" className="step-section">
+      <StepScene id="export" visible={visibleSteps.has('export')}>
         <ComponentPreview library={library} copy={copy} />
         <ImportExportPanel library={library} copy={copy} errors={errorCount} warnings={warningCount} />
         <PayloadPreview library={library} copy={copy} />
-      </section>
+      </StepScene>
     </AppShell>
   );
 }
