@@ -2,6 +2,9 @@ export type Language = 'en' | 'zh';
 
 export const translations = {
   en: {
+    accessibility: {
+      skipToContent: 'Skip to workspace'
+    },
     language: {
       label: 'Language',
       english: 'EN',
@@ -563,6 +566,9 @@ export const translations = {
     }
   },
   zh: {
+    accessibility: {
+      skipToContent: '跳到工作区'
+    },
     language: {
       label: '语言',
       english: 'EN',

@@ -84,7 +84,7 @@ export function BindingsManager({ library, copy }: { library: TokenLibrary; copy
 
             {visibleBindings.length > 0 ? (
               <div className="binding-browser__layout">
-                <div className="binding-table binding-table--compact" role="list" aria-label={copy.bindings.show}>
+                <div className="binding-table binding-table--compact" role="group" aria-label={copy.bindings.show}>
                   <div className="binding-table__row binding-table__row--head" aria-hidden="true">
                     <span>{copy.bindings.table.style}</span>
                     <span>{copy.bindings.table.property}</span>
@@ -99,8 +99,7 @@ export function BindingsManager({ library, copy }: { library: TokenLibrary; copy
                         className={`binding-table__row binding-table__row--selectable${active ? ' binding-table__row--active' : ''}${status.issue ? ' binding-table__row--issue' : ''}`}
                         key={binding.id}
                         onClick={() => setSelectedId(binding.id)}
-                        aria-pressed={active}
-                        role="listitem"
+                        aria-current={active ? 'true' : undefined}
                       >
                         <strong>
                           <span className="binding-kind">{binding.styleKind}</span>

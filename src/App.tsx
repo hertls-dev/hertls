@@ -44,6 +44,10 @@ export default function App() {
   const [language, setLanguage] = useState<Language>('en');
   const copy = getCopy(language);
 
+  useEffect(() => {
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+  }, [language]);
+
   // The library a cold start ships, computed once so "has this been edited?" is a comparison
   // rather than a guess. Never blank: a fresh session is this same populated demo library, not
   // an empty form — so there is always something concrete to reset back to.
@@ -176,12 +180,12 @@ export default function App() {
           description={copy.overview.description}
         />
 
-        <div className="restore-bar" role="status">
-          <span>
+        <div className="restore-bar">
+          <span role="status" aria-live="polite" aria-atomic="true">
             {justReset
               ? copy.overview.justReset
               : restoredFrom
-                ? copy.overview.restored.replace('{when}', new Date(restoredFrom).toLocaleString())
+                ? copy.overview.restored.replace('{when}', new Date(restoredFrom).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US'))
                 : isCustomized
                   ? copy.overview.status.customized
                   : copy.overview.status.demo}

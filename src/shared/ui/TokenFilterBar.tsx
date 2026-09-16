@@ -82,7 +82,7 @@ export function TokenFilterBar({
       </div>
 
       <div className="token-filter__secondary">
-        <div className="token-filter__toggles" aria-label={copy.results}>
+        <div className="token-filter__toggles" role="group" aria-label={copy.results}>
           <label className={`filter-chip${modifiedOnly ? ' filter-chip--active' : ''}`}>
             <input
               type="checkbox"
@@ -101,8 +101,8 @@ export function TokenFilterBar({
           </label>
         </div>
 
-        <div className="token-filter__results" aria-live="polite">
-          <span>
+        <div className="token-filter__results">
+          <span aria-live="polite" aria-atomic="true">
             {visibleCount} / {totalCount} {copy.results}
           </span>
           {hasFilters ? (

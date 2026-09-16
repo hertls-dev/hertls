@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
+    "audit:launch": "node scripts/launch-readiness-check.mjs",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest"

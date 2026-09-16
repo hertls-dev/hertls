@@ -138,7 +138,7 @@ export function SpecValidationPanel({
         <span>{copy.validation.subtitle}</span>
       </div>
 
-      <div className="check-filter-tabs" aria-label={copy.validation.subtitle}>
+      <div className="check-filter-tabs" role="group" aria-label={copy.validation.subtitle}>
         {summaryTabs.map((tab) => (
           <button
             type="button"
@@ -198,8 +198,8 @@ export function SpecValidationPanel({
       </div>
 
       {filteredChecks.length === 0 ? (
-        <div className="check-empty-state" role="status">
-          <strong>{copy.validation.filters.noResults}</strong>
+        <div className="check-empty-state">
+          <strong role="status" aria-live="polite" aria-atomic="true">{copy.validation.filters.noResults}</strong>
           {hasFilters ? (
             <button
               type="button"
@@ -221,7 +221,7 @@ export function SpecValidationPanel({
         </div>
       ) : (
         <div className="check-workbench">
-          <div className="check-queue" aria-label={copy.validation.filters.attention}>
+          <div className="check-queue" role="group" aria-label={copy.validation.filters.attention}>
             {groupedChecks.map((group) => (
               <section className="check-queue__group" key={group.sectionKey}>
                 <div className="check-queue__group-heading">
@@ -234,7 +234,7 @@ export function SpecValidationPanel({
                     <button
                       type="button"
                       className={`check-queue-item check-queue-item--${check.severity}${selectedCheck?.id === check.id ? ' check-queue-item--selected' : ''}`}
-                      aria-pressed={selectedCheck?.id === check.id}
+                      aria-current={selectedCheck?.id === check.id ? 'true' : undefined}
                       key={check.id}
                       onClick={() => setSelectedCheckId(check.id)}
                     >
@@ -249,10 +249,10 @@ export function SpecValidationPanel({
             ))}
           </div>
 
-          <aside className="check-detail" aria-live="polite">
+          <aside className="check-detail">
             {selectedCheck ? (
               <>
-                <div className="check-detail__header">
+                <div className="check-detail__header" role="status" aria-live="polite" aria-atomic="true">
                   <div>
                     <span className="check-detail__eyebrow">{copy.validation.detail.title}</span>
                     <h3>{selectedCheck.title}</h3>

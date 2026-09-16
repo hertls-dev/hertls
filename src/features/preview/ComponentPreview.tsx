@@ -59,9 +59,9 @@ export function ComponentPreview({ library, copy }: { library: TokenLibrary; cop
       <div className="component-preview__toolbar">
         <div className="component-preview__control">
           <span>{copy.preview.themeLabel}</span>
-          <div className="component-preview__density" role="radiogroup" aria-label={copy.preview.themeLabel}>
+          <div className="component-preview__density" role="group" aria-label={copy.preview.themeLabel}>
             {(['Split', 'Light', 'Dark'] as ThemeView[]).map((option) => (
-              <button key={option} type="button" role="radio" aria-checked={themeView === option}
+              <button key={option} type="button" aria-pressed={themeView === option}
                 className={`component-preview__density-option${themeView === option ? ' component-preview__density-option--active' : ''}`}
                 onClick={() => setThemeView(option)}>
                 {copy.preview.theme[option === 'Split' ? 'split' : option === 'Light' ? 'light' : 'dark']}
@@ -71,9 +71,9 @@ export function ComponentPreview({ library, copy }: { library: TokenLibrary; cop
         </div>
         <div className="component-preview__control">
           <span>{copy.preview.densityLabel}</span>
-          <div className="component-preview__density" role="radiogroup" aria-label={copy.preview.densityLabel}>
+          <div className="component-preview__density" role="group" aria-label={copy.preview.densityLabel}>
             {DENSITIES.map((option) => (
-              <button key={option} type="button" role="radio" aria-checked={density === option}
+              <button key={option} type="button" aria-pressed={density === option}
                 className={`component-preview__density-option${density === option ? ' component-preview__density-option--active' : ''}`}
                 onClick={() => setDensity(option)}>
                 {copy.preview.density[option === 'Default' ? 'default' : option === 'Compact' ? 'compact' : 'comfortable']}
@@ -91,12 +91,12 @@ export function ComponentPreview({ library, copy }: { library: TokenLibrary; cop
               <span className="component-preview__theme-label">{theme}</span>
               <div className="component-preview__card" style={{ background: t['color/surface/raised'] ?? undefined, borderColor: t['color/border/default'] ?? undefined, padding: metrics.cardPadding, gap: metrics.gap, borderRadius: metrics.cardRadius }}>
                 <h4 style={{ color: t['color/content/primary'] ?? undefined }}>{copy.preview.cardTitle}</h4>
-                <p style={{ color: t['color/content/secondary'] ?? undefined }}>{copy.preview.cardBody} <a style={{ color: t['color/content/link'] ?? undefined }}>{copy.preview.cardLink}</a></p>
-                <input className="component-preview__input" readOnly placeholder={copy.preview.inputPlaceholder} style={{ background: t['color/input/bg'] ?? undefined, color: t['color/input/fg'] ?? undefined, borderColor: t['color/input/border'] ?? undefined, borderRadius: metrics.controlRadius, height: metrics.controlHeight }} />
+                <p style={{ color: t['color/content/secondary'] ?? undefined }}>{copy.preview.cardBody} <span className="component-preview__demo-link" style={{ color: t['color/content/link'] ?? undefined }}>{copy.preview.cardLink}</span></p>
+                <div className="component-preview__input" style={{ background: t['color/input/bg'] ?? undefined, color: t['color/input/fg'] ?? undefined, borderColor: t['color/input/border'] ?? undefined, borderRadius: metrics.controlRadius, height: metrics.controlHeight }}>{copy.preview.inputPlaceholder}</div>
                 <span className="component-preview__badge" style={{ background: t['color/status/success/bg'] ?? undefined, color: t['color/status/success/fg'] ?? undefined, borderColor: t['color/status/success/border'] ?? undefined }}>{copy.preview.badge}</span>
                 <div className="component-preview__actions" style={{ gap: metrics.gap }}>
-                  <button type="button" style={{ background: t['color/action/primary/bg'] ?? undefined, color: t['color/action/primary/fg'] ?? undefined, borderRadius: metrics.controlRadius, height: metrics.controlHeight }}>{copy.preview.primaryAction}</button>
-                  <button type="button" style={{ background: t['color/action/secondary/bg'] ?? undefined, color: t['color/action/secondary/fg'] ?? undefined, borderColor: t['color/border/default'] ?? undefined, borderRadius: metrics.controlRadius, height: metrics.controlHeight }}>{copy.preview.secondaryAction}</button>
+                  <span className="component-preview__demo-action" style={{ background: t['color/action/primary/bg'] ?? undefined, color: t['color/action/primary/fg'] ?? undefined, borderRadius: metrics.controlRadius, height: metrics.controlHeight }}>{copy.preview.primaryAction}</span>
+                  <span className="component-preview__demo-action" style={{ background: t['color/action/secondary/bg'] ?? undefined, color: t['color/action/secondary/fg'] ?? undefined, borderColor: t['color/border/default'] ?? undefined, borderRadius: metrics.controlRadius, height: metrics.controlHeight }}>{copy.preview.secondaryAction}</span>
                 </div>
               </div>
             </div>

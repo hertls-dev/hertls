@@ -42,8 +42,8 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
 
   return (
     <SectionCard title={copy.importExport.title} description={copy.importExport.description}>
-      <div className={`export-readiness export-readiness--${tone}`} role="status" aria-live="polite">
-        <div className="export-readiness__message">
+      <div className={`export-readiness export-readiness--${tone}`}>
+        <div className="export-readiness__message" role="status" aria-live="polite" aria-atomic="true">
           <span className="export-readiness__dot" aria-hidden="true" />
           <div>
             <strong>{status.title}</strong>
@@ -53,7 +53,7 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
         <button type="button" className="export-readiness__review" onClick={onReview}>
           {copy.importExport.reviewCheck}
         </button>
-        <div className="export-readiness__counts" aria-label={copy.importExport.beforeExport}>
+        <div className="export-readiness__counts" role="group" aria-label={copy.importExport.beforeExport}>
           <span><strong>{errors}</strong>{copy.validation.summary.errors}</span>
           <span><strong>{warnings}</strong>{copy.validation.summary.warnings}</span>
           <span><strong>{reviews}</strong>{copy.validation.summary.reviews}</span>

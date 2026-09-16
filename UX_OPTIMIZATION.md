@@ -299,3 +299,89 @@ The final motion hierarchy remains deliberately small:
 4. active chapter state tied to the existing scroll-spy.
 
 Editing workbenches stay in normal document flow and never depend on scroll-linked animation.
+
+---
+
+## V9 — UI consistency, responsive and accessibility QA
+
+V9 is intentionally a polish pass, not another motion pass. The cinematic chapter architecture from V7/V8 remains unchanged; this round reduces decorative interaction and makes the editor behave more consistently across keyboard, touch, narrow, and large-screen contexts.
+
+### Interaction restraint
+
+- Removed the global button lift-on-hover and scale-on-press transforms. Buttons now communicate state through colour, border, shadow, and opacity instead of extra movement.
+- Added no new parallax, scrub, pin, preloader, sticky stack, or split-text effects.
+- Kept all workbench modules in normal document flow.
+
+### Surface and typography consistency
+
+- Introduced shared workspace radius/shadow/focus tokens for floating navigation, main panels, and nested surfaces.
+- Normalized the visual hierarchy between section cards, Check details, disclosures, filters, and Export cards.
+- Constrained explanatory paragraph measure while keeping data tables free to use the available width.
+- Preserved compact desktop table density with consistent line-height.
+
+### Responsive behavior
+
+- Narrow section jump navigation now stays on one horizontally scrollable row instead of wrapping into multiple lines.
+- Phone layouts reduce sticky chrome spacing, compact the brand header, and preserve readable chapter typography.
+- Tablet layouts retain the full information architecture with slightly wider content gutters.
+- Very large canvases give Check and Bindings more useful data-table width without stretching explanatory copy.
+- Coarse-pointer devices receive 44px minimum targets for the main workflow, filters, issue queue, Export actions, and form controls.
+
+### Accessibility
+
+- Added a keyboard-visible “Skip to workspace” / “跳到工作区” link.
+- The main work area is a focusable skip target without a persistent visual outline.
+- Language controls are now an explicit group with `aria-pressed` state.
+- The decorative `FS` brand mark is hidden from assistive technology.
+- Switching EN / 中文 updates the document `<html lang>` value (`en` / `zh-CN`).
+- Added one consistent `:focus-visible` language across buttons, links, native inputs, selects, textareas, and disclosure summaries.
+- Added forced-colors / Windows High Contrast fallbacks for surfaces, active workflow state, and focus.
+- Existing reduced-motion behavior remains in place; V9 button and skip-link transitions are also disabled when reduced motion is requested.
+
+### V9 verification
+
+- 77 TS/TSX source files scanned; 0 syntax diagnostics in the parser-level check.
+- Relative source imports: 0 missing paths.
+- English / Chinese i18n parity: 411 / 411 leaf keys, 0 missing and 0 blank strings.
+- `i18n.ts` passes strict standalone TypeScript checking.
+- `AppShell.tsx` + `i18n.ts` pass a strict TypeScript check with a minimal React/JSX type shim because project React dependencies are unavailable in this execution environment.
+- CSS parses with `tinycss2` with 0 parse errors and balanced braces.
+- Key text contrast spot checks: neutral-9 on white 4.65:1; neutral-10 on white 7.72:1; primary-11 on white 5.61:1; primary button text on primary-9 6.71:1.
+- No package dependency changes were made.
+- A dependency-backed browser build/test is still not claimed because the project `node_modules` are unavailable in this environment.
+
+
+## V10 — launch readiness and semantic accessibility
+
+V10 is a release-hardening pass. It adds no new cinematic effect and does not change TokenLibrary data, validation rules, sync behavior, Locate targets, or export gating.
+
+### Accessibility semantics
+
+- Status live regions now contain status text only; reset/review/clear buttons sit outside `role=status` / `aria-live` regions.
+- The Binding browser no longer gives a native button the incompatible `listitem` role. Its selectable rows remain buttons and expose the current row with `aria-current`.
+- Check issue rows use `aria-current` rather than toggle-button semantics, and the queue/filter collections have explicit group semantics.
+- Check detail announcements are limited to the non-interactive detail header rather than wrapping the Locate action in a live region.
+- Live Preview Theme/Density controls are ordinary pressed-button groups instead of incomplete custom radio groups, so they do not imply Arrow-key radio behavior that the UI does not implement.
+- Preview-only link/input/action samples are now non-interactive visual elements rather than fake links, inputs and buttons that could receive keyboard focus without doing anything.
+- The filter toggle collection is an explicit group, while the live result count is separated from the Clear action.
+- The initial HTML language now matches the app's default English UI; switching to Chinese still updates it to `zh-CN` at runtime.
+- Restored timestamps format according to the currently selected UI language instead of the host OS locale.
+
+### No-JavaScript and document metadata
+
+- Added a concise bilingual `<noscript>` fallback instead of leaving an empty root when JavaScript is unavailable.
+- Added description, theme-color, and light color-scheme metadata.
+
+### Repeatable release audit
+
+- Added `scripts/launch-readiness-check.mjs`, which runs with Node built-ins only.
+- Added `npm run audit:launch`.
+- Added `LAUNCH_READINESS.md` with release scope, environment/secrets, accessibility, responsive browser matrix, cinematic constraints, performance, rollback, and go/no-go gates.
+- The audit checks native-scroll constraints, reduced-motion coverage, skip-link structure, secret naming, required release surfaces, and all relative TypeScript imports.
+
+### V10 verification
+
+- `npm run audit:launch` equivalent (`node scripts/launch-readiness-check.mjs`) passes 24 / 24 static checks.
+- Global TypeScript parser scan reports 0 syntax diagnostics across all 77 TS/TSX source files. All 56 non-test TS/TSX files also pass a strict TypeScript check with a minimal React/JSX environment shim (0 diagnostics).
+- No dependency was added; `package-lock.json` remains unchanged.
+- A clean dependency-backed build/test/lint is still a release gate rather than a claimed result: `npm ci` timed out in this environment before package contents were installed.

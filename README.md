@@ -16,11 +16,14 @@ npm run dev        # dev server on :5173
 npm run build      # tsc -b && vite build
 npm test           # 622 tests across 22 files
 npm run lint
+npm run audit:launch  # dependency-free static release invariants
 ```
 
 Then: **Variables** → set a brand colour → **Generate system** → **Sync** each layer →
 **Import / Export** → **Download Figma import bundle** → run the plugin in Figma. The plugin is in
 `figma-plugin/`; [installing it](#getting-it-into-figma) takes one step, once.
+
+Before a production release, use the browser/keyboard matrix and release gates in [`LAUNCH_READINESS.md`](LAUNCH_READINESS.md).
 
 ---
 
