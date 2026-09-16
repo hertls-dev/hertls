@@ -4,6 +4,7 @@ import { formatVariableValue, isRgbaColor, rgbaToHex } from '../../lib/color';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 import { collectionElementId, variableElementId } from '../../lib/checkLocate';
+import { preferredScrollBehavior } from '../../lib/motionPreference';
 import { BrandSetupPanel } from './BrandSetupPanel';
 import type { SystemColorInput } from './ColorRampGenerator';
 import { ComponentSetupPanel } from './ComponentSetupPanel';
@@ -35,7 +36,7 @@ function openWorkspace(id: string): void {
   const target = document.getElementById(id);
   if (!target) return;
   if (target.tagName === 'DETAILS') target.setAttribute('open', '');
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  target.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
 }
 
 export function VariablesManager({

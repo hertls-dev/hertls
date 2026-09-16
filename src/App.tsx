@@ -21,6 +21,8 @@ import { getCopy, type Language } from './i18n';
 import { clearLibrary, loadLibrary, saveLibrary, savedAt } from './lib/persistence';
 import { validateVariableSpec } from './lib/variableSpecRules';
 import { loadCurrentStep, saveCurrentStep, type StepId } from './lib/uiState';
+import { useCinematicScroll } from './lib/cinematicScroll';
+import { preferredScrollBehavior } from './lib/motionPreference';
 
 // `meta.updatedAt` is stamped fresh every time a library is built, so two libraries with
 // identical content never compare equal by raw JSON — this is the one field "has anything
@@ -142,36 +144,14 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
 
-  // Separate from the scroll-spy observer above: this one only ever adds a step to the set, once,
-  // the first moment it starts entering the viewport — a one-shot entrance cue, not a live "which
-  // step is current" signal, so its timing and its trigger band are deliberately different.
-  const [visibleSteps, setVisibleSteps] = useState<Set<StepId>>(() => new Set());
-  useEffect(() => {
-    const sections = STEP_ORDER.map((id) => document.getElementById(id)).filter(
-      (element): element is HTMLElement => element !== null
-    );
-    if (sections.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          const id = entry.target.id as StepId;
-          setVisibleSteps((current) => (current.has(id) ? current : new Set(current).add(id)));
-          observer.unobserve(entry.target);
-        }
-      },
-      { rootMargin: '0px 0px -10% 0px', threshold: 0 }
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
+  // Cinematic motion is intentionally presentation-only. It never controls workflow state,
+  // scrolling, or visibility of the editing modules.
+  useCinematicScroll();
 
   const stepStatuses = useMemo(() => computeStepStatuses(currentStep, errorCount), [currentStep, errorCount]);
 
   function jumpToStep(step: StepId): void {
-    document.getElementById(step)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(step)?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
     setCurrentStep(step);
   }
 
@@ -188,7 +168,7 @@ export default function App() {
         />
       </div>
 
-      <StepScene id="brand" visible={visibleSteps.has('brand')}>
+      <StepScene id="brand" active={currentStep === 'brand'}>
         <StepIntro
           index="01"
           eyebrow={copy.overview.eyebrow}
@@ -214,7 +194,7 @@ export default function App() {
         <ColorRampGenerator colors={colors} onColorsChange={setColors} onGenerate={generateColorSystem} copy={copy} />
       </StepScene>
 
-      <StepScene id="system" visible={visibleSteps.has('system')}>
+      <StepScene id="system" active={currentStep === 'system'}>
         <StepIntro
           index="02"
           eyebrow={copy.sections.system.eyebrow}
@@ -245,7 +225,7 @@ export default function App() {
         </div>
       </StepScene>
 
-      <StepScene id="check" visible={visibleSteps.has('check')}>
+      <StepScene id="check" active={currentStep === 'check'}>
         <StepIntro
           index="03"
           eyebrow={copy.sections.check.eyebrow}
@@ -255,7 +235,7 @@ export default function App() {
         <SpecValidationPanel checks={checks} copy={copy} library={library} />
       </StepScene>
 
-      <StepScene id="export" visible={visibleSteps.has('export')}>
+      <StepScene id="export" active={currentStep === 'export'}>
         <StepIntro
           index="04"
           eyebrow={copy.sections.export.eyebrow}

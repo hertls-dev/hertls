@@ -249,3 +249,53 @@ Validation after Round 5:
 - Relative source imports: 0 missing paths.
 - `src/i18n.ts` passes standalone strict TypeScript checking.
 - A full dependency-backed app build is not claimed because `node_modules` is not present in this execution environment.
+
+## V7 — restrained cinematic scroll architecture
+
+The four workflow chapters now have a lightweight cinematic shell without turning the product into a scroll-controlled demo.
+
+### UX boundary
+
+- `Brand → System → Check → Export` are the only cinematic scenes.
+- Variables, Styles, Bindings, validation queues, filters, Locate targets, forms and Export controls remain normal document-flow UI.
+- No pinned editing scenes, horizontal scroll galleries, preloader, kinetic word splitting or sticky card stacks were added; these effects would add visual cost without improving the core design-token workflow.
+
+### Motion behavior
+
+- Top-level chapter backgrounds receive a small native-scroll parallax offset on desktop.
+- Chapter intros and jump navigation receive a one-time composed entrance.
+- Motion never changes product state and never intercepts wheel/touch scrolling.
+- Mobile/coarse-pointer layouts disable parallax and keep only the lightweight entrance.
+- `prefers-reduced-motion: reduce` disables the motion layer entirely.
+- Content remains visible when JavaScript is unavailable because reveal hiding is only activated after the runtime adds `cinematic-scroll-ready`.
+
+### Architecture cleanup
+
+The previous second IntersectionObserver that existed only to maintain `visibleSteps` has been removed. `useCinematicScroll` now owns one-time scene entrance state, while the existing scroll-spy observer remains responsible only for the current workflow step. This keeps navigation state and presentation state separate.
+
+### Dependency decision
+
+The cinematic-scroll-storytelling Skill recommends GSAP + ScrollTrigger + Lenis. Installing those packages was attempted in this execution environment, but the package fetch timed out. V7 therefore implements the deliberately reduced motion scope with native `requestAnimationFrame`, `IntersectionObserver`, passive scroll listeners and CSS custom properties instead of leaving the project with an incomplete dependency lockfile. This also better matches Hertls' requirement to preserve precise tool interactions. No dependency was added to `package.json`.
+
+---
+
+## V8 — Cinematic UI polish
+
+This round intentionally adds no new animation types. It tightens the V7 cinematic shell around the existing product workflow:
+
+- The currently active `Brand / System / Check / Export` chapter now gets a restrained in-content visual cue that matches the sticky workflow toolbar.
+- The active chapter number uses the primary token instead of introducing a new decorative color.
+- Runtime changes to `prefers-reduced-motion` are now respected immediately without reloading the app.
+- Scene progress is recalculated when disclosure panels, tables, or other content change a chapter's height through `ResizeObserver`.
+- Keyboard focus is explicitly visible on the workflow steps, language switch, health actions, and reset action.
+- Touch/narrow layouts keep the existing simplified cinematic mode and skip decorative active-state transitions.
+- No product data, validation rule, filter behavior, Locate flow, sync behavior, preview state, or export gate changed.
+
+The final motion hierarchy remains deliberately small:
+
+1. one-time chapter intro reveal;
+2. subtle desktop-only background depth;
+3. lightweight chapter progress rule;
+4. active chapter state tied to the existing scroll-spy.
+
+Editing workbenches stay in normal document flow and never depend on scroll-linked animation.

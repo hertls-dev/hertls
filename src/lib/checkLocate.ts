@@ -1,3 +1,4 @@
+import { preferredScrollBehavior } from './motionPreference';
 import type { TokenLibrary } from '../domain/types';
 import { SYSTEM_COLOR_ROLES } from '../features/variables/ColorRampGenerator';
 import type { StepId } from './uiState';
@@ -119,7 +120,7 @@ function locateRenderedTarget(target: LocateTarget, allowReveal: boolean): void 
   }
 
   if (!element) {
-    document.getElementById(target.fallbackStep)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(target.fallbackStep)?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
     return;
   }
 
@@ -128,7 +129,7 @@ function locateRenderedTarget(target: LocateTarget, allowReveal: boolean): void 
     if (parent.tagName === 'DETAILS') parent.setAttribute('open', '');
     parent = parent.parentElement;
   }
-  element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  element.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'center' });
   element.classList.remove(HIGHLIGHT_CLASS);
   // Forces a reflow so the animation restarts if the same row is located twice in a row.
   void element.offsetWidth;
