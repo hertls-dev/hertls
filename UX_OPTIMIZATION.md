@@ -422,3 +422,39 @@ The browser-saved V10 DOM supplied by the user was used as a static comparison f
 - Retired selectors removed without changing computed styles in the four-viewport comparison.
 - Launch audit updated to follow the new CSS entrypoint and verify retired selectors stay removed.
 - No package dependency change and no persisted data-model change.
+
+
+## V12 — final workflow status and count copy polish
+
+V12 is intentionally small. It freezes the V11 UX/CSS architecture and removes the final two product-language inconsistencies found in the user's local browser build.
+
+### Workflow status semantics
+
+- `StepBar` now derives status only from the user's workflow position: current step = `inProgress`, prior steps = `visited`, later steps = `notStarted`.
+- Check health no longer leaks into workflow progress. A blocker can make the HealthBar/Export state unhealthy without incorrectly marking Check as already in progress before the user reaches it.
+- Library health remains owned by `HealthBar`, while navigation progress remains owned by `StepBar`.
+
+### Count grammar
+
+- English health copy now distinguishes `1 error` / `2 errors`, `1 warning` / `2 warnings`, `1 unsynced item` / `2 unsynced items`, and `Fix 1 problem` / `Fix 2 problems`.
+- The same plural-aware blocked-export label is used on the primary Figma Bundle action.
+- Chinese copy keeps the existing classifier-based wording; key parity is maintained between languages.
+
+### V12 verification
+
+- Launch readiness static audit passes 31 / 31 checks.
+- English / Chinese i18n parity is 415 / 415 leaf keys with 0 missing keys.
+- Changed TS/TSX files report 0 parser syntax diagnostics and all relative imports still resolve.
+- No CSS, TokenLibrary model, validation rule, Locate behavior, export gate, cinematic behavior, package dependency, or persisted data revision changed.
+
+## V12.1 Release hardening
+
+This pass does not change the frozen Brand → System → Check → Export UX architecture or the cinematic layer. It only closes release-quality interaction gaps found during static review:
+
+- Token filter toolbars no longer create repeated `search` landmarks; their labelled controls remain directly keyboard accessible.
+- Binding rows and Check queue items expose selection with `aria-pressed` rather than `aria-current`, which is reserved for current location/navigation semantics.
+- Figma bundle and icon export now expose a preparing state, prevent duplicate async export clicks, and surface chunk/export failures as a visible `role="alert"` message instead of an unhandled rejected promise.
+- Portable-token export clears a stale async-export error before downloading.
+- Launch Readiness audit now checks these boundaries automatically.
+
+No token generation, validation rule, Locate behavior, Export Gate rule, CSS architecture, or cinematic motion behavior changed in V12.1.

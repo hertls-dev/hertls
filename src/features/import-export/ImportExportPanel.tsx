@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { downloadJson, downloadJsonFiles } from '../../lib/download';
@@ -18,6 +19,9 @@ interface ImportExportPanelProps {
 }
 
 export function ImportExportPanel({ library, copy, errors, warnings, reviews, onReview }: ImportExportPanelProps) {
+  const [exporting, setExporting] = useState<'bundle' | 'icons' | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
   async function downloadBundle(): Promise<void> {
     await downloadJsonFiles([
       ...createFigmaExportFiles(library),
@@ -27,14 +31,38 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
     ]);
   }
 
-  function handleBundleClick(): void {
-    if (errors > 0) return;
+  async function handleBundleClick(): Promise<void> {
+    if (errors > 0 || exporting !== null) return;
+    setExportError(null);
     if (warnings > 0 && !window.confirm(copy.importExport.confirmWarnings.replace('{count}', String(warnings)))) return;
-    void downloadBundle();
+    setExporting('bundle');
+    try {
+      await downloadBundle();
+    } catch {
+      setExportError(copy.importExport.downloadError);
+    } finally {
+      setExporting(null);
+    }
   }
 
-  async function downloadIcons(): Promise<void> {
-    await downloadJsonFiles([await createIconsExportFile(library)]);
+
+  function handlePortableClick(): void {
+    setExportError(null);
+    downloadJson('portable-tokens.json', createPortableDesignTokenExport(library));
+  }
+
+  async function handleIconsClick(): Promise<void> {
+    if (exporting !== null) return;
+
+    setExportError(null);
+    setExporting('icons');
+    try {
+      await downloadJsonFiles([await createIconsExportFile(library)]);
+    } catch {
+      setExportError(copy.importExport.downloadError);
+    } finally {
+      setExporting(null);
+    }
   }
 
   const tone = errors > 0 ? 'blocked' : warnings > 0 || reviews > 0 ? 'attention' : 'ready';
@@ -67,15 +95,19 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
             <h3>{copy.importExport.actions.figmaDtcg}</h3>
           </div>
           <p>{copy.importExport.actionDescriptions.figmaDtcg}</p>
-          <button type="button" onClick={handleBundleClick} disabled={errors > 0}>
-            {errors > 0 ? copy.healthBar.exportBlocked.replace('{count}', String(errors)) : copy.importExport.actions.figmaDtcg}
+          <button type="button" onClick={() => void handleBundleClick()} disabled={errors > 0 || exporting !== null} aria-busy={exporting === 'bundle'}>
+            {errors > 0
+              ? (errors === 1 ? copy.healthBar.exportBlockedOne : copy.healthBar.exportBlocked).replace('{count}', String(errors))
+              : exporting === 'bundle'
+                ? copy.importExport.preparing
+                : copy.importExport.actions.figmaDtcg}
           </button>
         </article>
 
         <article className="export-option">
           <h3>{copy.importExport.actions.portableTokens}</h3>
           <p>{copy.importExport.actionDescriptions.portableTokens}</p>
-          <button type="button" onClick={() => downloadJson('portable-tokens.json', createPortableDesignTokenExport(library))}>
+          <button type="button" onClick={handlePortableClick}>
             {copy.importExport.actions.portableTokens}
           </button>
         </article>
@@ -83,12 +115,18 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
         <article className="export-option">
           <h3>{copy.importExport.actions.iconsOnly}</h3>
           <p>{copy.importExport.actionDescriptions.iconsOnly}</p>
-          <button type="button" onClick={() => void downloadIcons()}>
-            {copy.importExport.actions.iconsOnly}
+          <button type="button" onClick={() => void handleIconsClick()} disabled={exporting !== null} aria-busy={exporting === 'icons'}>
+            {exporting === 'icons' ? copy.importExport.preparing : copy.importExport.actions.iconsOnly}
           </button>
           <span className="export-option__hint">{copy.importExport.iconsHint}</span>
         </article>
       </div>
+
+      {exportError ? (
+        <div className="export-error" role="alert">
+          {exportError}
+        </div>
+      ) : null}
     </SectionCard>
   );
 }

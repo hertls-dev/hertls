@@ -152,7 +152,7 @@ export default function App() {
   // scrolling, or visibility of the editing modules.
   useCinematicScroll();
 
-  const stepStatuses = useMemo(() => computeStepStatuses(currentStep, errorCount), [currentStep, errorCount]);
+  const stepStatuses = useMemo(() => computeStepStatuses(currentStep), [currentStep]);
 
   function jumpToStep(step: StepId): void {
     document.getElementById(step)?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });

@@ -5,15 +5,11 @@ export type StepStatus = 'notStarted' | 'inProgress' | 'visited' | 'done';
 
 export const STEP_ORDER: StepId[] = ['brand', 'system', 'check', 'export'];
 
-export function computeStepStatuses(current: StepId, errorCount: number): Record<StepId, StepStatus> {
+export function computeStepStatuses(current: StepId): Record<StepId, StepStatus> {
   const currentIndex = STEP_ORDER.indexOf(current);
   const statuses = {} as Record<StepId, StepStatus>;
 
   STEP_ORDER.forEach((id, index) => {
-    if (id === 'check') {
-      statuses[id] = errorCount === 0 ? 'done' : 'inProgress';
-      return;
-    }
     if (index === currentIndex) statuses[id] = 'inProgress';
     else if (index < currentIndex) statuses[id] = 'visited';
     else statuses[id] = 'notStarted';

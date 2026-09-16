@@ -68,10 +68,14 @@ export const translations = {
     },
     healthBar: {
       label: 'Library health',
+      error: '{count} error',
       errors: '{count} errors',
+      warning: '{count} warning',
       warnings: '{count} warnings',
-      unsynced: '{count} unsynced',
+      unsyncedOne: '{count} unsynced item',
+      unsynced: '{count} unsynced items',
       exportReady: 'Ready to export',
+      exportBlockedOne: 'Fix {count} problem to export',
       exportBlocked: 'Fix {count} problems to export'
     },
     disclosure: {
@@ -443,7 +447,9 @@ export const translations = {
         iconsOnly: 'Export only the selected icon library without changing Variables or Styles.'
       },
       iconsHint: 'Icon components are created only if you enable them in the Figma import plugin.',
-      confirmWarnings: '{count} warnings are still open. Export the bundle anyway?'
+      confirmWarnings: '{count} warnings are still open. Export the bundle anyway?',
+      preparing: 'Preparing…',
+      downloadError: 'Export could not be prepared. Please try again.'
     },
     preview: {
       title: 'Live preview',
@@ -632,10 +638,14 @@ export const translations = {
     },
     healthBar: {
       label: '库健康度',
+      error: '{count} 个阻断项',
       errors: '{count} 个阻断项',
+      warning: '{count} 个警告',
       warnings: '{count} 个警告',
+      unsyncedOne: '{count} 项未同步',
       unsynced: '{count} 项未同步',
       exportReady: '可以导出',
+      exportBlockedOne: '修复 {count} 个问题后导出',
       exportBlocked: '修复 {count} 个问题后导出'
     },
     disclosure: {
@@ -1003,7 +1013,9 @@ export const translations = {
         iconsOnly: '仅导出当前图标库，不修改 Variables 或 Styles。'
       },
       iconsHint: '是否创建图标组件页，由 Figma 导入插件中的开关决定。',
-      confirmWarnings: '仍有 {count} 项警告未处理，确定要导出吗？'
+      confirmWarnings: '仍有 {count} 项警告未处理，确定要导出吗？',
+      preparing: '正在准备…',
+      downloadError: '导出准备失败，请重试。'
     },
     preview: {
       title: '实时预览',

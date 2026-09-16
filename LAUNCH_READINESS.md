@@ -117,9 +117,9 @@ The cinematic layer must remain presentation-only:
 
 ## Rollback
 
-- V10 remains the clean rollback point before the V11 stylesheet-architecture cleanup.
-- V11 does not bump the persisted library revision or change the TokenLibrary model, so rolling code back to V10 does not require a data migration.
-- Keep the previous production artifact available until the V11 browser acceptance matrix is complete.
+- V11 is the clean rollback point before the V12 workflow-status/copy polish.
+- V12 changes only navigation status derivation and count wording; it does not bump the persisted library revision or change the TokenLibrary model, so rollback to V11 requires no data migration.
+- Keep the previous production artifact available until the V12 browser acceptance matrix is complete.
 
 ## Release decision
 
@@ -147,3 +147,26 @@ index.css
 ```
 
 Release review should reject new version-named override blocks appended to `index.css`. New styles belong in the file that owns the behavior. Cinematic rules remain isolated in `motion.css`; form/table/product-state behavior must not move there.
+
+
+## V12 final UX polish gate
+
+Before release, confirm in the live browser build that:
+
+- entering on Brand shows Brand as current, while System / Check / Export are upcoming regardless of current blocker count;
+- moving through System / Check / Export updates only workflow progress and does not depend on health counts;
+- health pills remain the sole source of blocker / warning / unsynced status;
+- English renders singular counts as `1 error`, `1 warning`, `1 unsynced item`, and `Fix 1 problem to export`;
+- plural counts render correctly for values above one;
+- Chinese count wording is unchanged.
+
+The static launch audit now includes explicit guards for workflow-only StepBar status and singular English health copy.
+
+## V12.1 release-hardening checks
+
+The static launch audit additionally verifies that:
+
+- repeated TokenFilterBar instances do not create duplicate search landmarks;
+- Binding and Check selection use pressed-state semantics instead of current-page semantics;
+- asynchronous Figma/icon export failures are caught and announced to the user;
+- the frozen workflow/Cinematic architecture remains unchanged.

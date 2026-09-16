@@ -99,7 +99,7 @@ export function BindingsManager({ library, copy }: { library: TokenLibrary; copy
                         className={`binding-table__row binding-table__row--selectable${active ? ' binding-table__row--active' : ''}${status.issue ? ' binding-table__row--issue' : ''}`}
                         key={binding.id}
                         onClick={() => setSelectedId(binding.id)}
-                        aria-current={active ? 'true' : undefined}
+                        aria-pressed={active}
                       >
                         <strong>
                           <span className="binding-kind">{binding.styleKind}</span>

@@ -234,7 +234,7 @@ export function SpecValidationPanel({
                     <button
                       type="button"
                       className={`check-queue-item check-queue-item--${check.severity}${selectedCheck?.id === check.id ? ' check-queue-item--selected' : ''}`}
-                      aria-current={selectedCheck?.id === check.id ? 'true' : undefined}
+                      aria-pressed={selectedCheck?.id === check.id}
                       key={check.id}
                       onClick={() => setSelectedCheckId(check.id)}
                     >

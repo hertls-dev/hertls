@@ -41,6 +41,9 @@ const bindingsSource = read('src/features/bindings/BindingsManager.tsx');
 const previewSource = read('src/features/preview/ComponentPreview.tsx');
 const exportSource = read('src/features/import-export/ImportExportPanel.tsx');
 const filterSource = read('src/shared/ui/TokenFilterBar.tsx');
+const stepBarSource = read('src/components/StepBar.tsx');
+const healthBarSource = read('src/components/HealthBar.tsx');
+const i18nSource = read('src/i18n.ts');
 
 check(packageJson.scripts?.build === 'tsc -b && vite build', 'build script stays tsc -b && vite build');
 check(packageJson.scripts?.test === 'vitest run', 'test script stays vitest run');
@@ -69,6 +72,13 @@ check(previewSource.includes('component-preview__demo-action'), 'Preview sample 
 check(!appSource.includes('className="restore-bar" role="status"'), 'Restore action is outside the live status region');
 check(!exportSource.includes('export-readiness--${tone}`} role="status"'), 'Export review action is outside the live status region');
 check(!filterSource.includes('token-filter__results" aria-live'), 'Filter clear action is outside the live result region');
+check(!filterSource.includes('role="search"'), 'Token filters do not create repeated search landmarks');
+check(bindingsSource.includes('aria-pressed={active}'), 'Binding selection exposes pressed state instead of current-page semantics');
+check(read('src/features/spec-validation/SpecValidationPanel.tsx').includes('aria-pressed={selectedCheck?.id === check.id}'), 'Check selection exposes pressed state instead of current-page semantics');
+check(exportSource.includes('setExportError(copy.importExport.downloadError)') && exportSource.includes('role="alert"'), 'Async export failures surface a user-visible alert');
+check(!stepBarSource.includes("id === 'check'"), 'StepBar status is derived only from workflow position');
+check(healthBarSource.includes('copy.healthBar.error') && healthBarSource.includes('copy.healthBar.exportBlockedOne'), 'HealthBar supports singular English count labels');
+check(i18nSource.includes("error: '{count} error'") && i18nSource.includes("exportBlockedOne: 'Fix {count} problem to export'"), 'English singular health copy is present');
 
 const sourceFiles = walk(path.join(root, 'src')).filter((file) => /\.(ts|tsx)$/.test(file));
 const missingImports = [];

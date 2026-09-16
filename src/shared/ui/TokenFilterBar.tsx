@@ -52,7 +52,7 @@ export function TokenFilterBar({
   }
 
   return (
-    <div className="token-filter" role="search">
+    <div className="token-filter">
       <div className="token-filter__primary">
         <label className="token-filter__search">
           <span className="sr-only">{copy.searchPlaceholder}</span>
