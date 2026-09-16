@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection, VariableModeValue } from '../../domain/types';
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { TokenFilterBar } from '../../shared/ui/TokenFilterBar';
 import { TokenSelect } from '../../shared/ui/TokenSelect';
 import {
   findIconSet,
@@ -778,11 +779,48 @@ export function SemanticSetupPanel({
    * was in the DOM from first paint even though it starts collapsed. It is built on demand now.
    */
   const [tableOpen, setTableOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [modifiedOnly, setModifiedOnly] = useState(false);
+  const [issuesOnly, setIssuesOnly] = useState(false);
+  const deferredQuery = useDeferredValue(query);
   const primitiveColorNames = useMemo(() => getPrimitiveColorNames(library), [library]);
   const brandColorNames = useMemo(() => getColorNamesFrom(library, 'Brand'), [library]);
   const optionsFor = (definition: { name: string }) =>
     semanticSourceOf(definition.name) === 'Brand' ? brandColorNames : primitiveColorNames;
   const semanticVariables = useMemo(() => createSemanticVariables(aliasMap), [aliasMap]);
+  const categories = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          SEMANTIC_COLOR_DEFINITIONS.map((definition) => definition.name.split('/')[1]).filter(Boolean)
+        )
+      ).sort(),
+    []
+  );
+  const visibleDefinitions = useMemo(() => {
+    const normalizedQuery = deferredQuery.trim().toLowerCase();
+
+    return SEMANTIC_COLOR_DEFINITIONS.filter((definition) => {
+      const current = aliasMap[definition.name] ?? definition.target;
+      const options = semanticSourceOf(definition.name) === 'Brand' ? brandColorNames : primitiveColorNames;
+      const tokenCategory = definition.name.split('/')[1] ?? '';
+      const modified = current !== definition.target;
+      const issue = !options.includes(current);
+      const matchesQuery =
+        !normalizedQuery ||
+        definition.name.toLowerCase().includes(normalizedQuery) ||
+        current.toLowerCase().includes(normalizedQuery) ||
+        definition.scopes.some((scope) => scope.toLowerCase().includes(normalizedQuery));
+
+      return (
+        matchesQuery &&
+        (!category || tokenCategory === category) &&
+        (!modifiedOnly || modified) &&
+        (!issuesOnly || issue)
+      );
+    });
+  }, [aliasMap, brandColorNames, category, deferredQuery, issuesOnly, modifiedOnly, primitiveColorNames]);
 
   function updateAlias(variableName: string, primitiveName: string): void {
     setAliasMap((current) => ({ ...current, [variableName]: primitiveName }));
@@ -813,28 +851,61 @@ export function SemanticSetupPanel({
         onToggle={setTableOpen}
       >
         {tableOpen ? (
-        <div className="semantic-table">
-          <div className="semantic-table__row semantic-table__row--head semantic-table__row--single">
-            <span>{copy.variables.semantic.token}</span>
-            <span>{copy.variables.semantic.target}</span>
-            <span>{copy.variables.semantic.scopes}</span>
-          </div>
-          {SEMANTIC_COLOR_DEFINITIONS.map((definition) => {
-            const current = aliasMap[definition.name] ?? definition.target;
-            return (
-              <div key={definition.name} className="semantic-table__row semantic-table__row--single">
-                <strong>{definition.name}</strong>
-                <TokenSelect
-                  value={current}
-                  options={optionsFor(definition)}
-                  onChange={(target) => updateAlias(definition.name, target)}
-                  ariaLabel={definition.name}
-                />
-                <span className="scope-list">{definition.scopes.join(', ')}</span>
+          <div className="token-browser">
+            <TokenFilterBar
+              query={query}
+              onQueryChange={setQuery}
+              categories={categories}
+              category={category}
+              onCategoryChange={setCategory}
+              modifiedOnly={modifiedOnly}
+              onModifiedOnlyChange={setModifiedOnly}
+              issuesOnly={issuesOnly}
+              onIssuesOnlyChange={setIssuesOnly}
+              visibleCount={visibleDefinitions.length}
+              totalCount={SEMANTIC_COLOR_DEFINITIONS.length}
+              copy={copy.tokenFilters}
+            />
+            {visibleDefinitions.length > 0 ? (
+              <div className="semantic-table">
+                <div className="semantic-table__row semantic-table__row--head semantic-table__row--single">
+                  <span>{copy.variables.semantic.token}</span>
+                  <span>{copy.variables.semantic.target}</span>
+                  <span>{copy.variables.semantic.scopes}</span>
+                </div>
+                {visibleDefinitions.map((definition) => {
+                  const current = aliasMap[definition.name] ?? definition.target;
+                  const options = optionsFor(definition);
+                  const modified = current !== definition.target;
+                  const issue = !options.includes(current);
+                  return (
+                    <div
+                      key={definition.name}
+                      className={`semantic-table__row semantic-table__row--single${issue ? ' semantic-table__row--issue' : ''}`}
+                    >
+                      <strong>
+                        {definition.name}
+                        {modified ? <span className="token-state token-state--modified">{copy.tokenFilters.modified}</span> : null}
+                        {issue ? <span className="token-state token-state--issue">{copy.tokenFilters.issue}</span> : null}
+                      </strong>
+                      <TokenSelect
+                        value={current}
+                        options={options}
+                        onChange={(target) => updateAlias(definition.name, target)}
+                        ariaLabel={definition.name}
+                      />
+                      <span className="scope-list">{definition.scopes.join(', ')}</span>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+            ) : (
+              <div className="token-filter-empty">
+                <strong>{copy.tokenFilters.emptyTitle}</strong>
+                <span>{copy.tokenFilters.emptyDescription}</span>
+              </div>
+            )}
+          </div>
         ) : null}
       </Disclosure>
     </div>

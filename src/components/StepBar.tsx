@@ -5,14 +5,6 @@ export type StepStatus = 'notStarted' | 'inProgress' | 'visited' | 'done';
 
 export const STEP_ORDER: StepId[] = ['brand', 'system', 'check', 'export'];
 
-/**
- * Only `check` has a real, scroll-independent completion signal — the Spec Gate result is true
- * or false regardless of where the page happens to be scrolled. The other three steps have no
- * such signal yet: promoting brand input into its own step (Phase 2) and wiring export back to
- * an actual export action (Phase 3+) are what would make "done" mean something real for them.
- * Until then they get `visited` for "scrolled past" rather than `done`, so the step bar never
- * claims more certainty than the data backs up.
- */
 export function computeStepStatuses(current: StepId, errorCount: number): Record<StepId, StepStatus> {
   const currentIndex = STEP_ORDER.indexOf(current);
   const statuses = {} as Record<StepId, StepStatus>;
@@ -48,11 +40,13 @@ export function StepBar({ copy, current, statuses, onSelect }: StepBarProps) {
             type="button"
             className={`step-bar__item step-bar__item--${status}${id === current ? ' step-bar__item--current' : ''}`}
             aria-current={id === current ? 'step' : undefined}
+            aria-label={`${index + 1}. ${copy.sidebar.nav[id]} - ${copy.stepBar.status[status]}`}
             onClick={() => onSelect(id)}
           >
             <span className="step-bar__index">{index + 1}</span>
             <span className="step-bar__label">{copy.sidebar.nav[id]}</span>
-            <span className="step-bar__status">{copy.stepBar.status[status]}</span>
+            <span className="step-bar__dot" aria-hidden="true" />
+            <span className="sr-only">{copy.stepBar.status[status]}</span>
           </button>
         );
       })}

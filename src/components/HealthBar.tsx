@@ -9,33 +9,31 @@ interface HealthBarProps {
   onJump: (step: StepId) => void;
 }
 
-/**
- * A sticky strip so the health signal stays visible however far a designer has scrolled into
- * the system step — the one place the flow spends most of its time. Phase 1 only jumps to the
- * top-level step; landing on the specific failing check or input is Phase 3 (Spec Gate locate).
- */
+/** Keeps only actionable health signals visible; zero-count states stay out of the way. */
 export function HealthBar({ copy, errors, warnings, unsynced, onJump }: HealthBarProps) {
   const ready = errors === 0;
 
   return (
     <div className="health-bar" role="region" aria-label={copy.healthBar.label}>
-      <button
-        type="button"
-        className={`health-bar__pill health-bar__pill--${ready ? 'success' : 'danger'}`}
-        onClick={() => onJump('check')}
-      >
-        {copy.healthBar.errors.replace('{count}', String(errors))}
-      </button>
-      <button type="button" className="health-bar__pill health-bar__pill--warning" onClick={() => onJump('check')}>
-        {copy.healthBar.warnings.replace('{count}', String(warnings))}
-      </button>
-      <button type="button" className="health-bar__pill" onClick={() => onJump('system')}>
-        {copy.healthBar.unsynced.replace('{count}', String(unsynced))}
-      </button>
+      {errors > 0 ? (
+        <button type="button" className="health-bar__pill health-bar__pill--danger" onClick={() => onJump('check')}>
+          {copy.healthBar.errors.replace('{count}', String(errors))}
+        </button>
+      ) : null}
+      {warnings > 0 ? (
+        <button type="button" className="health-bar__pill health-bar__pill--warning" onClick={() => onJump('check')}>
+          {copy.healthBar.warnings.replace('{count}', String(warnings))}
+        </button>
+      ) : null}
+      {unsynced > 0 ? (
+        <button type="button" className="health-bar__pill" onClick={() => onJump('system')}>
+          {copy.healthBar.unsynced.replace('{count}', String(unsynced))}
+        </button>
+      ) : null}
       <button
         type="button"
         className={`health-bar__ready health-bar__ready--${ready ? 'success' : 'danger'}`}
-        onClick={() => onJump('export')}
+        onClick={() => onJump(ready ? 'export' : 'check')}
       >
         {ready ? copy.healthBar.exportReady : copy.healthBar.exportBlocked.replace('{count}', String(errors))}
       </button>

@@ -106,20 +106,37 @@ export function resolveLocateTarget(check: VariableSpecCheck, library: TokenLibr
 const HIGHLIGHT_CLASS = 'locate-highlight';
 const HIGHLIGHT_DURATION_MS = 2200;
 
-/** Opens the row's collapsed table if it has one, scrolls to it, and flashes it briefly. */
-export function locateAndHighlight(target: LocateTarget): void {
+function locateRenderedTarget(target: LocateTarget, allowReveal: boolean): void {
   const element = target.elementId ? document.getElementById(target.elementId) : null;
+
+  if (!element && allowReveal && target.elementId?.startsWith('style::')) {
+    // Style browsing now has real filters. A Spec Gate finding must still be able to locate a
+    // style even when the user has filtered that row out, so ask the browser to reveal all rows
+    // and retry after React commits the state update.
+    window.dispatchEvent(new CustomEvent('hertls:reveal-style', { detail: { elementId: target.elementId } }));
+    window.setTimeout(() => locateRenderedTarget(target, false), 0);
+    return;
+  }
 
   if (!element) {
     document.getElementById(target.fallbackStep)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
 
-  element.closest('details')?.setAttribute('open', '');
+  let parent: HTMLElement | null = element.parentElement;
+  while (parent) {
+    if (parent.tagName === 'DETAILS') parent.setAttribute('open', '');
+    parent = parent.parentElement;
+  }
   element.scrollIntoView({ behavior: 'smooth', block: 'center' });
   element.classList.remove(HIGHLIGHT_CLASS);
   // Forces a reflow so the animation restarts if the same row is located twice in a row.
   void element.offsetWidth;
   element.classList.add(HIGHLIGHT_CLASS);
   window.setTimeout(() => element.classList.remove(HIGHLIGHT_CLASS), HIGHLIGHT_DURATION_MS);
+}
+
+/** Opens the row's collapsed table if it has one, scrolls to it, and flashes it briefly. */
+export function locateAndHighlight(target: LocateTarget): void {
+  locateRenderedTarget(target, true);
 }

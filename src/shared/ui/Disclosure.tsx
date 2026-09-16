@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 interface DisclosureProps {
+  id?: string;
   title: string;
   /** Shown on the summary row so the section can be judged without opening it. */
   meta?: ReactNode;
@@ -22,9 +23,10 @@ interface DisclosureProps {
  * presentation, and `<details>` gives it for free: keyboard operable, findable by the
  * browser's own in-page search, and it survives re-render without a store.
  */
-export function Disclosure({ title, meta, defaultOpen = false, tone = 'default', onToggle, children }: DisclosureProps) {
+export function Disclosure({ id, title, meta, defaultOpen = false, tone = 'default', onToggle, children }: DisclosureProps) {
   return (
     <details
+      id={id}
       className={`disclosure disclosure--${tone}`}
       open={defaultOpen}
       onToggle={(event) => onToggle?.(event.currentTarget.open)}

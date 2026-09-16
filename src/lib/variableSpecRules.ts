@@ -5,11 +5,13 @@ import { oklabDistance, rgbToOklch } from './oklch';
 import type { Language } from '../i18n';
 
 export type RuleSeverity = 'error' | 'warning' | 'review' | 'pass';
+export type RuleSectionKey = 'architecture' | 'naming' | 'modes' | 'aliasing' | 'scoping' | 'color' | 'usage' | 'publishing';
 
 export interface VariableSpecCheck {
   id: string;
   severity: RuleSeverity;
   section: string;
+  sectionKey: RuleSectionKey;
   title: string;
   detail: string;
   automated: boolean;
@@ -61,7 +63,7 @@ function localize(language: Language, en: string, zh: string): string {
 function addCheck(
   checks: VariableSpecCheck[],
   language: Language,
-  sectionKey: keyof (typeof sectionCopy)['en'],
+  sectionKey: RuleSectionKey,
   severity: RuleSeverity,
   automated: boolean,
   title: { en: string; zh: string },
@@ -71,6 +73,7 @@ function addCheck(
     id: `${checks.length + 1}-${title.en.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     severity,
     section: sectionCopy[language][sectionKey],
+    sectionKey,
     title: localize(language, title.en, title.zh),
     detail: localize(language, detail.en, detail.zh),
     automated

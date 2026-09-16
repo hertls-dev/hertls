@@ -13,12 +13,11 @@ interface ImportExportPanelProps {
   copy: AppCopy;
   errors: number;
   warnings: number;
+  reviews: number;
+  onReview: () => void;
 }
 
-export function ImportExportPanel({ library, copy, errors, warnings }: ImportExportPanelProps) {
-  // The icons file is built on demand because its glyph catalogue is a dynamic import: it is a
-  // hundred kilobytes that only this button needs, and it should not sit in the chunk a designer
-  // downloads to look at a colour ramp.
+export function ImportExportPanel({ library, copy, errors, warnings, reviews, onReview }: ImportExportPanelProps) {
   async function downloadBundle(): Promise<void> {
     await downloadJsonFiles([
       ...createFigmaExportFiles(library),
@@ -28,9 +27,6 @@ export function ImportExportPanel({ library, copy, errors, warnings }: ImportExp
     ]);
   }
 
-  // Only the one-click bundle is gated: it is the plugin-ready deliverable the Spec Gate is
-  // actually about. Icons-only and the portable JSON serve different, narrower purposes and
-  // are not what "export" means in the PRD's acceptance criteria.
   function handleBundleClick(): void {
     if (errors > 0) return;
     if (warnings > 0 && !window.confirm(copy.importExport.confirmWarnings.replace('{count}', String(warnings)))) return;
@@ -41,34 +37,58 @@ export function ImportExportPanel({ library, copy, errors, warnings }: ImportExp
     await downloadJsonFiles([await createIconsExportFile(library)]);
   }
 
+  const tone = errors > 0 ? 'blocked' : warnings > 0 || reviews > 0 ? 'attention' : 'ready';
+  const status = copy.importExport.readiness[tone];
+
   return (
     <SectionCard title={copy.importExport.title} description={copy.importExport.description}>
-      <div className="button-grid">
-        <button type="button" onClick={handleBundleClick} disabled={errors > 0}>
-          {errors > 0 ? copy.healthBar.exportBlocked.replace('{count}', String(errors)) : copy.importExport.actions.figmaDtcg}
+      <div className={`export-readiness export-readiness--${tone}`} role="status" aria-live="polite">
+        <div className="export-readiness__message">
+          <span className="export-readiness__dot" aria-hidden="true" />
+          <div>
+            <strong>{status.title}</strong>
+            <span>{status.description}</span>
+          </div>
+        </div>
+        <button type="button" className="export-readiness__review" onClick={onReview}>
+          {copy.importExport.reviewCheck}
         </button>
-        {/*
-          Icons on their own, because the set is usually chosen after the system is already in
-          Figma. Dropping this one file into the plugin builds the Icons Library page without
-          touching a single variable.
-        */}
-        <button type="button" onClick={() => void downloadIcons()}>
-          {copy.importExport.actions.iconsOnly}
-        </button>
-        {/*
-          Neither Figma file nor plugin payload: the whole library — variables, styles and
-          bindings — in a shape a system that is not Figma can read. It is the only export that
-          survives leaving this toolchain, which is why it belongs beside the bundle rather
-          than among the plugin payloads.
-        */}
-        <button
-          type="button"
-          onClick={() => downloadJson('portable-tokens.json', createPortableDesignTokenExport(library))}
-        >
-          {copy.importExport.actions.portableTokens}
-        </button>
+        <div className="export-readiness__counts" aria-label={copy.importExport.beforeExport}>
+          <span><strong>{errors}</strong>{copy.validation.summary.errors}</span>
+          <span><strong>{warnings}</strong>{copy.validation.summary.warnings}</span>
+          <span><strong>{reviews}</strong>{copy.validation.summary.reviews}</span>
+        </div>
       </div>
-      <p className="import-export__hint">{copy.importExport.iconsHint}</p>
+
+      <div className="export-options">
+        <article className="export-option export-option--primary">
+          <div className="export-option__head">
+            <span className="export-option__badge">{copy.importExport.primary}</span>
+            <h3>{copy.importExport.actions.figmaDtcg}</h3>
+          </div>
+          <p>{copy.importExport.actionDescriptions.figmaDtcg}</p>
+          <button type="button" onClick={handleBundleClick} disabled={errors > 0}>
+            {errors > 0 ? copy.healthBar.exportBlocked.replace('{count}', String(errors)) : copy.importExport.actions.figmaDtcg}
+          </button>
+        </article>
+
+        <article className="export-option">
+          <h3>{copy.importExport.actions.portableTokens}</h3>
+          <p>{copy.importExport.actionDescriptions.portableTokens}</p>
+          <button type="button" onClick={() => downloadJson('portable-tokens.json', createPortableDesignTokenExport(library))}>
+            {copy.importExport.actions.portableTokens}
+          </button>
+        </article>
+
+        <article className="export-option">
+          <h3>{copy.importExport.actions.iconsOnly}</h3>
+          <p>{copy.importExport.actionDescriptions.iconsOnly}</p>
+          <button type="button" onClick={() => void downloadIcons()}>
+            {copy.importExport.actions.iconsOnly}
+          </button>
+          <span className="export-option__hint">{copy.importExport.iconsHint}</span>
+        </article>
+      </div>
     </SectionCard>
   );
 }

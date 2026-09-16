@@ -39,7 +39,7 @@ describe('the first paint stays small', () => {
     // anyway: 32,000 elements to report that nothing is wrong.
     expect(page).not.toContain('rule-item--pass');
     // The gate's summary and its actual findings still have to be there.
-    expect(page).toContain('rule-item--warning');
+    expect(page).toContain('check-queue-item--warning');
   });
 });
 

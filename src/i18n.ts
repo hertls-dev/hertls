@@ -9,7 +9,7 @@ export const translations = {
     },
     sidebar: {
       title: 'Figma Studio',
-      description: 'Spec-compliant Variables, separate Styles, and managed Bindings.',
+      description: 'Build, validate and export a Figma token system.',
       nav: {
         brand: 'Brand',
         system: 'System',
@@ -18,9 +18,9 @@ export const translations = {
       }
     },
     overview: {
-      eyebrow: 'React frontend · Figma Variables · Right-panel Styles',
-      title: 'Create Variables and Styles separately, then connect them through Bindings.',
-      description: 'One brand colour becomes a full, spec-compliant Figma variable system — collections, aliases, scopes and Web Code Syntax included.',
+      eyebrow: 'Brand',
+      title: 'Start with your brand colour',
+      description: 'Generate the system, then fine-tune only what needs adjustment.',
       health: {
         ready: 'Ready to export',
         blocked: '{count} blocking problems — export disabled',
@@ -35,6 +35,24 @@ export const translations = {
       },
       confirmReset: 'Reset to the demo library? Your current changes will be lost.',
       justReset: 'Reset. Start exploring from the brand colour above.'
+    },
+    sections: {
+      system: {
+        eyebrow: 'System',
+        title: 'Build the token system',
+        description: 'Work in order: Variables, Styles, then Bindings.',
+        navLabel: 'System modules'
+      },
+      check: {
+        eyebrow: 'Check',
+        title: 'Review what needs attention',
+        description: 'Fix blockers first, then review warnings before export.'
+      },
+      export: {
+        eyebrow: 'Export',
+        title: 'Preview and export',
+        description: 'Download the main bundle first. Developer payloads stay available as advanced tools.'
+      }
     },
     stepBar: {
       label: 'Progress',
@@ -66,8 +84,23 @@ export const translations = {
       roleTable: 'Role table',
       coverage: 'Component coverage',
       collections: 'Collections in this library',
+      developerPayloads: 'Developer payloads',
+      advanced: 'Advanced',
       needsAttention: 'need attention',
       clear: 'all clear'
+    },
+    tokenFilters: {
+      searchPlaceholder: 'Search token or alias',
+      category: 'Category',
+      allCategories: 'All categories',
+      modifiedOnly: 'Modified only',
+      issuesOnly: 'Issues only',
+      clear: 'Clear filters',
+      results: 'tokens',
+      modified: 'Modified',
+      issue: 'Issue',
+      emptyTitle: 'No matching tokens',
+      emptyDescription: 'Clear a filter or try a broader search.'
     },
     variables: {
       fontFamily: {
@@ -95,9 +128,22 @@ export const translations = {
         note: 'Phosphor registers a separate family per weight, so the weight is part of the family name. Ticking a set here creates its token; whether Figma also gets a page of icon components is a switch in the import dialog. The page draws vectors, so no font install is needed.',
         emptyNote: 'No icon set chosen, so the library carries no icon token. Both sets still travel in every export, so you can build the "Icons Library" page from the import dialog anyway, and adopt a set here later.'
       },
-      title: '1. Variables Manager',
-      description: 'Theme → Scale → Semantic → Brand → Component. One mode axis per layer.',
+      title: 'Variables',
+      description: 'Build the system in five focused workspaces.',
       collectionCount: 'collections',
+      workspace: {
+        navLabel: 'Variable workspaces',
+        foundation: 'Foundation',
+        foundationMeta: 'Theme + Scale',
+        semantic: 'Semantic',
+        semanticMeta: 'Roles + density',
+        brand: 'Brand',
+        brandMeta: 'Product modes',
+        component: 'Component',
+        componentMeta: 'Internal aliases',
+        inspect: 'Inspect',
+        inspectMeta: 'Coverage + collections'
+      },
       policy: {
         sourceOfTruth: 'Source of truth',
         scopesRequired: 'Scopes required',
@@ -120,8 +166,7 @@ export const translations = {
       },
       ramp: {
         title: 'UI system color ramp generator',
-        description:
-          'Start from system-level color decisions, not arbitrary swatches. Core colors are required; conditional colors need their own hue only when the product uses that feedback or brand role heavily. Every scale is built in OKLCH, so one lightness curve serves all nine hues and a step reads as the same step whichever role it belongs to.',
+        description: 'Generate a consistent OKLCH colour system from a few deliberate colour roles.',
         primitiveName: 'Figma variable group',
         baseColor: 'Base colour — Hex or OKLCH',
         asOklch: 'Show as OKLCH',
@@ -131,16 +176,14 @@ export const translations = {
         showDetail: 'Show the full 12-step ramps',
         generate: {
           title: 'Generate the system from one brand colour',
-          description:
-            'Most teams decide one colour and pick the other eight by eye. Give the primary and the rest are derived from it: a neutral tinted by the brand, status colours that stay red, green, amber and blue but carry a trace of it, and eight chart hues spaced by the golden angle. Every generated value stays editable below.',
+          description: 'Enter the primary colour. Neutral, status and chart colours are derived automatically and remain editable.',
           modes: {
             generated: 'Generate from primary',
             manual: 'Advanced manual setup'
           },
           primaryLabel: 'Primary brand colour — Hex or OKLCH',
           strategyLabel: 'Strategy',
-          strategyHint:
-            'Strategy changes only the derived colours — never the primary. Conservative pulls chroma, accent distance and neutral tint down; expressive pushes them up.',
+          strategyHint: 'Strategy changes derived colours only. The primary stays unchanged.',
           strategies: {
             conservative: 'Conservative',
             balanced: 'Balanced',
@@ -151,10 +194,8 @@ export const translations = {
           preview: 'Generated seed preview',
           collision:
             'These roles came out the same colour: {pairs}. A status hue is its meaning and cannot be moved to dodge the brand, and the brand is not this tool\'s to change — so set one of them by hand below.',
-          chartNote:
-            'Eight hues are distinguishable to most readers, not to all — no eight-hue palette survives colour vision deficiency intact. A chart must carry a second channel: direct labels, distinct shapes or stroke patterns, or annotation.',
-          overwriteNote:
-            'Generating overwrites every role below. Nothing changes until you press it, so a hand-tuned palette survives editing the primary.',
+          chartNote: 'Use labels, shapes or patterns as a second channel in charts.',
+          overwriteNote: 'Generate updates every derived role. Manual edits stay untouched until you press Generate again.',
           achromatic:
             'This brand colour has no usable hue — at that chroma the angle is rounding noise. The primary is kept exactly as typed; everything derived from it falls back to a violet.'
         },
@@ -308,14 +349,29 @@ export const translations = {
       }
     },
     styles: {
-      title: '2. Styles Manager',
-      description: 'Right-panel Figma resources — Paint, Text, Effect, Grid — created separately from Variables.',
+      title: 'Styles',
+      description: 'Generate Figma Paint, Text, Effect and Grid styles.',
       count: 'styles',
-      show: 'Show all styles',
+      show: 'Browse styles',
       paint: 'Paint Styles',
       text: 'Text Styles',
       effect: 'Effect Styles',
       grid: 'Grid Styles',
+      browser: {
+        searchPlaceholder: 'Search style name or value',
+        category: 'Type',
+        allCategories: 'All types',
+        modifiedOnly: 'Bound only',
+        issuesOnly: 'Issues only',
+        clear: 'Clear filters',
+        results: 'styles',
+        modified: 'Bound',
+        issue: 'Issue',
+        emptyTitle: 'No matching styles',
+        emptyDescription: 'Clear a filter or try a broader search.',
+        bindingCount: '{count} bindings',
+        gridUnbound: 'No binding API'
+      },
       setup: {
         eyebrow: 'Styles setup',
         title: 'Styles are derived from the roles, not listed by hand',
@@ -329,31 +385,68 @@ export const translations = {
       }
     },
     bindings: {
-      title: '3. Bindings Manager',
-      description: 'Connects existing Variables to supported properties on existing Styles.',
+      title: 'Bindings',
+      description: 'Connect Styles to Variables.',
       count: 'bindings',
-      show: 'Show all bindings',
+      show: 'Browse bindings',
+      browser: {
+        searchPlaceholder: 'Search style, property or variable',
+        category: 'Style type',
+        allCategories: 'All types',
+        modifiedOnly: 'Missing only',
+        issuesOnly: 'Issues only',
+        clear: 'Clear filters',
+        results: 'bindings',
+        modified: 'Missing',
+        issue: 'Issue',
+        missing: 'Missing',
+        valid: 'Valid',
+        emptyTitle: 'No matching bindings',
+        emptyDescription: 'Clear a filter or try a broader search.'
+      },
       table: {
         style: 'Style',
         property: 'Property',
         variable: 'Variable',
         note: 'Note'
+      },
+      details: {
+        eyebrow: 'Binding details',
+        emptyTitle: 'Select a binding',
+        emptyDescription: 'Choose a row to inspect its target and note.'
       }
     },
     importExport: {
-      title: '4. Import / Export',
-      description: 'Download the bundle, then drop it into the Hertls Design Import plugin in Figma.',
+      title: 'Deliverables',
+      description: 'Check readiness, then download the package you need.',
+      navLabel: 'Export sections',
+      nav: { deliverables: 'Deliverables', preview: 'Live preview', developer: 'Developer' },
+      beforeExport: 'Before export',
+      primary: 'Primary',
+      reviewCheck: 'Open Check',
+      readiness: {
+        blocked: { title: 'Export blocked', description: 'Fix blockers before downloading the Figma bundle.' },
+        attention: { title: 'Ready with open checks', description: 'The bundle can export, but warnings or manual reviews remain.' },
+        ready: { title: 'Ready to export', description: 'No blockers, warnings, or manual reviews are open.' }
+      },
       actions: {
         figmaDtcg: 'Download Figma import bundle',
         iconsOnly: 'Download icons only',
         portableTokens: 'Download portable tokens'
       },
-      iconsHint: 'Both icon sets travel in every export, ticked or not. Whether a page of icon components gets built is decided in the plugin at import time, where the person looking at the Figma file can weigh the cost.',
+      actionDescriptions: {
+        figmaDtcg: 'Variables, Styles, Bindings, components, and icons for the Figma import plugin.',
+        portableTokens: 'A portable JSON snapshot for systems outside the Figma plugin workflow.',
+        iconsOnly: 'Export only the selected icon library without changing Variables or Styles.'
+      },
+      iconsHint: 'Icon components are created only if you enable them in the Figma import plugin.',
       confirmWarnings: '{count} warnings are still open. Export the bundle anyway?'
     },
     preview: {
-      title: 'Example component preview',
-      description: 'Reads live Semantic tokens — updates instantly with a new brand colour or a fresh Sync.',
+      title: 'Live preview',
+      description: 'Confirm theme and density before you download.',
+      themeLabel: 'Theme',
+      theme: { split: 'Split', light: 'Light', dark: 'Dark' },
       cardTitle: 'Card title',
       cardBody: 'Body text sits on the raised surface, one step lighter than the page behind it.',
       cardLink: 'a link',
@@ -394,11 +487,11 @@ export const translations = {
       }
     },
     validation: {
-      title: '5. Spec Gate',
-      subtitle: 'Pre-submit Checklist',
-      description: 'Automated checks block creation; manual review items need confirming before publishing.',
+      title: 'Spec check',
+      subtitle: 'Pre-export review',
+      description: 'Fix blockers first. Review warnings before export.',
       summary: {
-        errors: 'errors',
+        errors: 'blockers',
         warnings: 'warnings',
         reviews: 'manual reviews',
         passes: 'passes'
@@ -409,7 +502,64 @@ export const translations = {
         review: 'Review',
         pass: 'Pass'
       },
-      locate: 'Locate'
+      locate: 'Locate',
+      filters: {
+        attention: 'Needs attention',
+        blockers: 'Blockers',
+        warnings: 'Warnings',
+        reviews: 'Review',
+        passed: 'Passed',
+        search: 'Search issues',
+        searchPlaceholder: 'Search title or details',
+        allSections: 'All sections',
+        clear: 'Clear filters',
+        results: '{shown} of {total}',
+        noResults: 'No checks match the current filters.'
+      },
+      detail: {
+        title: 'Issue detail',
+        empty: 'Select an item to review its impact and suggested fix.',
+        what: 'What needs attention',
+        impact: 'Why it matters',
+        fix: 'Suggested fix',
+        manual: 'Manual review',
+        manualHint: 'This item requires a visual or process review rather than an automatic locate target.',
+        locate: 'Locate in system'
+      },
+      guidance: {
+        architecture: {
+          impact: 'Collection structure is the contract for every alias, import, mode switch, and downstream consumer.',
+          fix: 'Restore the expected collection names, roles, publishing behavior, and deterministic order before continuing.'
+        },
+        naming: {
+          impact: 'Stable naming keeps search, code generation, exports, and developer handoff predictable.',
+          fix: 'Rename the affected token to the canonical lowercase slash structure without concrete implementation values.'
+        },
+        modes: {
+          impact: 'Incorrect modes create extra switches, missing values, or inconsistent theme and density behavior in Figma.',
+          fix: 'Align the collection to its intended mode axis and make sure every variable has an explicit value for every mode.'
+        },
+        aliasing: {
+          impact: 'Broken or cross-layer aliases make updates stop propagating and can expose primitives directly to product UI.',
+          fix: 'Point aliases to an existing variable in the allowed upstream layer and remove primitive-to-primitive dependencies.'
+        },
+        scoping: {
+          impact: 'Loose scopes pollute Figma pickers, while missing Code Syntax weakens developer handoff.',
+          fix: 'Set explicit Figma scopes and add the required Web Code Syntax for consumable color and spacing tokens.'
+        },
+        color: {
+          impact: 'Color defects can reduce legibility, break dark mode, or make interactive states hard to distinguish.',
+          fix: 'Adjust the relevant ramp step or semantic pairing, then verify contrast and state separation in both themes.'
+        },
+        usage: {
+          impact: 'Component and Style consumers should depend on semantic contracts so system changes propagate safely.',
+          fix: 'Move the consumer to the supported Semantic or Component token, then sync the affected Style or binding.'
+        },
+        publishing: {
+          impact: 'Publishing without a clean change contract can break consumers even when the local file looks correct.',
+          fix: 'Resolve blockers, complete manual reviews, and prepare publish notes and versioning before release.'
+        }
+      }
     }
   },
   zh: {
@@ -420,7 +570,7 @@ export const translations = {
     },
     sidebar: {
       title: 'Figma Studio',
-      description: 'Variables 规范创建、Styles 独立创建、Bindings 分层管理工具。',
+      description: '创建、检查并导出 Figma Token 系统。',
       nav: {
         brand: '品牌',
         system: '系统',
@@ -429,9 +579,9 @@ export const translations = {
       }
     },
     overview: {
-      eyebrow: 'React 前端 · Figma Variables · 右侧面板 Styles',
-      title: 'Variables 和 Styles 分开创建，再通过 Bindings 连接。',
-      description: '一个品牌色，生成一整套符合规范的 Figma 变量系统——集合、别名、作用域与 Web Code Syntax 一应俱全。',
+      eyebrow: '品牌',
+      title: '从品牌主色开始',
+      description: '先生成系统，再只调整真正需要修改的部分。',
       health: {
         ready: '可以导出',
         blocked: '存在 {count} 个阻断问题，暂不可导出',
@@ -446,6 +596,24 @@ export const translations = {
       },
       confirmReset: '确定要恢复为演示库吗？当前的修改将会丢失。',
       justReset: '已恢复演示库，从上方的品牌色开始探索吧。'
+    },
+    sections: {
+      system: {
+        eyebrow: '系统',
+        title: '搭建设计 Token 系统',
+        description: '按 Variables → Styles → Bindings 的顺序完成。',
+        navLabel: '系统模块'
+      },
+      check: {
+        eyebrow: '检查',
+        title: '只处理需要关注的问题',
+        description: '先修复阻断项，再确认警告后进入导出。'
+      },
+      export: {
+        eyebrow: '导出',
+        title: '预览并导出',
+        description: '优先下载主导入包；开发 Payload 保留为高级工具。'
+      }
     },
     stepBar: {
       label: '进度',
@@ -477,8 +645,23 @@ export const translations = {
       roleTable: '角色表',
       coverage: '组件覆盖检查',
       collections: '本库的集合',
+      developerPayloads: '开发 Payload',
+      advanced: '高级',
       needsAttention: '项待处理',
       clear: '全部通过'
+    },
+    tokenFilters: {
+      searchPlaceholder: '搜索 Token 或引用目标',
+      category: '分类',
+      allCategories: '全部分类',
+      modifiedOnly: '仅已修改',
+      issuesOnly: '仅异常项',
+      clear: '清除筛选',
+      results: '个 Token',
+      modified: '已修改',
+      issue: '异常',
+      emptyTitle: '没有匹配的 Token',
+      emptyDescription: '清除筛选条件或尝试更宽泛的关键词。'
     },
     variables: {
       fontFamily: {
@@ -506,9 +689,22 @@ export const translations = {
         note: 'Phosphor 每个字重是独立的字体名，所以字重包含在字体名里。在这里勾选只决定生成哪些 token；要不要在 Figma 里再建一页图标组件，是导入对话框里的开关。该页画的是矢量，无需安装字体。',
         emptyNote: '当前没有选图标库，所以库里不会有图标 token。但两个库在每次导出里都会带上，所以照样可以在导入对话框里建出「Icons Library」页，之后再回来勾选采用哪个。'
       },
-      title: '1. Variables 管理',
-      description: 'Theme → Scale → Semantic → Brand → Component，每层一条模式轴。',
+      title: 'Variables',
+      description: '按五个工作区构建设计系统。',
       collectionCount: 'collections',
+      workspace: {
+        navLabel: 'Variables 工作区',
+        foundation: 'Foundation',
+        foundationMeta: 'Theme + Scale',
+        semantic: 'Semantic',
+        semanticMeta: '角色 + 密度',
+        brand: 'Brand',
+        brandMeta: '产品模式',
+        component: 'Component',
+        componentMeta: '组件别名',
+        inspect: 'Inspect',
+        inspectMeta: '覆盖 + Collections'
+      },
       policy: {
         sourceOfTruth: '唯一真源',
         scopesRequired: '必须设置 Scoping',
@@ -531,7 +727,7 @@ export const translations = {
       },
       ramp: {
         title: 'UI 系统色阶生成器',
-        description: '从系统级颜色决策出发，而不是随意加色块。核心色必需；条件色只有在产品高频使用对应反馈或品牌角色时，才需要独立色相。所有色阶都在 OKLCH 中生成——同一条明度曲线可服务全部九个色相，同一档在任何角色下看起来都是同一档。',
+        description: '基于少量明确的颜色角色，生成一致的 OKLCH 色彩系统。',
         primitiveName: 'Figma 变量组名称',
         baseColor: '基准色——Hex 或 OKLCH',
         asOklch: '切换为 OKLCH',
@@ -541,15 +737,14 @@ export const translations = {
         showDetail: '查看完整 12 档色阶',
         generate: {
           title: '用一个品牌色生成整套系统',
-          description:
-            '多数团队只定得下一个颜色,其余八个靠眼睛挑。给出主色,其余由它推导:带品牌色调的中性色;仍然是红、绿、琥珀、蓝,但带一丝品牌倾向的状态色;以及按黄金角分布的八个图表色相。生成的每个值在下方仍可单独编辑。',
+          description: '输入主色后自动推导中性色、状态色和图表色，生成后仍可单独编辑。',
           modes: {
             generated: '由主色生成',
             manual: '高级手动配置'
           },
           primaryLabel: '主品牌色——Hex 或 OKLCH',
           strategyLabel: '策略',
-          strategyHint: '策略只影响推导出的颜色,永远不改主色。Conservative 会压低彩度、缩小 accent 距离、减弱中性色偏色;Expressive 反之。',
+          strategyHint: '策略只影响推导色，不改变主色。',
           strategies: {
             conservative: 'Conservative 克制',
             balanced: 'Balanced 均衡',
@@ -559,8 +754,8 @@ export const translations = {
           generated: '已生成',
           preview: '生成结果预览',
           collision: '以下角色推导出了同一个颜色:{pairs}。状态色相就是它的含义,不能为了避开品牌色而挪动;品牌色也不该由工具改动——请在下方手动调整其中一个。',
-          chartNote: '八个色相对多数读者可区分,但不是对所有人——没有任何八色色板能完整扛过色觉障碍。图表必须再带一层区分:直接标注、不同形状、描边样式或注释。',
-          overwriteNote: '生成会覆盖下方所有角色。不按按钮就不会有任何改动,所以手工微调过的色板不会因为改主色而丢失。',
+          chartNote: '图表请同时使用标签、形状或纹理作为第二识别通道。',
+          overwriteNote: '点击生成才会更新推导色；再次生成前，手动调整不会被覆盖。',
           achromatic: '该品牌色没有可用的色相——在这个彩度下,色相角只是取整噪声。主色会原样保留;由它推导的颜色改用紫色作为回退色相。'
         },
         onColor: '实测前景色',
@@ -711,14 +906,29 @@ export const translations = {
       }
     },
     styles: {
-      title: '2. Styles 管理',
-      description: 'Figma 右侧面板资源：Paint / Text / Effect / Grid，独立于 Variables 创建。',
+      title: 'Styles',
+      description: '生成 Figma Paint / Text / Effect / Grid Styles。',
       count: 'styles',
-      show: '查看全部样式',
+      show: '浏览 Styles',
       paint: 'Paint Styles',
       text: 'Text Styles',
       effect: 'Effect Styles',
       grid: 'Grid Styles',
+      browser: {
+        searchPlaceholder: '搜索 Style 名称或数值',
+        category: '类型',
+        allCategories: '全部类型',
+        modifiedOnly: '仅已绑定',
+        issuesOnly: '仅异常项',
+        clear: '清除筛选',
+        results: '个 Style',
+        modified: '已绑定',
+        issue: '异常',
+        emptyTitle: '没有匹配的 Style',
+        emptyDescription: '清除筛选条件或尝试更宽泛的关键词。',
+        bindingCount: '{count} 条绑定',
+        gridUnbound: '无绑定 API'
+      },
       setup: {
         eyebrow: 'Styles 生成',
         title: 'Styles 由角色推导,而不是手工罗列',
@@ -732,31 +942,68 @@ export const translations = {
       }
     },
     bindings: {
-      title: '3. Bindings 管理',
-      description: '把已创建的 Variables 绑定到已有 Styles 的属性上。',
+      title: 'Bindings',
+      description: '把 Styles 与 Variables 连接起来。',
       count: 'bindings',
-      show: '查看全部绑定',
+      show: '浏览 Bindings',
+      browser: {
+        searchPlaceholder: '搜索 Style、属性或 Variable',
+        category: 'Style 类型',
+        allCategories: '全部类型',
+        modifiedOnly: '仅缺失项',
+        issuesOnly: '仅异常项',
+        clear: '清除筛选',
+        results: '条绑定',
+        modified: '缺失',
+        issue: '异常',
+        missing: '缺失',
+        valid: '正常',
+        emptyTitle: '没有匹配的 Binding',
+        emptyDescription: '清除筛选条件或尝试更宽泛的关键词。'
+      },
       table: {
         style: 'Style',
         property: '属性',
         variable: 'Variable',
         note: '备注'
+      },
+      details: {
+        eyebrow: 'Binding 详情',
+        emptyTitle: '选择一条 Binding',
+        emptyDescription: '选择列表中的一行查看引用目标与备注。'
       }
     },
     importExport: {
-      title: '4. 导入 / 导出',
-      description: '下载导入包，然后拖进 Figma 里的 Hertls Design Import 插件。',
+      title: '交付物',
+      description: '先确认导出状态，再下载需要的文件。',
+      navLabel: '导出模块',
+      nav: { deliverables: '交付物', preview: '实时预览', developer: '开发者' },
+      beforeExport: '导出前检查',
+      primary: '主交付',
+      reviewCheck: '打开检查',
+      readiness: {
+        blocked: { title: '导出已阻断', description: '先修复阻断项，再下载 Figma 导入包。' },
+        attention: { title: '可导出，仍有待确认项', description: '当前可以导出，但仍有警告或人工复核。' },
+        ready: { title: '可以导出', description: '当前没有阻断、警告或待复核项。' }
+      },
       actions: {
         figmaDtcg: '下载 Figma 导入包',
         iconsOnly: '只下载图标',
         portableTokens: '下载通用 Token JSON'
       },
-      iconsHint: '两个图标库在每次导出里都会带上，勾没勾都一样。要不要真的建出图标组件页，由插件在导入时决定——那时人就站在 Figma 文件前，能自己掂量代价。',
+      actionDescriptions: {
+        figmaDtcg: '包含 Variables、Styles、Bindings、组件和图标，用于 Figma 导入插件。',
+        portableTokens: '面向 Figma 插件流程之外的通用 JSON 快照。',
+        iconsOnly: '仅导出当前图标库，不修改 Variables 或 Styles。'
+      },
+      iconsHint: '是否创建图标组件页，由 Figma 导入插件中的开关决定。',
       confirmWarnings: '仍有 {count} 项警告未处理，确定要导出吗？'
     },
     preview: {
-      title: '示例组件预览',
-      description: '直接读取当前 Semantic token，换色或同步后立即更新。',
+      title: '实时预览',
+      description: '下载前最后确认主题与密度。',
+      themeLabel: '主题',
+      theme: { split: '对比', light: '浅色', dark: '深色' },
       cardTitle: '卡片标题',
       cardBody: '正文文字位于抬升表面上，比背后的页面浅一档。',
       cardLink: '一个链接',
@@ -797,9 +1044,9 @@ export const translations = {
       }
     },
     validation: {
-      title: '5. 变量规范检查',
-      subtitle: '提交前检查清单',
-      description: '自动检查项会阻断创建；人工复核项需要发布前确认。',
+      title: '规范检查',
+      subtitle: '导出前检查',
+      description: '先修复阻断项，再检查警告。',
       summary: {
         errors: '阻断项',
         warnings: '警告项',
@@ -812,7 +1059,64 @@ export const translations = {
         review: '复核',
         pass: '通过'
       },
-      locate: '定位'
+      locate: '定位',
+      filters: {
+        attention: '需要处理',
+        blockers: '阻断项',
+        warnings: '警告项',
+        reviews: '人工复核',
+        passed: '已通过',
+        search: '搜索问题',
+        searchPlaceholder: '搜索标题或说明',
+        allSections: '全部分类',
+        clear: '清除筛选',
+        results: '{shown} / {total}',
+        noResults: '当前筛选条件下没有匹配的检查项。'
+      },
+      detail: {
+        title: '问题详情',
+        empty: '选择一个检查项，查看影响与建议修复方式。',
+        what: '需要处理什么',
+        impact: '为什么重要',
+        fix: '建议修复',
+        manual: '人工复核',
+        manualHint: '这一项需要视觉或流程判断，无法自动定位到单一系统对象。',
+        locate: '在系统中定位'
+      },
+      guidance: {
+        architecture: {
+          impact: '集合结构是 Alias、导入、模式切换和下游消费方共同依赖的基础契约。',
+          fix: '先恢复规范的集合名称、角色、发布状态和确定性顺序，再继续后续操作。'
+        },
+        naming: {
+          impact: '稳定的命名能让搜索、代码生成、导出和开发交付保持可预测。',
+          fix: '将相关 Token 改为规范的小写斜杠结构，并避免把具体实现值写进名称。'
+        },
+        modes: {
+          impact: '错误的 Mode 会制造多余开关、缺失值，或让主题与密度行为在 Figma 中不一致。',
+          fix: '让集合只承担预期的模式轴，并确保每个变量在每个 Mode 下都有明确取值。'
+        },
+        aliasing: {
+          impact: '失效或跨层级 Alias 会中断系统更新传递，也可能让产品 UI 直接消费 Primitives。',
+          fix: '把 Alias 指向允许的上游层级中的现有变量，并移除不合理的 Primitive 依赖。'
+        },
+        scoping: {
+          impact: '过宽 Scope 会污染 Figma 选择器，缺失 Code Syntax 则会削弱开发交付。',
+          fix: '设置明确的 Figma Scope，并为可消费的颜色与间距 Token 补齐 Web Code Syntax。'
+        },
+        color: {
+          impact: '色彩问题可能降低可读性、破坏 Dark Mode，或让交互状态难以区分。',
+          fix: '调整对应色阶或语义配对，并重新检查明暗主题下的对比度与状态区分。'
+        },
+        usage: {
+          impact: '组件与 Style 应依赖语义契约，系统变化才能安全地继续向下游传递。',
+          fix: '将消费方改绑到支持的 Semantic 或 Component Token，再同步对应 Style 或 Binding。'
+        },
+        publishing: {
+          impact: '即使当前文件正常，没有清晰变更契约的发布仍可能破坏下游使用方。',
+          fix: '先清除阻断项、完成人工复核，并准备发布说明与版本策略后再发布。'
+        }
+      }
     }
   }
 };

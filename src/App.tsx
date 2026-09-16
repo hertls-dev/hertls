@@ -6,6 +6,8 @@ import { AppShell } from './components/AppShell';
 import { StepBar, computeStepStatuses, STEP_ORDER } from './components/StepBar';
 import { StepScene } from './components/StepScene';
 import { HealthBar } from './components/HealthBar';
+import { StepIntro } from './components/StepIntro';
+import { Disclosure } from './shared/ui/Disclosure';
 import { ColorRampGenerator, deriveSystemColors, type SystemColorInput } from './features/variables/ColorRampGenerator';
 import { createColorVariables, updateThemeCollection } from './features/variables/PrimitiveSetupPanel';
 import { VariablesManager } from './features/variables/VariablesManager';
@@ -85,6 +87,7 @@ export default function App() {
   const checks = useMemo(() => validateVariableSpec(library, language), [library, language]);
   const errorCount = useMemo(() => checks.filter((check) => check.severity === 'error').length, [checks]);
   const warningCount = useMemo(() => checks.filter((check) => check.severity === 'warning').length, [checks]);
+  const reviewCount = useMemo(() => checks.filter((check) => check.severity === 'review').length, [checks]);
 
   // Which setup panels currently hold a draft that differs from the library. Keyed by panel id
   // so several panels can be dirty at once without clobbering each other's flag.
@@ -106,6 +109,7 @@ export default function App() {
   );
 
   const [currentStep, setCurrentStep] = useState<StepId>(() => loadCurrentStep() ?? 'brand');
+  const [payloadOpen, setPayloadOpen] = useState(false);
   useEffect(() => {
     saveCurrentStep(currentStep);
   }, [currentStep]);
@@ -164,39 +168,6 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
 
-  // Backdrop drift: a plain scroll listener rather than state, because a transform update on
-  // every scroll tick has no business triggering a React re-render. Skipped entirely under
-  // reduced motion, where the backdrops stay put (see the matching CSS override).
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    let frame = 0;
-    function updateParallax(): void {
-      frame = 0;
-      const viewportMid = window.innerHeight / 2;
-      document.querySelectorAll<HTMLElement>('.step-section__backdrop').forEach((backdrop) => {
-        const section = backdrop.parentElement;
-        if (!section) return;
-        const distanceFromMid = section.getBoundingClientRect().top - viewportMid;
-        // A fraction of how far the section has scrolled past viewport-centre — the backdrop
-        // trails the content instead of moving with it, which is what reads as depth.
-        backdrop.style.transform = `translateY(${(distanceFromMid * 0.12).toFixed(1)}px)`;
-      });
-    }
-
-    function onScroll(): void {
-      if (frame) return;
-      frame = window.requestAnimationFrame(updateParallax);
-    }
-
-    updateParallax();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-
   const stepStatuses = useMemo(() => computeStepStatuses(currentStep, errorCount), [currentStep, errorCount]);
 
   function jumpToStep(step: StepId): void {
@@ -206,32 +177,25 @@ export default function App() {
 
   return (
     <AppShell language={language} copy={copy} onLanguageChange={setLanguage}>
-      <StepBar copy={copy} current={currentStep} statuses={stepStatuses} onSelect={jumpToStep} />
-      <HealthBar copy={copy} errors={errorCount} warnings={warningCount} unsynced={unsyncedCount} onJump={jumpToStep} />
+      <div className="workspace-toolbar">
+        <StepBar copy={copy} current={currentStep} statuses={stepStatuses} onSelect={jumpToStep} />
+        <HealthBar
+          copy={copy}
+          errors={errorCount}
+          warnings={warningCount}
+          unsynced={unsyncedCount}
+          onJump={jumpToStep}
+        />
+      </div>
 
       <StepScene id="brand" visible={visibleSteps.has('brand')}>
-        <div className="hero">
-          <div>
-            <p className="eyebrow">{copy.overview.eyebrow}</p>
-            <h2>{copy.overview.title}</h2>
-            <p>{copy.overview.description}</p>
-          </div>
-          <div className="hero-card">
-            <strong
-              className={errorCount > 0 ? 'hero-card__status hero-card__status--danger' : 'hero-card__status hero-card__status--success'}
-            >
-              {errorCount > 0 ? copy.overview.health.blocked.replace('{count}', String(errorCount)) : copy.overview.health.ready}
-            </strong>
-            <span>{copy.overview.health.warnings.replace('{count}', String(warningCount))}</span>
-            <span>{copy.overview.health.unsynced.replace('{count}', String(unsyncedCount))}</span>
-          </div>
-        </div>
+        <StepIntro
+          index="01"
+          eyebrow={copy.overview.eyebrow}
+          title={copy.overview.title}
+          description={copy.overview.description}
+        />
 
-        {/*
-          Always on screen, not only after a restore: a cold start is this same demo library,
-          not a blank form, and the way back to it — with a confirmation, since there is no
-          undo — should be just as permanent a fixture as the library itself.
-        */}
         <div className="restore-bar" role="status">
           <span>
             {justReset
@@ -251,25 +215,81 @@ export default function App() {
       </StepScene>
 
       <StepScene id="system" visible={visibleSteps.has('system')}>
-        <VariablesManager
-          library={library}
-          onLibraryChange={setLibrary}
-          copy={copy}
-          colors={colors}
-          onDirtyChange={handleDirtyChange}
+        <StepIntro
+          index="02"
+          eyebrow={copy.sections.system.eyebrow}
+          title={copy.sections.system.title}
+          description={copy.sections.system.description}
         />
-        <StylesManager library={library} onLibraryChange={setLibrary} copy={copy} onDirtyChange={handleDirtyChange} />
-        <BindingsManager library={library} copy={copy} />
+
+        <nav className="section-jump-nav" aria-label={copy.sections.system.navLabel}>
+          <a href="#system-variables">{copy.variables.title}</a>
+          <a href="#system-styles">{copy.styles.title}</a>
+          <a href="#system-bindings">{copy.bindings.title}</a>
+        </nav>
+
+        <div id="system-variables" className="workspace-module">
+          <VariablesManager
+            library={library}
+            onLibraryChange={setLibrary}
+            copy={copy}
+            colors={colors}
+            onDirtyChange={handleDirtyChange}
+          />
+        </div>
+        <div id="system-styles" className="workspace-module">
+          <StylesManager library={library} onLibraryChange={setLibrary} copy={copy} onDirtyChange={handleDirtyChange} />
+        </div>
+        <div id="system-bindings" className="workspace-module">
+          <BindingsManager library={library} copy={copy} />
+        </div>
       </StepScene>
 
       <StepScene id="check" visible={visibleSteps.has('check')}>
+        <StepIntro
+          index="03"
+          eyebrow={copy.sections.check.eyebrow}
+          title={copy.sections.check.title}
+          description={copy.sections.check.description}
+        />
         <SpecValidationPanel checks={checks} copy={copy} library={library} />
       </StepScene>
 
       <StepScene id="export" visible={visibleSteps.has('export')}>
-        <ComponentPreview library={library} copy={copy} />
-        <ImportExportPanel library={library} copy={copy} errors={errorCount} warnings={warningCount} />
-        <PayloadPreview library={library} copy={copy} />
+        <StepIntro
+          index="04"
+          eyebrow={copy.sections.export.eyebrow}
+          title={copy.sections.export.title}
+          description={copy.sections.export.description}
+        />
+        <nav className="section-jump-nav" aria-label={copy.importExport.navLabel}>
+          <a href="#export-deliverables">{copy.importExport.nav.deliverables}</a>
+          <a href="#export-preview">{copy.importExport.nav.preview}</a>
+          <a href="#export-developer">{copy.importExport.nav.developer}</a>
+        </nav>
+
+        <div id="export-deliverables" className="workspace-module">
+          <ImportExportPanel
+            library={library}
+            copy={copy}
+            errors={errorCount}
+            warnings={warningCount}
+            reviews={reviewCount}
+            onReview={() => jumpToStep('check')}
+          />
+        </div>
+        <div id="export-preview" className="workspace-module">
+          <ComponentPreview library={library} copy={copy} />
+        </div>
+        <div id="export-developer" className="workspace-module">
+          <Disclosure
+            title={copy.disclosure.developerPayloads}
+            meta={copy.disclosure.advanced}
+            onToggle={setPayloadOpen}
+          >
+            {payloadOpen ? <PayloadPreview library={library} copy={copy} /> : null}
+          </Disclosure>
+        </div>
       </StepScene>
     </AppShell>
   );

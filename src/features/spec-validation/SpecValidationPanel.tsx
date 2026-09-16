@@ -1,26 +1,24 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { locateAndHighlight, resolveLocateTarget } from '../../lib/checkLocate';
-import type { VariableSpecCheck } from '../../lib/variableSpecRules';
+import type { RuleSectionKey, RuleSeverity, VariableSpecCheck } from '../../lib/variableSpecRules';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 
+type CheckFilter = 'attention' | RuleSeverity;
+
 /**
- * The passing checks, built only when someone asks to see them.
- *
- * Almost every one of the gate's ~7,500 checks passes, and a passing check is by definition the
- * one nobody needs to read — that is why they are collapsed. But `<details>` keeps its children
- * mounted either way, so all of them were in the DOM from first paint: 32,000 elements to say
- * nothing is wrong. Each section keeps its own open state, so opening one does not build the
- * rest.
+ * Passing checks stay lazy. There can be thousands of them, and the designer only needs the
+ * details when auditing a particular section. The disclosure therefore renders rows only after
+ * it is opened instead of putting every successful assertion in the DOM on first paint.
  */
 function PassingChecks({ checks, copy }: { checks: VariableSpecCheck[]; copy: AppCopy }) {
   const [open, setOpen] = useState(false);
 
   return (
     <Disclosure
-      title={copy.disclosure.showPassing}
+      title={checks[0]?.section ?? copy.disclosure.showPassing}
       meta={`${checks.length} ${copy.disclosure.passing}`}
       tone="success"
       onToggle={setOpen}
@@ -30,6 +28,7 @@ function PassingChecks({ checks, copy }: { checks: VariableSpecCheck[]; copy: Ap
             <article className="rule-item rule-item--pass" key={check.id}>
               <div className="rule-item__title-row">
                 <strong>{check.title}</strong>
+                <span className="severity-pill severity-pill--pass">{copy.validation.severity.pass}</span>
               </div>
               <span>{check.detail}</span>
             </article>
@@ -37,6 +36,10 @@ function PassingChecks({ checks, copy }: { checks: VariableSpecCheck[]; copy: Ap
         : null}
     </Disclosure>
   );
+}
+
+function resultLabel(template: string, shown: number, total: number): string {
+  return template.replace('{shown}', String(shown)).replace('{total}', String(total));
 }
 
 export function SpecValidationPanel({
@@ -52,7 +55,65 @@ export function SpecValidationPanel({
   const warnings = checks.filter((check) => check.severity === 'warning').length;
   const reviews = checks.filter((check) => check.severity === 'review').length;
   const passes = checks.filter((check) => check.severity === 'pass').length;
-  const sections = Array.from(new Set(checks.map((check) => check.section)));
+  const attentionCount = errors + warnings + reviews;
+
+  const [activeFilter, setActiveFilter] = useState<CheckFilter>('attention');
+  const [query, setQuery] = useState('');
+  const [sectionFilter, setSectionFilter] = useState<'all' | RuleSectionKey>('all');
+  const [selectedCheckId, setSelectedCheckId] = useState<string | null>(
+    () => checks.find((check) => check.severity !== 'pass')?.id ?? null
+  );
+
+  const sections = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          checks.map((check) => [check.sectionKey, { key: check.sectionKey, label: check.section }] as const)
+        ).values()
+      ),
+    [checks]
+  );
+
+  const baseChecks = useMemo(() => {
+    if (activeFilter === 'attention') return checks.filter((check) => check.severity !== 'pass');
+    return checks.filter((check) => check.severity === activeFilter);
+  }, [activeFilter, checks]);
+
+  const filteredChecks = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    return baseChecks.filter((check) => {
+      const matchesSection = sectionFilter === 'all' || check.sectionKey === sectionFilter;
+      const matchesQuery =
+        normalizedQuery.length === 0 ||
+        `${check.title} ${check.detail} ${check.section}`.toLocaleLowerCase().includes(normalizedQuery);
+      return matchesSection && matchesQuery;
+    });
+  }, [baseChecks, query, sectionFilter]);
+
+  const groupedChecks = useMemo(() => {
+    return sections
+      .map((section) => ({
+        section: section.label,
+        sectionKey: section.key,
+        checks: filteredChecks.filter((check) => check.sectionKey === section.key)
+      }))
+      .filter((group) => group.checks.length > 0);
+  }, [filteredChecks, sections]);
+
+  const selectedCheck =
+    activeFilter === 'pass'
+      ? null
+      : filteredChecks.find((check) => check.id === selectedCheckId) ?? filteredChecks[0] ?? null;
+
+  const hasFilters = query.trim().length > 0 || sectionFilter !== 'all';
+
+  const summaryTabs: Array<{ id: CheckFilter; label: string; count: number; tone: string }> = [
+    { id: 'attention', label: copy.validation.filters.attention, count: attentionCount, tone: 'attention' },
+    { id: 'error', label: copy.validation.filters.blockers, count: errors, tone: 'danger' },
+    { id: 'warning', label: copy.validation.filters.warnings, count: warnings, tone: 'warning' },
+    { id: 'review', label: copy.validation.filters.reviews, count: reviews, tone: 'review' },
+    { id: 'pass', label: copy.validation.filters.passed, count: passes, tone: 'success' }
+  ];
 
   return (
     <SectionCard
@@ -69,62 +130,178 @@ export function SpecValidationPanel({
           <span className="count-pill count-pill--review">
             {reviews} {copy.validation.summary.reviews}
           </span>
-          <span className="count-pill count-pill--success">
-            {passes} {copy.validation.summary.passes}
-          </span>
         </div>
       }
     >
       <div className={errors > 0 ? 'verdict verdict--danger' : 'verdict verdict--success'} role="status">
-        <strong>{errors > 0 ? `${errors} ${copy.validation.summary.errors}` : copy.disclosure.clear}</strong>
+        <strong>{errors > 0 ? `${errors} ${copy.validation.summary.errors}` : `0 ${copy.validation.summary.errors}`}</strong>
         <span>{copy.validation.subtitle}</span>
       </div>
 
-      <div className="rule-list rule-list--grouped">
-        {sections.map((section) => {
-          const inSection = checks.filter((check) => check.section === section);
-          const attention = inSection.filter((check) => check.severity !== 'pass');
-          const passing = inSection.filter((check) => check.severity === 'pass');
+      <div className="check-filter-tabs" aria-label={copy.validation.subtitle}>
+        {summaryTabs.map((tab) => (
+          <button
+            type="button"
+            aria-pressed={activeFilter === tab.id}
+            className={`check-filter-tab check-filter-tab--${tab.tone}${activeFilter === tab.id ? ' check-filter-tab--active' : ''}`}
+            key={tab.id}
+            onClick={() => setActiveFilter(tab.id)}
+          >
+            <span>{tab.label}</span>
+            <strong>{tab.count}</strong>
+          </button>
+        ))}
+      </div>
 
-          return (
-            <section className="checklist-section" key={section}>
-              <h4>
-                {section}
-                <span className={attention.length > 0 ? 'count-pill count-pill--warning' : 'count-pill count-pill--success'}>
-                  {attention.length > 0
-                    ? `${attention.length} ${copy.disclosure.needsAttention}`
-                    : `${passing.length} ${copy.disclosure.passing}`}
-                </span>
-              </h4>
+      <div className="check-toolbar">
+        <label className="check-toolbar__search">
+          <span className="sr-only">{copy.validation.filters.search}</span>
+          <input
+            type="search"
+            value={query}
+            placeholder={copy.validation.filters.searchPlaceholder}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
 
-              {attention.map((check) => (
-                <article className={`rule-item rule-item--${check.severity}`} key={check.id}>
-                  <div className="rule-item__title-row">
-                    <strong>{check.title}</strong>
-                    <span className={`severity-pill severity-pill--${check.severity}`}>
-                      {copy.validation.severity[check.severity]}
-                    </span>
+        <label className="check-toolbar__section">
+          <span className="sr-only">{copy.validation.filters.allSections}</span>
+          <select
+            value={sectionFilter}
+            onChange={(event) => setSectionFilter(event.target.value as 'all' | RuleSectionKey)}
+          >
+            <option value="all">{copy.validation.filters.allSections}</option>
+            {sections.map((section) => (
+              <option value={section.key} key={section.key}>
+                {section.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <span className="check-toolbar__results" aria-live="polite">
+          {resultLabel(copy.validation.filters.results, filteredChecks.length, baseChecks.length)}
+        </span>
+
+        {hasFilters ? (
+          <button
+            type="button"
+            className="check-toolbar__clear"
+            onClick={() => {
+              setQuery('');
+              setSectionFilter('all');
+            }}
+          >
+            {copy.validation.filters.clear}
+          </button>
+        ) : null}
+      </div>
+
+      {filteredChecks.length === 0 ? (
+        <div className="check-empty-state" role="status">
+          <strong>{copy.validation.filters.noResults}</strong>
+          {hasFilters ? (
+            <button
+              type="button"
+              className="check-toolbar__clear"
+              onClick={() => {
+                setQuery('');
+                setSectionFilter('all');
+              }}
+            >
+              {copy.validation.filters.clear}
+            </button>
+          ) : null}
+        </div>
+      ) : activeFilter === 'pass' ? (
+        <div className="check-passing-list">
+          {groupedChecks.map((group) => (
+            <PassingChecks checks={group.checks} copy={copy} key={group.sectionKey} />
+          ))}
+        </div>
+      ) : (
+        <div className="check-workbench">
+          <div className="check-queue" aria-label={copy.validation.filters.attention}>
+            {groupedChecks.map((group) => (
+              <section className="check-queue__group" key={group.sectionKey}>
+                <div className="check-queue__group-heading">
+                  <h4>{group.section}</h4>
+                  <span>{group.checks.length}</span>
+                </div>
+
+                <div className="check-queue__items">
+                  {group.checks.map((check) => (
+                    <button
+                      type="button"
+                      className={`check-queue-item check-queue-item--${check.severity}${selectedCheck?.id === check.id ? ' check-queue-item--selected' : ''}`}
+                      aria-pressed={selectedCheck?.id === check.id}
+                      key={check.id}
+                      onClick={() => setSelectedCheckId(check.id)}
+                    >
+                      <span className={`severity-pill severity-pill--${check.severity}`}>
+                        {copy.validation.severity[check.severity]}
+                      </span>
+                      <strong>{check.title}</strong>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+
+          <aside className="check-detail" aria-live="polite">
+            {selectedCheck ? (
+              <>
+                <div className="check-detail__header">
+                  <div>
+                    <span className="check-detail__eyebrow">{copy.validation.detail.title}</span>
+                    <h3>{selectedCheck.title}</h3>
                   </div>
-                  <span>{check.detail}</span>
-                  {/* Manual review items are not computed from any single field — nothing to
-                      point at, so no Locate button rather than a fake one. */}
-                  {check.automated ? (
+                  <span className={`severity-pill severity-pill--${selectedCheck.severity}`}>
+                    {copy.validation.severity[selectedCheck.severity]}
+                  </span>
+                </div>
+
+                <span className="check-detail__section">{selectedCheck.section}</span>
+
+                <div className="check-detail__block">
+                  <strong>{copy.validation.detail.what}</strong>
+                  <p>{selectedCheck.detail}</p>
+                </div>
+
+                <div className="check-detail__block">
+                  <strong>{copy.validation.detail.impact}</strong>
+                  <p>{copy.validation.guidance[selectedCheck.sectionKey].impact}</p>
+                </div>
+
+                <div className="check-detail__block check-detail__block--fix">
+                  <strong>{copy.validation.detail.fix}</strong>
+                  <p>{copy.validation.guidance[selectedCheck.sectionKey].fix}</p>
+                </div>
+
+                <div className="check-detail__actions">
+                  {selectedCheck.automated ? (
                     <button
                       type="button"
                       className="rule-item__locate"
-                      onClick={() => locateAndHighlight(resolveLocateTarget(check, library))}
+                      onClick={() => locateAndHighlight(resolveLocateTarget(selectedCheck, library))}
                     >
-                      {copy.validation.locate}
+                      {copy.validation.detail.locate}
                     </button>
-                  ) : null}
-                </article>
-              ))}
-
-              {passing.length > 0 ? <PassingChecks checks={passing} copy={copy} /> : null}
-            </section>
-          );
-        })}
-      </div>
+                  ) : (
+                    <div className="check-detail__manual">
+                      <strong>{copy.validation.detail.manual}</strong>
+                      <span>{copy.validation.detail.manualHint}</span>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="check-detail__empty">{copy.validation.detail.empty}</div>
+            )}
+          </aside>
+        </div>
+      )}
     </SectionCard>
   );
 }

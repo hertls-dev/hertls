@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { TokenFilterBar } from '../../shared/ui/TokenFilterBar';
 import { TokenSelect } from '../../shared/ui/TokenSelect';
 
 interface ComponentTokenDefinition {
@@ -984,6 +985,11 @@ export function ComponentSetupPanel({
    * was in the DOM from first paint even though it starts collapsed. It is built on demand now.
    */
   const [tableOpen, setTableOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [modifiedOnly, setModifiedOnly] = useState(false);
+  const [issuesOnly, setIssuesOnly] = useState(false);
+  const deferredQuery = useDeferredValue(query);
   const componentVariables = useMemo(() => createComponentVariables(targetMap), [targetMap]);
   const text = copy.variables.component;
 
@@ -994,6 +1000,34 @@ export function ComponentSetupPanel({
     }),
     [library]
   );
+  const categories = useMemo(
+    () => Array.from(new Set(COMPONENT_DEFINITIONS.map((definition) => definition.name.split('/')[0]).filter(Boolean))).sort(),
+    []
+  );
+  const visibleDefinitions = useMemo(() => {
+    const normalizedQuery = deferredQuery.trim().toLowerCase();
+
+    return COMPONENT_DEFINITIONS.filter((definition) => {
+      const binding = targetMap[definition.name] ?? definition;
+      const options = optionsBySource[binding.source];
+      const tokenCategory = definition.name.split('/')[0] ?? '';
+      const modified = binding.target !== definition.target;
+      const issue = !options.includes(binding.target);
+      const matchesQuery =
+        !normalizedQuery ||
+        definition.name.toLowerCase().includes(normalizedQuery) ||
+        binding.target.toLowerCase().includes(normalizedQuery) ||
+        binding.source.toLowerCase().includes(normalizedQuery) ||
+        definition.scopes.some((scope) => scope.toLowerCase().includes(normalizedQuery));
+
+      return (
+        matchesQuery &&
+        (!category || tokenCategory === category) &&
+        (!modifiedOnly || modified) &&
+        (!issuesOnly || issue)
+      );
+    });
+  }, [category, deferredQuery, issuesOnly, modifiedOnly, optionsBySource, targetMap]);
 
   function updateTarget(tokenName: string, target: string): void {
     setTargetMap((current) => ({ ...current, [tokenName]: { ...current[tokenName], target } }));
@@ -1024,31 +1058,63 @@ export function ComponentSetupPanel({
         onToggle={setTableOpen}
       >
         {tableOpen ? (
-        <div className="semantic-table">
-          <div className="semantic-table__row semantic-table__row--head">
-            <span>{text.token}</span>
-            <span>{text.source}</span>
-            <span>{text.target}</span>
-            <span>{copy.variables.semantic.scopes}</span>
-          </div>
-          {COMPONENT_DEFINITIONS.map((definition) => {
-            const binding = targetMap[definition.name] ?? definition;
-            const options = optionsBySource[binding.source];
-            return (
-              <div key={definition.name} className="semantic-table__row">
-                <strong>{definition.name}</strong>
-                <span className="scope-list">{binding.source}</span>
-                <TokenSelect
-                  value={binding.target}
-                  options={options}
-                  onChange={(target) => updateTarget(definition.name, target)}
-                  ariaLabel={definition.name}
-                />
-                <span className="scope-list">{definition.scopes.join(', ')}</span>
+          <div className="token-browser">
+            <TokenFilterBar
+              query={query}
+              onQueryChange={setQuery}
+              categories={categories}
+              category={category}
+              onCategoryChange={setCategory}
+              modifiedOnly={modifiedOnly}
+              onModifiedOnlyChange={setModifiedOnly}
+              issuesOnly={issuesOnly}
+              onIssuesOnlyChange={setIssuesOnly}
+              visibleCount={visibleDefinitions.length}
+              totalCount={COMPONENT_DEFINITIONS.length}
+              copy={copy.tokenFilters}
+            />
+            {visibleDefinitions.length > 0 ? (
+              <div className="semantic-table">
+                <div className="semantic-table__row semantic-table__row--head">
+                  <span>{text.token}</span>
+                  <span>{text.source}</span>
+                  <span>{text.target}</span>
+                  <span>{copy.variables.semantic.scopes}</span>
+                </div>
+                {visibleDefinitions.map((definition) => {
+                  const binding = targetMap[definition.name] ?? definition;
+                  const options = optionsBySource[binding.source];
+                  const modified = binding.target !== definition.target;
+                  const issue = !options.includes(binding.target);
+                  return (
+                    <div
+                      key={definition.name}
+                      className={`semantic-table__row${issue ? ' semantic-table__row--issue' : ''}`}
+                    >
+                      <strong>
+                        {definition.name}
+                        {modified ? <span className="token-state token-state--modified">{copy.tokenFilters.modified}</span> : null}
+                        {issue ? <span className="token-state token-state--issue">{copy.tokenFilters.issue}</span> : null}
+                      </strong>
+                      <span className="scope-list">{binding.source}</span>
+                      <TokenSelect
+                        value={binding.target}
+                        options={options}
+                        onChange={(target) => updateTarget(definition.name, target)}
+                        ariaLabel={definition.name}
+                      />
+                      <span className="scope-list">{definition.scopes.join(', ')}</span>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+            ) : (
+              <div className="token-filter-empty">
+                <strong>{copy.tokenFilters.emptyTitle}</strong>
+                <span>{copy.tokenFilters.emptyDescription}</span>
+              </div>
+            )}
+          </div>
         ) : null}
       </Disclosure>
     </div>
