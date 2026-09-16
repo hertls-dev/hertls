@@ -117,9 +117,9 @@ The cinematic layer must remain presentation-only:
 
 ## Rollback
 
-- V9 remains a clean rollback point before the V10 launch-readiness/a11y pass.
-- V10 does not bump the persisted library revision or change the TokenLibrary model, so rolling code back to V9 does not require a data migration.
-- Keep the previous production artifact available until the V10 browser acceptance matrix is complete.
+- V10 remains the clean rollback point before the V11 stylesheet-architecture cleanup.
+- V11 does not bump the persisted library revision or change the TokenLibrary model, so rolling code back to V10 does not require a data migration.
+- Keep the previous production artifact available until the V11 browser acceptance matrix is complete.
 
 ## Release decision
 
@@ -131,3 +131,19 @@ The cinematic layer must remain presentation-only:
 - the 390 / 768 / 1440 / 1920 browser matrix passes;
 - keyboard + reduced-motion + EN/中文 acceptance passes;
 - Brand -> System -> Check -> Export critical path completes without data loss or blocked Locate/export behavior.
+
+
+## V11 stylesheet architecture
+
+The CSS entrypoint is intentionally minimal and ordered:
+
+```text
+index.css
+  -> foundation.css
+  -> components.css
+  -> workspace.css
+  -> motion.css
+  -> polish.css
+```
+
+Release review should reject new version-named override blocks appended to `index.css`. New styles belong in the file that owns the behavior. Cinematic rules remain isolated in `motion.css`; form/table/product-state behavior must not move there.

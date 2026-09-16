@@ -31,7 +31,10 @@ const packageJson = JSON.parse(read('package.json'));
 const indexHtml = read('index.html');
 const appShell = read('src/components/AppShell.tsx');
 const cinematic = read('src/lib/cinematicScroll.ts');
-const css = read('src/index.css');
+const cssEntry = read('src/index.css');
+const css = ['foundation', 'components', 'workspace', 'motion', 'polish']
+  .map((name) => read(`src/styles/${name}.css`))
+  .join('\n');
 const envExample = read('.env.example');
 const appSource = read('src/App.tsx');
 const bindingsSource = read('src/features/bindings/BindingsManager.tsx');
@@ -48,7 +51,11 @@ check(indexHtml.includes('name="description"'), 'page description metadata is pr
 check(indexHtml.includes('<noscript>'), 'JavaScript-disabled users receive a fallback message');
 check(appShell.includes('className="skip-link"'), 'keyboard skip link is present');
 check(appShell.includes('id="main-workspace"'), 'skip-link target exists');
+check(cssEntry.includes("@import './styles/foundation.css';") && cssEntry.includes("@import './styles/polish.css';"), 'CSS entrypoint exposes the canonical style architecture');
 check(css.includes('@media (prefers-reduced-motion: reduce)'), 'reduced-motion CSS fallback is present');
+check(!css.includes('.hero-card'), 'retired hero-card selectors are removed');
+check(!css.includes('.step-section--visible'), 'retired visible-step selector is removed');
+check(!css.includes('.sidebar__flow'), 'retired sidebar workflow strip is removed');
 check(cinematic.includes("matchMedia('(prefers-reduced-motion: reduce)')"), 'cinematic runtime observes reduced-motion');
 check(!/preventDefault\s*\(\s*\)/.test(cinematic), 'cinematic layer does not hijack native scroll input');
 check(!/VITE_[A-Z0-9_]*(TOKEN|SECRET|PASSWORD|KEY)\s*=/.test(envExample), 'example secrets are not exposed through VITE_ variables');

@@ -385,3 +385,40 @@ V10 is a release-hardening pass. It adds no new cinematic effect and does not ch
 - Global TypeScript parser scan reports 0 syntax diagnostics across all 77 TS/TSX source files. All 56 non-test TS/TSX files also pass a strict TypeScript check with a minimal React/JSX environment shim (0 diagnostics).
 - No dependency was added; `package-lock.json` remains unchanged.
 - A clean dependency-backed build/test/lint is still a release gate rather than a claimed result: `npm ci` timed out in this environment before package contents were installed.
+
+
+## V11 — CSS and UI architecture cleanup
+
+V11 changes implementation structure, not product behavior. The goal is to remove the historical V1–V10 override stack while preserving the proven V10 visual output.
+
+### Stylesheet architecture
+
+`src/index.css` is now imports only:
+
+1. `styles/foundation.css` — tokens, document defaults and global control behavior.
+2. `styles/components.css` — reusable component and feature primitives.
+3. `styles/workspace.css` — current Brand / System / Check / Export workspace and task-specific surfaces.
+4. `styles/motion.css` — cinematic chapter layer only.
+5. `styles/polish.css` — final surface, responsive, touch, focus and accessibility overrides.
+
+`src/styles/README.md` documents the ownership rules for future changes.
+
+### Cleanup scope
+
+- Removed retired Hero, sidebar-nav/workflow-strip, old visible-step and other unused selectors.
+- Removed 90 earlier declarations that were provably overridden later by the same selector/property in the same media context.
+- Replaced round/version comments with stable responsibility-based file ownership.
+- Kept source-order cascade intact across the five imports; no CSS layer/specificity rewrite was introduced.
+- No TokenLibrary state, validation rule, Locate behavior, filter behavior, preview state or export gate changed.
+
+### Visual regression check
+
+The browser-saved V10 DOM supplied by the user was used as a static comparison fixture. Baseline V10 CSS and refactored V11 CSS were applied separately at 390, 768, 1440 and 1920 px. Key computed styles for shell, toolbar, chapter, Variables, Styles, Bindings, Check, Export and Preview surfaces produced 0 differences at all four viewports.
+
+### V11 verification
+
+- Main CSS source reduced from 4,553 historical lines to five responsibility files totaling about 3,584 lines plus a five-import entrypoint.
+- 90 duplicate/overridden declarations removed.
+- Retired selectors removed without changing computed styles in the four-viewport comparison.
+- Launch audit updated to follow the new CSS entrypoint and verify retired selectors stay removed.
+- No package dependency change and no persisted data-model change.
