@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { sampleLibrary } from './domain/sampleLibrary';
 import { buildSyncedLibrary } from './lib/syncedLibrary';
 import type { TokenLibrary } from './domain/types';
@@ -36,6 +37,16 @@ export default function App() {
   const [dirtyPanels, setDirtyPanels] = useState<Record<string, boolean>>({});
   const [payloadOpen, setPayloadOpen] = useState(false);
   const [importedBundle, setImportedBundle] = useState<ImportedFigmaBundle | null>(null);
+
+  // One-shot: announces a restore at load rather than leaving a permanent note on the page.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately mount-only: reports the
+  // restoredFrom/copy/language captured at first render, not whatever they become later (e.g.
+  // after "reset to demo library" clears restoredFrom).
+  useEffect(() => {
+    if (restoredFrom) {
+      toast.info(copy.overview.restored.replace('{when}', new Date(restoredFrom).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US')));
+    }
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
@@ -129,7 +140,7 @@ export default function App() {
     <AppShell language={language} copy={copy} onLanguageChange={setLanguage}>
       <div className="workspace-toolbar">
         <StepBar copy={copy} current={currentStep} statuses={stepStatuses} onSelect={jumpToStep} />
-        <HealthBar copy={copy} errors={errorCount} warnings={warningCount} unsynced={unsyncedCount} onJump={jumpToStep} />
+        <HealthBar copy={copy} library={library} checks={checks} errors={errorCount} warnings={warningCount} unsynced={unsyncedCount} onJump={jumpToStep} />
       </div>
 
       {currentStep === 'create' ? (
@@ -178,7 +189,6 @@ export default function App() {
         />
       ) : null}
 
-      {restoredFrom ? <p className="save-note" role="status">{copy.overview.restored.replace('{when}', new Date(restoredFrom).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US'))}</p> : null}
     </AppShell>
   );
 }

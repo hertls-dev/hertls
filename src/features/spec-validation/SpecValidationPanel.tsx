@@ -1,15 +1,25 @@
 import { useMemo, useState } from 'react';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
-import { locateAndHighlight, resolveLocateTarget } from '../../lib/checkLocate';
+import { describeCheckSubject, locateAndHighlight, resolveLocateTarget } from '../../lib/checkLocate';
 import type { RuleSectionKey, RuleSeverity, VariableSpecCheck } from '../../lib/variableSpecRules';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type CheckFilter = 'attention' | RuleSeverity;
+
+// The real component spec's Tag colors (`--color-status-*`), not shadcn's stock alert-style
+// `destructive` — see badge.tsx.
+const SEVERITY_BADGE_VARIANT: Record<RuleSeverity, 'danger' | 'warning' | 'info' | 'success'> = {
+  error: 'danger',
+  warning: 'warning',
+  review: 'info',
+  pass: 'success'
+};
 
 /**
  * Passing checks stay lazy. There can be thousands of them, and the designer only needs the
@@ -31,7 +41,7 @@ function PassingChecks({ checks, copy }: { checks: VariableSpecCheck[]; copy: Ap
             <article className="rule-item rule-item--pass" key={check.id}>
               <div className="rule-item__title-row">
                 <strong>{check.title}</strong>
-                <span className="severity-pill severity-pill--pass">{copy.validation.severity.pass}</span>
+                <Badge variant="success">{copy.validation.severity.pass}</Badge>
               </div>
               <span>{check.detail}</span>
             </article>
@@ -240,20 +250,27 @@ export function SpecValidationPanel({
                 </div>
 
                 <div className="check-queue__items">
-                  {group.checks.map((check) => (
-                    <button
-                      type="button"
-                      className={`check-queue-item check-queue-item--${check.severity}${selectedCheck?.id === check.id ? ' check-queue-item--selected' : ''}`}
-                      aria-pressed={selectedCheck?.id === check.id}
-                      key={check.id}
-                      onClick={() => setSelectedCheckId(check.id)}
-                    >
-                      <span className={`severity-pill severity-pill--${check.severity}`}>
-                        {copy.validation.severity[check.severity]}
-                      </span>
-                      <strong>{check.title}</strong>
-                    </button>
-                  ))}
+                  {group.checks.map((check) => {
+                    // Several rules share one generic title across every variable they flag (`No
+                    // concrete values in names` × 5) — the subject disambiguates rows that would
+                    // otherwise render as identical text in this dense, title-only list.
+                    const subject = describeCheckSubject(check, library);
+                    const label = subject && !check.title.includes(subject) ? `${check.title} — ${subject}` : check.title;
+                    return (
+                      <button
+                        type="button"
+                        className={`check-queue-item check-queue-item--${check.severity}${selectedCheck?.id === check.id ? ' check-queue-item--selected' : ''}`}
+                        aria-pressed={selectedCheck?.id === check.id}
+                        key={check.id}
+                        onClick={() => setSelectedCheckId(check.id)}
+                      >
+                        <Badge variant={SEVERITY_BADGE_VARIANT[check.severity]} className="shrink-0">
+                          {copy.validation.severity[check.severity]}
+                        </Badge>
+                        <strong>{label}</strong>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
             ))}
@@ -267,9 +284,9 @@ export function SpecValidationPanel({
                     <span className="check-detail__eyebrow">{copy.validation.detail.title}</span>
                     <h3>{selectedCheck.title}</h3>
                   </div>
-                  <span className={`severity-pill severity-pill--${selectedCheck.severity}`}>
+                  <Badge variant={SEVERITY_BADGE_VARIANT[selectedCheck.severity]}>
                     {copy.validation.severity[selectedCheck.severity]}
-                  </span>
+                  </Badge>
                 </div>
 
                 <span className="check-detail__section">{selectedCheck.section}</span>

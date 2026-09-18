@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { toast } from 'sonner';
 import type { TokenLibrary } from '../../domain/types';
 import { asNumber, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
@@ -202,8 +203,6 @@ export function PrimitiveValueEditor({
   onGroupsChange: (groups: PrimitiveNumberGroup[]) => void;
   copy: AppCopy;
 }) {
-  const [copied, setCopied] = useState(false);
-
   const output = useMemo(
     () =>
       JSON.stringify(
@@ -251,8 +250,7 @@ export function PrimitiveValueEditor({
 
   async function copyOutput(): Promise<void> {
     await navigator.clipboard.writeText(output);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    toast.success(copy.variables.ramp.copied);
   }
 
   return (
@@ -263,7 +261,7 @@ export function PrimitiveValueEditor({
           <p>{copy.variables.primitives.valuesDescription}</p>
         </div>
         <Button type="button" onClick={copyOutput}>
-          {copied ? copy.variables.ramp.copied : copy.variables.ramp.copyJson}
+          {copy.variables.ramp.copyJson}
         </Button>
       </div>
 

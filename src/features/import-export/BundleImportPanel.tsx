@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { parseFigmaBundleFiles, type FigmaBundleSummary, type ImportedFigmaBundle } from '../../lib/figmaBundle';
@@ -75,17 +76,21 @@ export function BundleSummary({ summary, copy }: { summary: FigmaBundleSummary; 
 
 export function BundleImportPanel({ copy, library, bundle, onLoaded, onUseImported, onKeepCurrent }: BundleImportPanelProps): ReactNode {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
   const current = summaryForLibrary(library, copy);
+
+  // Fires once per successful import: `bundle` is parent state, so this only re-runs when a new
+  // bundle actually lands, not on every render.
+  useEffect(() => {
+    if (bundle) toast.success(copy.create.importReady);
+  }, [bundle, copy.create.importReady]);
 
   async function handleFiles(files: FileList | null): Promise<void> {
     if (!files || files.length === 0) return;
-    setError(null);
     try {
       const imported = await parseFigmaBundleFiles(Array.from(files));
       onLoaded(imported);
     } catch {
-      setError(copy.create.importError);
+      toast.error(copy.create.importError);
     } finally {
       if (inputRef.current) inputRef.current.value = '';
     }
@@ -110,7 +115,6 @@ export function BundleImportPanel({ copy, library, bundle, onLoaded, onUseImport
       <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()}>
         {copy.create.importButton}
       </Button>
-      {error ? <p className="bundle-import__error" role="alert">{error}</p> : null}
       {bundle ? (
         <div className="bundle-import__result">
           <BundleSummary summary={bundle.summary} copy={copy} />
@@ -121,7 +125,6 @@ export function BundleImportPanel({ copy, library, bundle, onLoaded, onUseImport
               {bundle.summary.variableCount === current.variableCount && bundle.summary.primaryColor === current.primaryColor && bundle.summary.fontFamily === current.fontFamily ? copy.bundle.same : copy.bundle.changed}
             </span>
           </div>
-          <p className="bundle-import__ready" role="status">{copy.create.importReady}</p>
           <div className="bundle-import__actions">
             <Button type="button" onClick={() => onUseImported(bundle)}>{copy.create.importReplace}</Button>
             <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={onKeepCurrent}>{copy.create.importKeepCurrent}</Button>

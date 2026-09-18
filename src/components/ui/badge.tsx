@@ -17,6 +17,12 @@ const badgeVariants = cva(
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary underline-offset-4 [a&]:hover:underline",
+        // Status tag colors, not the bolder `destructive` alert style above — matches the real
+        // component spec's Tag/{danger,warning,info,success} tokens (--color-status-*).
+        danger: "bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-fg)] border-[var(--color-status-danger-border)]",
+        warning: "bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-fg)] border-[var(--color-status-warning-border)]",
+        info: "bg-[var(--color-status-info-bg)] text-[var(--color-status-info-fg)] border-[var(--color-status-info-border)]",
+        success: "bg-[var(--color-status-success-bg)] text-[var(--color-status-success-fg)] border-[var(--color-status-success-border)]",
       },
     },
     defaultVariants: {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import type { AppCopy } from '../../i18n';
 import type { TokenLibrary } from '../../domain/types';
 import { brandRoleElementId } from '../../lib/checkLocate';
@@ -307,7 +308,6 @@ export function ColorRampGenerator({
   copy: AppCopy;
   simplified?: boolean;
 }) {
-  const [copied, setCopied] = useState(false);
   /**
    * Editor state, not token state. Which mode the designer is working in and which strategy
    * they picked describe how the values were arrived at, not what they are, so none of it is
@@ -318,7 +318,6 @@ export function ColorRampGenerator({
     () => colors.find((color) => color.id === 'primary')?.base ?? '#381E72'
   );
   const [strategy, setStrategy] = useState<ColorGenerationStrategy>('balanced');
-  const [generatedAt, setGeneratedAt] = useState(0);
   const [simplifiedTouched, setSimplifiedTouched] = useState(false);
   // The full 12-step Light/Dark visualization for all sixteen roles is the single largest
   // thing this page can render — closed by default so a fresh Brand screen is one screen, not
@@ -372,8 +371,7 @@ export function ColorRampGenerator({
     if (!next) return;
     onColorsChange(next);
     onGenerate?.(next);
-    setGeneratedAt(Date.now());
-    window.setTimeout(() => setGeneratedAt(0), 1600);
+    toast.success(copy.variables.ramp.generate.generated);
   }
 
   /**
@@ -452,8 +450,7 @@ export function ColorRampGenerator({
 
   async function copyOutput(): Promise<void> {
     await navigator.clipboard.writeText(output);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    toast.success(copy.variables.ramp.copied);
   }
 
   if (simplified) {
@@ -513,7 +510,7 @@ export function ColorRampGenerator({
         </div>
         <div className="button-grid">
           <Button type="button" onClick={copyOutput}>
-            {copied ? copy.variables.ramp.copied : copy.variables.ramp.copyJson}
+            {copy.variables.ramp.copyJson}
           </Button>
         </div>
       </div>
@@ -558,7 +555,7 @@ export function ColorRampGenerator({
               </fieldset>
 
               <Button type="button" onClick={generateSystem} disabled={seedPreview === null}>
-                {generatedAt ? copy.variables.ramp.generate.generated : copy.variables.ramp.generate.action}
+                {copy.variables.ramp.generate.action}
               </Button>
             </div>
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { downloadJson } from '../../lib/download';
@@ -37,7 +38,6 @@ function PayloadCard({
   copy: AppCopy;
   payload: (typeof PAYLOADS)[number];
 }) {
-  const [copied, setCopied] = useState(false);
   // `<details>` keeps its children mounted whether it is open or not, so rendering the payload
   // text unconditionally put every one of these — the combined payload included — into the DOM
   // on first paint, several megabytes of it. Now that the buttons below are the way out of the
@@ -47,8 +47,7 @@ function PayloadCard({
 
   async function copyPayload(): Promise<void> {
     await navigator.clipboard.writeText(JSON.stringify(payload.build(library), null, 2));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    toast.success(copy.payloads.copied);
   }
 
   return (
@@ -58,7 +57,7 @@ function PayloadCard({
       aside={
         <div className="button-grid button-grid--inline">
           <Button type="button" onClick={() => void copyPayload()}>
-            {copied ? copy.payloads.copied : copy.payloads.copy}
+            {copy.payloads.copy}
           </Button>
           <Button type="button" onClick={() => downloadJson(payload.filename, payload.build(library))}>
             {copy.payloads.download}

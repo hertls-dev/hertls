@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { downloadJson, downloadJsonFiles } from '../../lib/download';
@@ -22,7 +23,6 @@ interface ImportExportPanelProps {
 
 export function ImportExportPanel({ library, copy, errors, warnings, reviews, onReview }: ImportExportPanelProps) {
   const [exporting, setExporting] = useState<'bundle' | 'icons' | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
 
   async function downloadBundle(): Promise<void> {
     await downloadJsonFiles([
@@ -35,51 +35,39 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
 
   async function handleBundleClick(): Promise<void> {
     if (errors > 0 || exporting !== null) return;
-    setExportError(null);
     if (warnings > 0 && !window.confirm(copy.importExport.confirmWarnings.replace('{count}', String(warnings)))) return;
     setExporting('bundle');
     try {
       await downloadBundle();
     } catch {
-      setExportError(copy.importExport.downloadError);
+      toast.error(copy.importExport.downloadError);
     } finally {
       setExporting(null);
     }
   }
 
-
   function handlePortableClick(): void {
-    setExportError(null);
     downloadJson('portable-tokens.json', createPortableDesignTokenExport(library));
   }
 
   async function handleIconsClick(): Promise<void> {
     if (exporting !== null) return;
 
-    setExportError(null);
     setExporting('icons');
     try {
       await downloadJsonFiles([await createIconsExportFile(library)]);
     } catch {
-      setExportError(copy.importExport.downloadError);
+      toast.error(copy.importExport.downloadError);
     } finally {
       setExporting(null);
     }
   }
 
   const tone = errors > 0 ? 'blocked' : warnings > 0 || reviews > 0 ? 'attention' : 'ready';
-  const status = copy.importExport.readiness[tone];
 
   return (
     <SectionCard title={copy.importExport.title} description={copy.importExport.description}>
       <div className={`export-readiness export-readiness--${tone}`}>
-        <div className="export-readiness__message" role="status" aria-live="polite" aria-atomic="true">
-          <span className="export-readiness__dot" aria-hidden="true" />
-          <div>
-            <strong>{status.title}</strong>
-            <span>{status.description}</span>
-          </div>
-        </div>
         <Button type="button" variant="outline" size="sm" className="export-readiness__review" onClick={onReview}>
           {copy.importExport.reviewCheck}
         </Button>
@@ -125,12 +113,6 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
           </article>
         </div>
       </Disclosure>
-
-      {exportError ? (
-        <div className="export-error" role="alert">
-          {exportError}
-        </div>
-      ) : null}
     </SectionCard>
   );
 }

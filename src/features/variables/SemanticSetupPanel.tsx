@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection, VariableModeValue } from '../../domain/types';
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
@@ -766,7 +767,6 @@ export function SemanticSetupPanel({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [aliasMap, setAliasMap] = useState<SemanticAliasMap>(() => deriveAliasMap(library));
-  const [synced, setSynced] = useState(false);
   const dirty = useMemo(
     () => JSON.stringify(aliasMap) !== JSON.stringify(deriveAliasMap(library)),
     [aliasMap, library]
@@ -829,8 +829,7 @@ export function SemanticSetupPanel({
 
   function syncSemantic(): void {
     onLibraryChange(updateSemanticCollection(library, upsertSemanticVariables(library, semanticVariables)));
-    setSynced(true);
-    window.setTimeout(() => setSynced(false), 1600);
+    toast.success(copy.variables.semantic.synced);
   }
 
   return (
@@ -842,7 +841,7 @@ export function SemanticSetupPanel({
           <p>{copy.variables.semantic.description}</p>
         </div>
         <Button type="button" onClick={syncSemantic}>
-          {synced ? copy.variables.semantic.synced : copy.variables.semantic.syncToSemantic}
+          {copy.variables.semantic.syncToSemantic}
         </Button>
       </div>
 

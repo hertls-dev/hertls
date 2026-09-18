@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import { asAlias, findCollection } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
@@ -191,7 +192,6 @@ export function BrandSetupPanel({
 }) {
   const [brands, setBrands] = useState<BrandProfile[]>(() => deriveBrands(library));
   const [overrides, setOverrides] = useState<BrandOverrides>(() => deriveBrandOverrides(library, deriveBrands(library)));
-  const [synced, setSynced] = useState(false);
   const primitiveColorNames = useMemo(() => getPrimitiveColorNames(library), [library]);
   const text = copy.variables.brand;
 
@@ -241,8 +241,7 @@ export function BrandSetupPanel({
   function syncBrand(): void {
     if (blocked) return;
     onLibraryChange(updateBrandCollection(library, createBrandVariables(brands, overrides), brands));
-    setSynced(true);
-    window.setTimeout(() => setSynced(false), 1600);
+    toast.success(text.synced);
   }
 
   return (
@@ -260,7 +259,7 @@ export function BrandSetupPanel({
             </p>
           ) : null}
           <Button type="button" onClick={syncBrand} disabled={blocked}>
-            {synced ? text.synced : text.syncToBrand}
+            {text.syncToBrand}
           </Button>
         </div>
       </div>

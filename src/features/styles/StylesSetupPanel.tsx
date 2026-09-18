@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { applyGlobalFont } from '../../lib/globalFont';
@@ -38,7 +39,6 @@ export function StylesSetupPanel({
 }) {
   const families = useMemo(() => listColorFamilies(library), [library]);
   const [selected, setSelected] = useState<string[]>(() => deriveStyleFamilies(library));
-  const [synced, setSynced] = useState(false);
   // Sorted before comparing: `selected` reflects checkbox click order, which is not the order
   // `deriveStyleFamilies` reconstructs from the library's bindings, so an unsorted compare would
   // still read dirty immediately after a Sync that changed nothing but that order.
@@ -69,8 +69,7 @@ export function StylesSetupPanel({
     onLibraryChange(
       applyGlobalFont(applyGeneratedStyles(library, preview), deriveFontFamily(library))
     );
-    setSynced(true);
-    window.setTimeout(() => setSynced(false), 1600);
+    toast.success(copy.styles.setup.synced);
   }
 
   return (
@@ -90,7 +89,7 @@ export function StylesSetupPanel({
               .replace('{bindings}', String(preview.bindings.length))}
           </span>
           <Button type="button" onClick={syncStyles}>
-            {synced ? copy.styles.setup.synced : copy.styles.setup.sync}
+            {copy.styles.setup.sync}
           </Button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary } from '../../domain/types';
 import { asAlias, asNumber, findVariableValue } from '../../lib/derive';
 import { SEMANTIC_MODES, updateSemanticCollection, upsertSemanticVariables } from './SemanticSetupPanel';
@@ -592,7 +593,6 @@ export function SpacingSetupPanel({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [overrides, setOverrides] = useState<SpacingOverrides>(() => deriveOverrides(library));
-  const [synced, setSynced] = useState(false);
   const dirty = useMemo(
     () => JSON.stringify(overrides) !== JSON.stringify(deriveOverrides(library)),
     [overrides, library]
@@ -624,8 +624,7 @@ export function SpacingSetupPanel({
 
   function syncSpacing(): void {
     onLibraryChange(updateSemanticCollection(library, upsertSemanticVariables(library, spacingVariables)));
-    setSynced(true);
-    window.setTimeout(() => setSynced(false), 1600);
+    toast.success(text.synced);
   }
 
   return (
@@ -637,7 +636,7 @@ export function SpacingSetupPanel({
           <p>{text.description}</p>
         </div>
         <Button type="button" onClick={syncSpacing}>
-          {synced ? text.synced : text.syncToSpacing}
+          {text.syncToSpacing}
         </Button>
       </div>
 

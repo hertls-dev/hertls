@@ -46,6 +46,7 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-2xl: 24px;
+  --radius-full: 9999px;
   --size-control-sm: 32px;
   --size-control-md: 40px;
   --size-control-lg: 48px;
@@ -76,9 +77,34 @@
   --color-status-success-border: #72b171;
   --color-status-warning-bg: #f1ede1;
   --color-status-warning-fg: #64511b;
+  --color-status-warning-border: #b59c57;
   --color-status-danger-bg: #fbe8e3;
   --color-status-danger-fg: #6a2314;
   --color-status-danger-border: #e37e67;
+  --color-status-info-bg: #e2eff8;
+  --color-status-info-fg: #024b71;
+  --color-status-info-border: #57a7dd;
+  /* Chrome type scale: xs/sm/md/lg/xl match the real spec's font-size/xs..xl tokens
+     (extracted via `node scripts/extract-figma-tokens.mjs font-size`). `micro` has no Figma
+     counterpart — the spec's smallest text token is 12px — and exists only for this app's own
+     dense meta text (counts, hints, captions) that predates this scale. Collapses what used to
+     be a dozen-plus one-off pixel values (9–22px) sprinkled across the stylesheet into six. */
+  --font-size-micro: 11px;
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 24px;
+  /* Line-height scale: unlike the sizes above, the real spec's line-height tokens are absolute
+     pixel values paired 1:1 with a specific font-size (e.g. font-size/sm 14 + line-height/sm 20),
+     which doesn't translate to unitless multipliers used loosely across selectors that don't all
+     declare a matching font-size in the same rule. This is a local scale instead, collapsing what
+     used to be eleven near-duplicate ratios (1–1.6) sprinkled across the stylesheet into five. */
+  --leading-none: 1;
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.6;
 }
 :root {
   font-family: var(--font-family-sans);

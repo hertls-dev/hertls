@@ -116,7 +116,13 @@ export const translations = {
       unsynced: '{count} unsynced items',
       exportReady: 'Ready for Figma',
       exportBlockedOne: 'Fix {count} issue before downloading',
-      exportBlocked: 'Fix {count} issues before downloading'
+      exportBlocked: 'Fix {count} issues before downloading',
+      openMessages: 'Open messages',
+      messagesTitle: 'Messages',
+      allClear: 'All clear — no open issues.',
+      moreCount: '+{count} more',
+      openSpecGate: 'Open Spec Gate',
+      unsyncedAction: 'Review unsynced panels'
     },
     disclosure: {
       roles: 'roles',
@@ -520,10 +526,6 @@ export const translations = {
         compact: 'Compact',
         comfortable: 'Comfortable'
       },
-      statusReady: 'Ready for Figma',
-      statusAttention: '{count} items need attention',
-      statusBlocked: 'Fix {count} issue before downloading',
-      checks: ['Colors', 'Typography', 'Variables', 'Styles', 'Bindings', 'Icons'],
       continue: 'Continue to Download'
     },
     payloads: {
@@ -742,7 +744,13 @@ export const translations = {
       unsynced: '{count} 项未同步',
       exportReady: '可以导入 Figma',
       exportBlockedOne: '修复 {count} 个问题后下载',
-      exportBlocked: '修复 {count} 个问题后下载'
+      exportBlocked: '修复 {count} 个问题后下载',
+      openMessages: '打开消息',
+      messagesTitle: '消息',
+      allClear: '一切正常，没有待处理的问题。',
+      moreCount: '还有 {count} 项',
+      openSpecGate: '打开规范检查',
+      unsyncedAction: '查看未同步的面板'
     },
     disclosure: {
       roles: '个角色',
@@ -1142,10 +1150,6 @@ export const translations = {
         compact: '紧凑',
         comfortable: '宽松'
       },
-      statusReady: '可以导入 Figma',
-      statusAttention: '有 {count} 项需要注意',
-      statusBlocked: '修复 {count} 个问题后才能下载',
-      checks: ['颜色', '字体', 'Variables', 'Styles', 'Bindings', '图标'],
       continue: '继续到下载'
     },
     payloads: {

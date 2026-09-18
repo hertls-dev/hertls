@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import { asAlias, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
@@ -972,7 +973,6 @@ export function ComponentSetupPanel({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [targetMap, setTargetMap] = useState<ComponentTargetMap>(() => deriveComponentMap(library));
-  const [synced, setSynced] = useState(false);
   const dirty = useMemo(
     () => JSON.stringify(targetMap) !== JSON.stringify(deriveComponentMap(library)),
     [targetMap, library]
@@ -1036,8 +1036,7 @@ export function ComponentSetupPanel({
 
   function syncComponent(): void {
     onLibraryChange(updateComponentCollection(library, componentVariables));
-    setSynced(true);
-    window.setTimeout(() => setSynced(false), 1600);
+    toast.success(text.synced);
   }
 
   return (
@@ -1049,7 +1048,7 @@ export function ComponentSetupPanel({
           <p>{text.description}</p>
         </div>
         <Button type="button" onClick={syncComponent}>
-          {synced ? text.synced : text.syncToComponent}
+          {text.syncToComponent}
         </Button>
       </div>
 

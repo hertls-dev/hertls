@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
@@ -194,7 +195,6 @@ export function PrimitiveSetupPanel({
   const [groups, setGroups] = useState<PrimitiveNumberGroup[]>(() => derivePrimitiveGroups(library));
   const [fontFamily, setFontFamily] = useState<string>(() => deriveFontFamily(library));
   const [iconLibrary, setIconLibrary] = useState<IconLibrarySelection>(() => deriveIconLibrary(library));
-  const [synced, setSynced] = useState(false);
 
   // A hex that fails to parse produces no ramp at all. Syncing anyway would delete twelve
   // primitives and leave every semantic alias that pointed at them dangling, silently.
@@ -237,8 +237,7 @@ export function PrimitiveSetupPanel({
         iconLibrary
       )
     );
-    setSynced(true);
-    window.setTimeout(() => setSynced(false), 1600);
+    toast.success(copy.variables.primitives.synced);
   }
 
   return (
@@ -256,7 +255,7 @@ export function PrimitiveSetupPanel({
             </p>
           ) : null}
           <Button type="button" onClick={syncPrimitives} disabled={invalidColors.length > 0}>
-            {synced ? copy.variables.primitives.synced : copy.variables.primitives.syncToPrimitives}
+            {copy.variables.primitives.syncToPrimitives}
           </Button>
         </div>
       </div>

@@ -49,59 +49,78 @@ const VARIABLE_NAME_LEAD = /^[a-z][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)+/;
 const STYLE_NAME_LEAD = /^[A-Z][A-Za-z0-9]*(?: [A-Za-z0-9]+)*(?:\/[A-Z0-9][A-Za-z0-9]*(?: [A-Za-z0-9]+)*)+/;
 const COLLECTION_NAME_LEAD = /^(Theme|Scale|Semantic|Brand|Component)\b/;
 
-function matchVariable(text: string, library: TokenLibrary): string | null {
+interface CheckSubjectMatch {
+  lead: string;
+  elementId: string;
+}
+
+function matchVariable(text: string, library: TokenLibrary): CheckSubjectMatch | null {
   const lead = VARIABLE_NAME_LEAD.exec(text)?.[0];
   if (!lead) return null;
 
   // Theme colours are generated and hand-tuned on the brand step now, so that is the more
   // useful landing spot than the read-only variable table further down the page.
   const roleId = rampRoleId(lead);
-  if (roleId) return brandRoleElementId(roleId);
+  if (roleId) return { lead, elementId: brandRoleElementId(roleId) };
 
   for (const collection of library.variables.collections) {
     if (collection.variables.some((variable) => variable.name === lead)) {
-      return variableElementId(collection.name, lead);
+      return { lead, elementId: variableElementId(collection.name, lead) };
     }
   }
   return null;
 }
 
-function matchStyle(text: string, library: TokenLibrary): string | null {
+function matchStyle(text: string, library: TokenLibrary): CheckSubjectMatch | null {
   const lead = STYLE_NAME_LEAD.exec(text)?.[0];
   if (!lead) return null;
 
   for (const [kind, styles] of Object.entries(library.styles) as Array<[string, Array<{ name: string }>]>) {
     if (styles.some((style) => style.name === lead)) {
-      return styleElementId(kind.toUpperCase(), lead);
+      return { lead, elementId: styleElementId(kind.toUpperCase(), lead) };
     }
   }
   return null;
 }
 
-function matchCollection(text: string, library: TokenLibrary): string | null {
+function matchCollection(text: string, library: TokenLibrary): CheckSubjectMatch | null {
   const lead = COLLECTION_NAME_LEAD.exec(text)?.[1];
   if (lead && library.variables.collections.some((collection) => collection.name === lead)) {
-    return collectionElementId(lead);
+    return { lead, elementId: collectionElementId(lead) };
+  }
+  return null;
+}
+
+// Most checks lead their title with the thing they are about (`${variable.name} naming`), but a
+// few reuse one generic title across many variables and only name the offender in the detail
+// sentence (`${variable.name}: confirm the name does not encode...`) — so both are tried, title
+// first since it is the more deliberate, structured field.
+function matchCheckSubject(check: VariableSpecCheck, library: TokenLibrary): CheckSubjectMatch | null {
+  for (const text of [check.title, check.detail]) {
+    const match = matchVariable(text, library) ?? matchStyle(text, library) ?? matchCollection(text, library);
+    if (match) return match;
   }
   return null;
 }
 
 export function resolveLocateTarget(check: VariableSpecCheck, library: TokenLibrary): LocateTarget {
   const fallbackStep: StepId = 'create';
-
-  // Most checks lead their title with the thing they are about (`${variable.name} naming`), but
-  // a few reuse one generic title across many variables and only name the offender in the detail
-  // sentence (`${variable.name}: confirm the name does not encode...`) — so both are tried,
-  // title first since it is the more deliberate, structured field.
-  for (const text of [check.title, check.detail]) {
-    const elementId = matchVariable(text, library) ?? matchStyle(text, library) ?? matchCollection(text, library);
-    if (elementId) return { elementId, fallbackStep };
-  }
-
+  const match = matchCheckSubject(check, library);
   // Nothing in the title or detail named a specific variable, style or collection — a purely
   // structural check like collection order. Landing on the system step, where every collection
   // and style lives, still beats doing nothing.
-  return { elementId: null, fallbackStep };
+  return { elementId: match?.elementId ?? null, fallbackStep };
+}
+
+/**
+ * The thing a check is actually about (`elevation/0`, `Color/Danger/Bg`, ...), for UI that lists
+ * many checks side by side. Several rules share one generic title across every variable they
+ * flag (`No concrete values in names`), so a title-only list renders indistinguishable rows —
+ * this gives callers the one piece of text that tells those rows apart. Returns null for
+ * structural checks that name nothing specific, same as `resolveLocateTarget`'s elementId.
+ */
+export function describeCheckSubject(check: VariableSpecCheck, library: TokenLibrary): string | null {
+  return matchCheckSubject(check, library)?.lead ?? null;
 }
 
 const HIGHLIGHT_CLASS = 'locate-highlight';
