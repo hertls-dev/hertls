@@ -92,3 +92,166 @@
    `<meta name="color-scheme" content="light">`), so every token above resolves to a single value
    rather than branching on a theme class. `@custom-variant dark` above stays inert until that
    changes — some registry components (e.g. sidebar, chart) ship `dark:` classes out of the box. */
+
+/* Per-component tokens from the real Hertls design-system export (Figma Variables + Styles +
+   Component collection), resolved with scripts/extract-figma-tokens.mjs from
+   /Users/pengshz/Desktop/22 — Default density, Light theme. These are literal values rather than
+   aliases to the generic shadcn semantic set above, because several genuinely differ per
+   component (e.g. input's focus border is brand green, but button/tabs use a separate darker
+   focus-ring green) — aliasing them together would silently collapse a real distinction in the
+   source spec. Only button, input (also backs textarea/native-select/select's trigger), checkbox,
+   radio, switch, tabs, select (arrow only), and dropdown (select's popover) are wired here —
+   nothing in the app renders Badge or Dialog yet, so those aren't guessed at. */
+:root {
+  /* button */
+  --btn-radius: 8px;
+  --btn-border-width: 1px;
+  --btn-border-width-focus: 3px;
+  --btn-border-focus: #3d7500;
+  --btn-gap: 4px;
+  --btn-height-sm: 32px;
+  --btn-height-md: 40px;
+  --btn-height-lg: 48px;
+  --btn-padding-x-sm: 8px;
+  --btn-padding-x-md: 16px;
+  --btn-padding-x-lg: 24px;
+  --btn-font-size-sm: 14px;
+  --btn-font-size-md: 16px;
+  --btn-font-size-lg: 20px;
+  --btn-icon-size-sm: 16px;
+  --btn-icon-size-md: 20px;
+  --btn-icon-size-lg: 24px;
+  --btn-bg-disabled: #ecedec;
+  --btn-fg-disabled: #b5b8b4;
+  --btn-border-disabled: #dfe0de;
+  --btn-primary-bg: #9fe870;
+  --btn-primary-fg: #334927;
+  --btn-primary-bg-hover: #85bc64;
+  --btn-primary-bg-pressed: #3d7500;
+  --btn-primary-bg-disabled: #dfe0de;
+  --btn-secondary-bg: #ecedec;
+  --btn-secondary-fg: #010201;
+  --btn-secondary-border: #9ca09a;
+  --btn-danger-bg: #ec5f41;
+  --btn-danger-fg: #280300;
+  --btn-danger-border: #e37e67;
+  --btn-danger-fg-subtle: #6a2314;
+  --btn-text-bg: #fcfcfc;
+  --btn-text-fg: #3d7500;
+  --btn-link-fg: #3d7500;
+
+  /* input — also backs textarea, native-select, and Select's trigger */
+  --input-radius: 8px;
+  --input-border-width: 1px;
+  --input-gap: 4px;
+  --input-height-sm: 32px;
+  --input-height-md: 40px;
+  --input-height-lg: 48px;
+  --input-padding-x-sm: 4px;
+  --input-padding-x-md: 8px;
+  --input-padding-x-lg: 16px;
+  --input-font-size-sm: 14px;
+  --input-font-size-md: 16px;
+  --input-font-size-lg: 20px;
+  --input-icon-size-sm: 16px;
+  --input-icon-size-md: 20px;
+  --input-icon-size-lg: 24px;
+  --input-bg: #fcfcfc;
+  --input-fg: #010201;
+  --input-fg-placeholder: #9ca09a;
+  --input-fg-suffix: #9ca09a;
+  --input-border: #9ca09a;
+  --input-border-focus: #9fe870;
+  --input-border-error: #ec5f41;
+  --input-bg-disabled: #ecedec;
+  --input-fg-disabled: #b5b8b4;
+
+  /* checkbox */
+  --checkbox-size: 16px;
+  --checkbox-radius: 4px;
+  --checkbox-border-width: 1px;
+  --checkbox-gap: 8px;
+  --checkbox-font-size: 16px;
+  --checkbox-bg: #fcfcfc;
+  --checkbox-bg-checked: #9fe870;
+  --checkbox-bg-disabled: #ecedec;
+  --checkbox-border: #9ca09a;
+  --checkbox-border-checked: #9fe870;
+  --checkbox-border-disabled: #dfe0de;
+  --checkbox-mark: #334927;
+  --checkbox-mark-disabled: #b5b8b4;
+  --checkbox-fg: #010201;
+  --checkbox-fg-disabled: #b5b8b4;
+
+  /* radio */
+  --radio-size: 16px;
+  --radio-radius: 9999px;
+  --radio-border-width: 1px;
+  --radio-gap: 8px;
+  --radio-font-size: 16px;
+  --radio-bg: #fcfcfc;
+  --radio-bg-disabled: #ecedec;
+  --radio-border: #9ca09a;
+  --radio-border-checked: #9fe870;
+  --radio-border-disabled: #dfe0de;
+  --radio-dot: #9fe870;
+  --radio-dot-disabled: #b5b8b4;
+  --radio-fg: #010201;
+  --radio-fg-disabled: #b5b8b4;
+
+  /* switch */
+  --switch-radius: 9999px;
+  --switch-inset: 2px;
+  --switch-padding-x: 4px;
+  --switch-font-size: 14px;
+  --switch-bg-off: #848981;
+  --switch-bg-on: #9fe870;
+  --switch-bg-off-disabled: #dfe0de;
+  --switch-bg-on-disabled: #dfe0de;
+  --switch-thumb: #fcfcfc;
+  --switch-fg: #fcfcfc;
+  --switch-track-sm: 32px;
+  --switch-height-sm: 16px;
+  --switch-thumb-sm: 12px;
+  --switch-track-md: 44px;
+  --switch-height-md: 24px;
+  --switch-thumb-md: 20px;
+
+  /* tabs */
+  --tabs-padding-x: 16px;
+  --tabs-padding-y: 8px;
+  --tabs-gap: 8px;
+  --tabs-font-size: 16px;
+  --tabs-indicator-height: 2px;
+  --tabs-bg: #fcfcfc;
+  --tabs-fg: #222521;
+  --tabs-fg-selected: #9fe870;
+  --tabs-fg-disabled: #b5b8b4;
+  --tabs-indicator: #9fe870;
+  --tabs-card-radius: 4px;
+  --tabs-card-border-width: 1px;
+  --tabs-card-bg: #f5f6f5;
+  --tabs-card-bg-selected: #fcfcfc;
+  --tabs-card-border: #b5b8b4;
+  --tabs-card-fg: #222521;
+
+  /* select (Select's trigger reuses --input-*; these are the arrow icon only) */
+  --select-icon-size: 16px;
+  --select-fg-arrow: #222521;
+  --select-fg-arrow-disabled: #b5b8b4;
+
+  /* dropdown — Select's popover content, and reusable for other menu-like popovers */
+  --dropdown-radius: 4px;
+  --dropdown-padding-x: 16px;
+  --dropdown-padding-y: 8px;
+  --dropdown-gap: 8px;
+  --dropdown-font-size: 16px;
+  --dropdown-icon-size: 16px;
+  --dropdown-bg: #fcfcfc;
+  --dropdown-fg: #010201;
+  --dropdown-fg-disabled: #b5b8b4;
+  --dropdown-danger-bg: #fcfcfc;
+  --dropdown-danger-fg: #6a2314;
+  --dropdown-selected-bg: #e7f0e3;
+  --dropdown-selected-fg: #3d7500;
+}

@@ -9,6 +9,7 @@ import { createComponentsExportFile } from '../../lib/figmaComponents';
 import { createIconsExportFile } from '../../lib/figmaIcons';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
+import { Button } from '@/components/ui/button';
 
 interface ImportExportPanelProps {
   library: TokenLibrary;
@@ -79,9 +80,9 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
             <span>{status.description}</span>
           </div>
         </div>
-        <button type="button" className="export-readiness__review" onClick={onReview}>
+        <Button type="button" variant="outline" size="sm" className="export-readiness__review" onClick={onReview}>
           {copy.importExport.reviewCheck}
-        </button>
+        </Button>
         <div className="export-readiness__counts" role="group" aria-label={copy.importExport.beforeExport}>
           <span><strong>{errors}</strong>{copy.validation.summary.errors}</span>
           <span><strong>{warnings}</strong>{copy.validation.summary.warnings}</span>
@@ -96,13 +97,13 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
             <h3>{copy.importExport.actions.figmaDtcg}</h3>
           </div>
           <p>{copy.importExport.actionDescriptions.figmaDtcg}</p>
-          <button type="button" onClick={() => void handleBundleClick()} disabled={errors > 0 || exporting !== null} aria-busy={exporting === 'bundle'}>
+          <Button type="button" onClick={() => void handleBundleClick()} disabled={errors > 0 || exporting !== null} aria-busy={exporting === 'bundle'}>
             {errors > 0
               ? (errors === 1 ? copy.healthBar.exportBlockedOne : copy.healthBar.exportBlocked).replace('{count}', String(errors))
               : exporting === 'bundle'
                 ? copy.importExport.preparing
                 : copy.importExport.actions.figmaDtcg}
-          </button>
+          </Button>
         </article>
 
       </div>
@@ -112,14 +113,14 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
           <article className="export-option">
             <h3>{copy.importExport.actions.portableTokens}</h3>
             <p>{copy.importExport.actionDescriptions.portableTokens}</p>
-            <button type="button" onClick={handlePortableClick}>{copy.importExport.actions.portableTokens}</button>
+            <Button type="button" onClick={handlePortableClick}>{copy.importExport.actions.portableTokens}</Button>
           </article>
           <article className="export-option">
             <h3>{copy.importExport.actions.iconsOnly}</h3>
             <p>{copy.importExport.actionDescriptions.iconsOnly}</p>
-            <button type="button" onClick={() => void handleIconsClick()} disabled={exporting !== null} aria-busy={exporting === 'icons'}>
+            <Button type="button" onClick={() => void handleIconsClick()} disabled={exporting !== null} aria-busy={exporting === 'icons'}>
               {exporting === 'icons' ? copy.importExport.preparing : copy.importExport.actions.iconsOnly}
-            </button>
+            </Button>
             <span className="export-option__hint">{copy.importExport.iconsHint}</span>
           </article>
         </div>

@@ -1,5 +1,6 @@
 import type { AppCopy } from '../i18n';
 import type { StepId } from '../lib/uiState';
+import { Button } from '@/components/ui/button';
 
 interface HealthBarProps {
   copy: AppCopy;
@@ -18,29 +19,37 @@ export function HealthBar({ copy, errors, warnings, unsynced, onJump }: HealthBa
   return (
     <div className="health-bar" role="region" aria-label={copy.healthBar.label}>
       {errors > 0 ? (
-        <button type="button" className="health-bar__pill health-bar__pill--danger" onClick={() => onJump('preview')}>
+        <Button type="button" size="sm" variant="destructive" className="rounded-full" onClick={() => onJump('preview')}>
           {formatCount(errors, copy.healthBar.error, copy.healthBar.errors)}
-        </button>
+        </Button>
       ) : null}
       {warnings > 0 ? (
-        <button type="button" className="health-bar__pill health-bar__pill--warning" onClick={() => onJump('preview')}>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="rounded-full bg-[var(--color-status-warning-bg)] text-[var(--color-status-warning-fg)] hover:bg-[var(--color-status-warning-bg)]"
+          onClick={() => onJump('preview')}
+        >
           {formatCount(warnings, copy.healthBar.warning, copy.healthBar.warnings)}
-        </button>
+        </Button>
       ) : null}
       {unsynced > 0 ? (
-        <button type="button" className="health-bar__pill" onClick={() => onJump('create')}>
+        <Button type="button" size="sm" variant="secondary" className="rounded-full" onClick={() => onJump('create')}>
           {formatCount(unsynced, copy.healthBar.unsyncedOne, copy.healthBar.unsynced)}
-        </button>
+        </Button>
       ) : null}
-      <button
+      <Button
         type="button"
-        className={`health-bar__ready health-bar__ready--${ready ? 'success' : 'danger'}`}
+        size="sm"
+        variant={ready ? 'secondary' : 'destructive'}
+        className={ready ? 'rounded-full bg-[var(--color-status-success-bg)] text-[var(--color-status-success-fg)] hover:bg-[var(--color-status-success-bg)]' : 'rounded-full'}
         onClick={() => onJump(ready ? 'download' : 'preview')}
       >
         {ready
           ? copy.healthBar.exportReady
           : formatCount(errors, copy.healthBar.exportBlockedOne, copy.healthBar.exportBlocked)}
-      </button>
+      </Button>
     </div>
   );
 }

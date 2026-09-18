@@ -16,15 +16,17 @@ function NativeSelect({
         data-slot="native-select"
         data-size={size}
         className={cn(
-          "h-9 w-full min-w-0 appearance-none rounded-md border border-input bg-transparent px-3 py-2 pr-9 text-sm shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed data-[size=sm]:h-8 data-[size=sm]:py-1 dark:bg-input/30 dark:hover:bg-input/50",
-          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-          "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+          // Same --input-* tokens as Input/Textarea (src/index.css) — the source spec doesn't
+          // give Select its own trigger colors, it explicitly reuses Input's.
+          "h-[var(--input-height-md)] w-full min-w-0 appearance-none rounded-[var(--input-radius)] border-[length:var(--input-border-width)] border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--input-padding-x-md)] pr-9 text-[length:var(--input-font-size-md)] text-[var(--input-fg)] shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground placeholder:text-[var(--input-fg-placeholder)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-[var(--input-bg-disabled)] disabled:text-[var(--input-fg-disabled)] data-[size=sm]:h-[var(--input-height-sm)] data-[size=sm]:px-[var(--input-padding-x-sm)]",
+          "focus-visible:border-[var(--input-border-focus)] focus-visible:ring-[3px] focus-visible:ring-[var(--input-border-focus)]/30",
+          "aria-invalid:border-[var(--input-border-error)] aria-invalid:ring-[var(--input-border-error)]/20",
           className
         )}
         {...props}
       />
       <ChevronDownIcon
-        className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted-foreground opacity-50 select-none"
+        className="pointer-events-none absolute top-1/2 right-3.5 size-[var(--select-icon-size)] -translate-y-1/2 text-[var(--select-fg-arrow)] select-none group-has-[select:disabled]/native-select:text-[var(--select-fg-arrow-disabled)]"
         aria-hidden="true"
         data-slot="native-select-icon"
       />

@@ -4,6 +4,7 @@ import type { AppCopy } from '../../i18n';
 import { parseFigmaBundleFiles, type FigmaBundleSummary, type ImportedFigmaBundle } from '../../lib/figmaBundle';
 import { resolveColor } from '../../lib/variableSpecRules';
 import { rgbaToHex } from '../../lib/oklch';
+import { Button } from '@/components/ui/button';
 
 interface BundleImportPanelProps {
   copy: AppCopy;
@@ -106,9 +107,9 @@ export function BundleImportPanel({ copy, library, bundle, onLoaded, onUseImport
         aria-label={copy.create.importButton}
         onChange={(event) => void handleFiles(event.target.files)}
       />
-      <button type="button" className="button-secondary" onClick={() => inputRef.current?.click()}>
+      <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()}>
         {copy.create.importButton}
-      </button>
+      </Button>
       {error ? <p className="bundle-import__error" role="alert">{error}</p> : null}
       {bundle ? (
         <div className="bundle-import__result">
@@ -122,8 +123,8 @@ export function BundleImportPanel({ copy, library, bundle, onLoaded, onUseImport
           </div>
           <p className="bundle-import__ready" role="status">{copy.create.importReady}</p>
           <div className="bundle-import__actions">
-            <button type="button" onClick={() => onUseImported(bundle)}>{copy.create.importReplace}</button>
-            <button type="button" className="text-button" onClick={onKeepCurrent}>{copy.create.importKeepCurrent}</button>
+            <Button type="button" onClick={() => onUseImported(bundle)}>{copy.create.importReplace}</Button>
+            <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={onKeepCurrent}>{copy.create.importKeepCurrent}</Button>
           </div>
         </div>
       ) : null}

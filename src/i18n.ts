@@ -489,8 +489,11 @@ export const translations = {
       iconsHint: 'Icon components are created only if you enable them in the Figma import plugin.',
       advancedExports: 'Advanced exports',
       importTitle: 'How to import into Figma',
+      pluginEyebrow: 'Figma desktop plugin',
+      downloadPlugin: 'Download Hertls Design Import plugin',
       importSteps: [
-        'Install the Hertls Design Import plugin from figma-plugin/manifest.json in Figma desktop.',
+        'Download the plugin below and unzip it.',
+        'In Figma desktop, choose Plugins → Development → Import plugin from manifest, and pick the unzipped manifest.json.',
         'Download this bundle and keep every JSON file together.',
         'Run the plugin, drop all files into the drop zone, then press Import.'
       ],
@@ -1108,8 +1111,11 @@ export const translations = {
       iconsHint: '是否创建图标组件页，由 Figma 导入插件中的开关决定。',
       advancedExports: '高级导出',
       importTitle: '如何导入 Figma',
+      pluginEyebrow: 'Figma 桌面端插件',
+      downloadPlugin: '下载 Hertls Design Import 插件',
       importSteps: [
-        '在 Figma 桌面端通过 figma-plugin/manifest.json 安装 Hertls Design Import 插件。',
+        '下载下方的插件并解压。',
+        '在 Figma 桌面端选择 Plugins → Development → Import plugin from manifest，选中解压后的 manifest.json。',
         '下载 Bundle，并保留所有 JSON 文件。',
         '运行插件，将所有文件拖入上传区，然后点击 Import。'
       ],

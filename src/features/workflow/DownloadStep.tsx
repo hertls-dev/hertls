@@ -3,6 +3,14 @@ import type { AppCopy } from '../../i18n';
 import { ImportExportPanel } from '../import-export/ImportExportPanel';
 import { PayloadPreview } from '../preview/PayloadPreview';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { Button } from '@/components/ui/button';
+
+function downloadFigmaPlugin(): void {
+  const link = document.createElement('a');
+  link.href = '/hertls-figma-plugin.zip';
+  link.download = 'hertls-figma-plugin.zip';
+  link.click();
+}
 
 interface DownloadStepProps {
   library: TokenLibrary;
@@ -33,11 +41,14 @@ export function DownloadStep({ library, copy, errors, warnings, reviews, onRevie
       />
 
       <section className="import-guide" aria-labelledby="import-guide-title">
-        <p className="eyebrow">Figma desktop plugin</p>
+        <p className="eyebrow">{copy.importExport.pluginEyebrow}</p>
         <h2 id="import-guide-title">{copy.importExport.importTitle}</h2>
         <ol>
           {copy.importExport.importSteps.map((step) => <li key={step}>{step}</li>)}
         </ol>
+        <Button type="button" onClick={downloadFigmaPlugin}>
+          {copy.importExport.downloadPlugin}
+        </Button>
       </section>
 
       <Disclosure title={copy.importExport.advancedExports} meta={copy.disclosure.developerPayloads}>
@@ -45,7 +56,7 @@ export function DownloadStep({ library, copy, errors, warnings, reviews, onRevie
       </Disclosure>
 
       <div className="workflow-actions">
-        <button type="button" className="button-secondary" onClick={onBack}>{copy.importExport.back}</button>
+        <Button type="button" variant="secondary" onClick={onBack}>{copy.importExport.back}</Button>
       </div>
     </section>
   );

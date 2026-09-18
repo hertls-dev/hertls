@@ -11,6 +11,7 @@ import {
 } from '../../lib/payloads';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
+import { Button } from '@/components/ui/button';
 import { CodePreview } from './CodePreview';
 
 /**
@@ -56,12 +57,12 @@ function PayloadCard({
       description={text.description}
       aside={
         <div className="button-grid button-grid--inline">
-          <button type="button" onClick={() => void copyPayload()}>
+          <Button type="button" onClick={() => void copyPayload()}>
             {copied ? copy.payloads.copied : copy.payloads.copy}
-          </button>
-          <button type="button" onClick={() => downloadJson(payload.filename, payload.build(library))}>
+          </Button>
+          <Button type="button" onClick={() => downloadJson(payload.filename, payload.build(library))}>
             {copy.payloads.download}
-          </button>
+          </Button>
         </div>
       }
     >

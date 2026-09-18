@@ -11,7 +11,8 @@ function Checkbox({
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer size-4 shrink-0 rounded-[4px] border border-input shadow-xs transition-shadow outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:bg-input/30 dark:aria-invalid:ring-destructive/40 dark:data-[state=checked]:bg-primary",
+        // --checkbox-* tokens from src/index.css.
+        "peer size-[var(--checkbox-size)] shrink-0 rounded-[var(--checkbox-radius)] border-[length:var(--checkbox-border-width)] border-[var(--checkbox-border)] bg-[var(--checkbox-bg)] shadow-xs transition-shadow outline-none focus-visible:border-[var(--checkbox-border-checked)] focus-visible:ring-[3px] focus-visible:ring-[var(--checkbox-border-checked)]/30 disabled:cursor-not-allowed disabled:bg-[var(--checkbox-bg-disabled)] disabled:border-[var(--checkbox-border-disabled)] aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-[var(--checkbox-border-checked)] data-[state=checked]:bg-[var(--checkbox-bg-checked)] data-[state=checked]:text-[var(--checkbox-mark)]",
         className
       )}
       {...props}

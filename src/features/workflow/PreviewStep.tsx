@@ -5,6 +5,7 @@ import { SpecValidationPanel } from '../spec-validation/SpecValidationPanel';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import type { ImportedFigmaBundle } from '../../lib/figmaBundle';
 import { BundleSummary } from '../import-export/BundleImportPanel';
+import { Button } from '@/components/ui/button';
 
 interface PreviewStepProps {
   library: TokenLibrary;
@@ -60,8 +61,8 @@ export function PreviewStep({ library, importedBundle, checks, copy, errors, war
       </Disclosure>
 
       <div className="workflow-actions">
-        <button type="button" className="button-secondary" onClick={onBack}>{copy.importExport.back}</button>
-        <button type="button" onClick={onContinue} disabled={errors > 0}>{copy.preview.continue}</button>
+        <Button type="button" variant="secondary" onClick={onBack}>{copy.importExport.back}</Button>
+        <Button type="button" onClick={onContinue} disabled={errors > 0}>{copy.preview.continue}</Button>
       </div>
     </section>
   );

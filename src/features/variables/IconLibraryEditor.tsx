@@ -3,6 +3,8 @@ import type { DesignVariable, TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { findCollection } from '../../lib/derive';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 /**
  * The icon sets the system ships with, held the way the typeface is: a Scale primitive per chosen
@@ -382,9 +384,18 @@ export function IconLibraryEditor({
                 {choice && set.weights.length > 1 ? (
                   <label className="iconlib-choice-row__weight">
                     <span>{text.weightLabel}</span>
-                    <select value={weight.id} onChange={(event) => onIconLibraryChange([{ set: set.id, weight: event.target.value }])}>
-                      {set.weights.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                    </select>
+                    <Select value={weight.id} onValueChange={(value) => onIconLibraryChange([{ set: set.id, weight: value }])}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {set.weights.map((option) => (
+                          <SelectItem key={option.id} value={option.id}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </label>
                 ) : null}
               </div>
@@ -409,27 +420,31 @@ export function IconLibraryEditor({
             <div key={set.id} className={`iconlib-set${choice ? ' iconlib-set--on' : ''}`}>
               <div className="iconlib-set__head">
                 <label className="iconlib-set__toggle">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={Boolean(choice)}
-                    onChange={(event) => toggle(set.id, event.target.checked)}
+                    onCheckedChange={(checked) => toggle(set.id, checked === true)}
                   />
                   <span>{set.name}</span>
                 </label>
                 {isDefault ? <span className="iconlib-set__badge">{text.defaultBadge}</span> : null}
                 <label className="iconlib-set__weight">
                   <span>{text.weightLabel}</span>
-                  <select
+                  <Select
                     value={weight.id}
                     disabled={!choice || set.weights.length === 1}
-                    onChange={(event) => setWeight(set.id, event.target.value)}
+                    onValueChange={(value) => setWeight(set.id, value)}
                   >
-                    {set.weights.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {set.weights.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </label>
               </div>
 

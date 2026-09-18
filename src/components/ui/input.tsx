@@ -7,9 +7,11 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       type={type}
       data-slot="input"
       className={cn(
-        "h-9 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30",
-        "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
+        // Geometry/color from the real component spec (--input-* in src/index.css); Select's
+        // trigger, Textarea, and NativeSelect share these same tokens per the source design.
+        "h-[var(--input-height-md)] w-full min-w-0 rounded-[var(--input-radius)] border-[length:var(--input-border-width)] border-[var(--input-border)] bg-[var(--input-bg)] px-[var(--input-padding-x-md)] text-[length:var(--input-font-size-md)] text-[var(--input-fg)] shadow-xs transition-[color,box-shadow] outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-[var(--input-fg)] placeholder:text-[var(--input-fg-placeholder)] disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-[var(--input-bg-disabled)] disabled:text-[var(--input-fg-disabled)]",
+        "focus-visible:border-[var(--input-border-focus)] focus-visible:ring-[3px] focus-visible:ring-[var(--input-border-focus)]/30",
+        "aria-invalid:border-[var(--input-border-error)] aria-invalid:ring-[var(--input-border-error)]/20",
         className
       )}
       {...props}

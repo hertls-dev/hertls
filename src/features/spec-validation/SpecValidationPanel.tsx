@@ -3,8 +3,11 @@ import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { locateAndHighlight, resolveLocateTarget } from '../../lib/checkLocate';
 import type { RuleSectionKey, RuleSeverity, VariableSpecCheck } from '../../lib/variableSpecRules';
+import { Tabs as TabsPrimitive } from 'radix-ui';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type CheckFilter = 'attention' | RuleSeverity;
 
@@ -138,20 +141,20 @@ export function SpecValidationPanel({
         <span>{copy.validation.subtitle}</span>
       </div>
 
-      <div className="check-filter-tabs" role="group" aria-label={copy.validation.subtitle}>
-        {summaryTabs.map((tab) => (
-          <button
-            type="button"
-            aria-pressed={activeFilter === tab.id}
-            className={`check-filter-tab check-filter-tab--${tab.tone}${activeFilter === tab.id ? ' check-filter-tab--active' : ''}`}
-            key={tab.id}
-            onClick={() => setActiveFilter(tab.id)}
-          >
-            <span>{tab.label}</span>
-            <strong>{tab.count}</strong>
-          </button>
-        ))}
-      </div>
+      <TabsPrimitive.Root value={activeFilter} onValueChange={(value) => setActiveFilter(value as CheckFilter)}>
+        <TabsPrimitive.List className="check-filter-tabs" aria-label={copy.validation.subtitle}>
+          {summaryTabs.map((tab) => (
+            <TabsPrimitive.Trigger
+              value={tab.id}
+              className={`check-filter-tab check-filter-tab--${tab.tone}${activeFilter === tab.id ? ' check-filter-tab--active' : ''}`}
+              key={tab.id}
+            >
+              <span>{tab.label}</span>
+              <strong>{tab.count}</strong>
+            </TabsPrimitive.Trigger>
+          ))}
+        </TabsPrimitive.List>
+      </TabsPrimitive.Root>
 
       <div className="check-toolbar">
         <label className="check-toolbar__search">
@@ -166,17 +169,22 @@ export function SpecValidationPanel({
 
         <label className="check-toolbar__section">
           <span className="sr-only">{copy.validation.filters.allSections}</span>
-          <select
+          <Select
             value={sectionFilter}
-            onChange={(event) => setSectionFilter(event.target.value as 'all' | RuleSectionKey)}
+            onValueChange={(value) => setSectionFilter(value as 'all' | RuleSectionKey)}
           >
-            <option value="all">{copy.validation.filters.allSections}</option>
-            {sections.map((section) => (
-              <option value={section.key} key={section.key}>
-                {section.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{copy.validation.filters.allSections}</SelectItem>
+              {sections.map((section) => (
+                <SelectItem value={section.key} key={section.key}>
+                  {section.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
 
         <span className="check-toolbar__results" aria-live="polite">
@@ -184,16 +192,17 @@ export function SpecValidationPanel({
         </span>
 
         {hasFilters ? (
-          <button
+          <Button
             type="button"
-            className="check-toolbar__clear"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setQuery('');
               setSectionFilter('all');
             }}
           >
             {copy.validation.filters.clear}
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -201,16 +210,17 @@ export function SpecValidationPanel({
         <div className="check-empty-state">
           <strong role="status" aria-live="polite" aria-atomic="true">{copy.validation.filters.noResults}</strong>
           {hasFilters ? (
-            <button
+            <Button
               type="button"
-              className="check-toolbar__clear"
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setQuery('');
                 setSectionFilter('all');
               }}
             >
               {copy.validation.filters.clear}
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : activeFilter === 'pass' ? (
@@ -281,13 +291,15 @@ export function SpecValidationPanel({
 
                 <div className="check-detail__actions">
                   {selectedCheck.automated ? (
-                    <button
+                    <Button
                       type="button"
-                      className="rule-item__locate"
+                      variant="secondary"
+                      size="sm"
+                      className="justify-self-start"
                       onClick={() => locateAndHighlight(resolveLocateTarget(selectedCheck, library))}
                     >
                       {copy.validation.detail.locate}
-                    </button>
+                    </Button>
                   ) : (
                     <div className="check-detail__manual">
                       <strong>{copy.validation.detail.manual}</strong>

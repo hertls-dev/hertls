@@ -5,6 +5,7 @@ import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { TokenFilterBar } from '../../shared/ui/TokenFilterBar';
 import { TokenSelect } from '../../shared/ui/TokenSelect';
+import { Button } from '@/components/ui/button';
 
 interface ComponentTokenDefinition {
   name: string;
@@ -1047,9 +1048,9 @@ export function ComponentSetupPanel({
           <h3>{text.title}</h3>
           <p>{text.description}</p>
         </div>
-        <button type="button" onClick={syncComponent}>
+        <Button type="button" onClick={syncComponent}>
           {synced ? text.synced : text.syncToComponent}
-        </button>
+        </Button>
       </div>
 
       <Disclosure

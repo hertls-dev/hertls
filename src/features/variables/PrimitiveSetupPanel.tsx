@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { DesignVariable, FigmaVariableScope, TokenLibrary, VariableCollection } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { Button } from '@/components/ui/button';
 import { BASE_RAMP_STEP, generateAlphaRamp, generateColorRamp, pickOnColor } from '../../lib/colorRamp';
 import { deriveSystemColors, type SystemColorInput } from './ColorRampGenerator';
 import { derivePrimitiveGroups, PrimitiveValueEditor, type PrimitiveNumberGroup } from './PrimitiveValueEditor';
@@ -254,9 +255,9 @@ export function PrimitiveSetupPanel({
               {copy.variables.primitives.syncBlocked.replace('{roles}', invalidColors.map((color) => color.name).join(', '))}
             </p>
           ) : null}
-          <button type="button" onClick={syncPrimitives} disabled={invalidColors.length > 0}>
+          <Button type="button" onClick={syncPrimitives} disabled={invalidColors.length > 0}>
             {synced ? copy.variables.primitives.synced : copy.variables.primitives.syncToPrimitives}
-          </button>
+          </Button>
         </div>
       </div>
 

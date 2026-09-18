@@ -5,6 +5,8 @@ import { brandRoleElementId } from '../../lib/checkLocate';
 import { isRgbaColor } from '../../lib/color';
 import { findVariableValue } from '../../lib/derive';
 import { Disclosure } from '../../shared/ui/Disclosure';
+import { Button } from '@/components/ui/button';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   BASE_RAMP_STEP,
   contrastRatio,
@@ -510,26 +512,21 @@ export function ColorRampGenerator({
           <p>{copy.variables.ramp.description}</p>
         </div>
         <div className="button-grid">
-          <button type="button" onClick={copyOutput}>
+          <Button type="button" onClick={copyOutput}>
             {copied ? copy.variables.ramp.copied : copy.variables.ramp.copyJson}
-          </button>
+          </Button>
         </div>
       </div>
 
       <div className="seed-generator" role="group" aria-labelledby="seed-generator-title">
-        <div className="seed-generator__modes">
+        <RadioGroup className="seed-generator__modes" value={mode} onValueChange={(value) => setMode(value as typeof mode)}>
           {(['generated', 'manual'] as const).map((option) => (
             <label key={option} className="seed-generator__mode">
-              <input
-                type="radio"
-                name="color-generation-mode"
-                checked={mode === option}
-                onChange={() => setMode(option)}
-              />
+              <RadioGroupItem value={option} />
               <span>{copy.variables.ramp.generate.modes[option]}</span>
             </label>
           ))}
-        </div>
+        </RadioGroup>
 
         {mode === 'generated' ? (
           <div className="seed-generator__body">
@@ -549,23 +546,20 @@ export function ColorRampGenerator({
 
               <fieldset className="seed-generator__strategy">
                 <legend>{copy.variables.ramp.generate.strategyLabel}</legend>
-                {(['conservative', 'balanced', 'expressive'] as const).map((option) => (
-                  <label key={option}>
-                    <input
-                      type="radio"
-                      name="color-generation-strategy"
-                      checked={strategy === option}
-                      onChange={() => setStrategy(option)}
-                    />
-                    <span>{copy.variables.ramp.generate.strategies[option]}</span>
-                  </label>
-                ))}
+                <RadioGroup value={strategy} onValueChange={(value) => setStrategy(value as ColorGenerationStrategy)}>
+                  {(['conservative', 'balanced', 'expressive'] as const).map((option) => (
+                    <label key={option}>
+                      <RadioGroupItem value={option} />
+                      <span>{copy.variables.ramp.generate.strategies[option]}</span>
+                    </label>
+                  ))}
+                </RadioGroup>
                 <small>{copy.variables.ramp.generate.strategyHint}</small>
               </fieldset>
 
-              <button type="button" onClick={generateSystem} disabled={seedPreview === null}>
+              <Button type="button" onClick={generateSystem} disabled={seedPreview === null}>
                 {generatedAt ? copy.variables.ramp.generate.generated : copy.variables.ramp.generate.action}
-              </button>
+              </Button>
             </div>
 
             <p className="ramp-error" id="seed-generator-error" role="alert">
@@ -637,9 +631,9 @@ export function ColorRampGenerator({
             <label>
               <span>{copy.variables.ramp.baseColor}</span>
               <input value={color.base} onChange={(event) => updateColor(color.id, 'base', event.target.value)} />
-              <button type="button" className="notation-toggle" onClick={() => switchNotation(color)}>
+              <Button type="button" variant="outline" size="xs" className="justify-self-start rounded-full" onClick={() => switchNotation(color)}>
                 {parseOklch(color.base) ? copy.variables.ramp.asHex : copy.variables.ramp.asOklch}
-              </button>
+              </Button>
             </label>
             <div className="semantic-targets" aria-label={copy.variables.ramp.semanticTargets}>
               {color.semanticTargets.map((target) => (

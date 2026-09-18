@@ -1,18 +1,18 @@
 import { useState } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 /**
  * A token picker that does not build its list until someone reaches for it.
  *
  * The role tables offer the same ~150 targets on every row, and there are 708 rows in the
- * component table alone: 104,076 `<option>` nodes, 97% of that panel's DOM and 59% of the whole
- * page's. A `<select>` pays for every option whether or not the list is ever opened, and these
- * lists are reference material — most of them are never touched in a session.
+ * component table alone: 104,076 options on every row, 97% of that panel's DOM and 59% of the
+ * whole page's, if every one were rendered up front. A shadcn `Select` still pays to mount its
+ * popover once opened either way — real Radix `SelectItem`s, not the free-to-parse native
+ * `<option>` — so this keeps the same lazy trick: the item list stays empty until the pointer
+ * arrives or focus lands, deferring that cost exactly as long as the native version did.
  *
- * So the select renders only its current value until the pointer arrives or focus lands, and
- * fills in at that moment. Every route in is covered: hover before a click, focus for the
- * keyboard, touchstart for a finger, and mousedown as the backstop for a click that somehow
- * arrives without hover. React flushes a discrete event synchronously, so the list is in the
- * DOM before the browser opens the picker.
+ * That deferral is a partial win now rather than the full one the native `<select>` had — an open
+ * accepted trade-off for a consistent shadcn/ui component set, not an oversight.
  */
 export function TokenSelect({
   value,
@@ -32,22 +32,26 @@ export function TokenSelect({
   const listed = ready ? options : [];
 
   return (
-    <select
-      value={value}
-      aria-label={ariaLabel}
-      onChange={(event) => onChange(event.target.value)}
-      onPointerEnter={reveal}
-      onFocus={reveal}
-      onMouseDown={reveal}
-      onTouchStart={reveal}
-    >
-      {/* A target the list does not contain is still the current value, and must stay selectable. */}
-      {listed.includes(value) ? null : <option value={value}>{value}</option>}
-      {listed.map((option) => (
-        <option key={option} value={option}>
-          {option}
-        </option>
-      ))}
-    </select>
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        aria-label={ariaLabel}
+        className="w-full"
+        onPointerEnter={reveal}
+        onFocus={reveal}
+        onMouseDown={reveal}
+        onTouchStart={reveal}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {/* A target the list does not contain is still the current value, and must stay selectable. */}
+        {listed.includes(value) ? null : <SelectItem value={value}>{value}</SelectItem>}
+        {listed.map((option) => (
+          <SelectItem key={option} value={option}>
+            {option}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

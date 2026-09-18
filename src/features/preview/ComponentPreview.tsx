@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Tabs as TabsPrimitive } from 'radix-ui';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { rgbaToHex } from '../../lib/color';
@@ -59,27 +60,35 @@ export function ComponentPreview({ library, copy }: { library: TokenLibrary; cop
       <div className="component-preview__toolbar">
         <div className="component-preview__control">
           <span>{copy.preview.themeLabel}</span>
-          <div className="component-preview__density" role="group" aria-label={copy.preview.themeLabel}>
-            {(['Split', 'Light', 'Dark'] as ThemeView[]).map((option) => (
-              <button key={option} type="button" aria-pressed={themeView === option}
-                className={`component-preview__density-option${themeView === option ? ' component-preview__density-option--active' : ''}`}
-                onClick={() => setThemeView(option)}>
-                {copy.preview.theme[option === 'Split' ? 'split' : option === 'Light' ? 'light' : 'dark']}
-              </button>
-            ))}
-          </div>
+          <TabsPrimitive.Root value={themeView} onValueChange={(value) => setThemeView(value as ThemeView)}>
+            <TabsPrimitive.List className="component-preview__density" aria-label={copy.preview.themeLabel}>
+              {(['Split', 'Light', 'Dark'] as ThemeView[]).map((option) => (
+                <TabsPrimitive.Trigger
+                  key={option}
+                  value={option}
+                  className={`component-preview__density-option${themeView === option ? ' component-preview__density-option--active' : ''}`}
+                >
+                  {copy.preview.theme[option === 'Split' ? 'split' : option === 'Light' ? 'light' : 'dark']}
+                </TabsPrimitive.Trigger>
+              ))}
+            </TabsPrimitive.List>
+          </TabsPrimitive.Root>
         </div>
         <div className="component-preview__control">
           <span>{copy.preview.densityLabel}</span>
-          <div className="component-preview__density" role="group" aria-label={copy.preview.densityLabel}>
-            {DENSITIES.map((option) => (
-              <button key={option} type="button" aria-pressed={density === option}
-                className={`component-preview__density-option${density === option ? ' component-preview__density-option--active' : ''}`}
-                onClick={() => setDensity(option)}>
-                {copy.preview.density[option === 'Default' ? 'default' : option === 'Compact' ? 'compact' : 'comfortable']}
-              </button>
-            ))}
-          </div>
+          <TabsPrimitive.Root value={density} onValueChange={(value) => setDensity(value as Density)}>
+            <TabsPrimitive.List className="component-preview__density" aria-label={copy.preview.densityLabel}>
+              {DENSITIES.map((option) => (
+                <TabsPrimitive.Trigger
+                  key={option}
+                  value={option}
+                  className={`component-preview__density-option${density === option ? ' component-preview__density-option--active' : ''}`}
+                >
+                  {copy.preview.density[option === 'Default' ? 'default' : option === 'Compact' ? 'compact' : 'comfortable']}
+                </TabsPrimitive.Trigger>
+              ))}
+            </TabsPrimitive.List>
+          </TabsPrimitive.Root>
         </div>
       </div>
 

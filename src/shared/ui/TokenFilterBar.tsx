@@ -1,3 +1,7 @@
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Toggle } from '@/components/ui/toggle';
+
 interface TokenFilterCopy {
   searchPlaceholder: string;
   category: string;
@@ -70,35 +74,33 @@ export function TokenFilterBar({
 
         <label className="token-filter__category">
           <span>{copy.category}</span>
-          <select value={category} onChange={(event) => onCategoryChange(event.target.value)}>
-            <option value="">{copy.allCategories}</option>
-            {categories.map((item) => (
-              <option key={item} value={item}>
-                {formatCategory(item)}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={category === '' ? '__all__' : category}
+            onValueChange={(value) => onCategoryChange(value === '__all__' ? '' : value)}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{copy.allCategories}</SelectItem>
+              {categories.map((item) => (
+                <SelectItem key={item} value={item}>
+                  {formatCategory(item)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
       </div>
 
       <div className="token-filter__secondary">
         <div className="token-filter__toggles" role="group" aria-label={copy.results}>
-          <label className={`filter-chip${modifiedOnly ? ' filter-chip--active' : ''}`}>
-            <input
-              type="checkbox"
-              checked={modifiedOnly}
-              onChange={(event) => onModifiedOnlyChange(event.target.checked)}
-            />
-            <span>{copy.modifiedOnly}</span>
-          </label>
-          <label className={`filter-chip${issuesOnly ? ' filter-chip--active filter-chip--issue' : ''}`}>
-            <input
-              type="checkbox"
-              checked={issuesOnly}
-              onChange={(event) => onIssuesOnlyChange(event.target.checked)}
-            />
-            <span>{copy.issuesOnly}</span>
-          </label>
+          <Toggle variant="outline" pressed={modifiedOnly} onPressedChange={onModifiedOnlyChange}>
+            {copy.modifiedOnly}
+          </Toggle>
+          <Toggle variant="outline" pressed={issuesOnly} onPressedChange={onIssuesOnlyChange}>
+            {copy.issuesOnly}
+          </Toggle>
         </div>
 
         <div className="token-filter__results">
@@ -106,9 +108,9 @@ export function TokenFilterBar({
             {visibleCount} / {totalCount} {copy.results}
           </span>
           {hasFilters ? (
-            <button type="button" onClick={clearFilters}>
+            <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
               {copy.clear}
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>

@@ -5,6 +5,7 @@ import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { TokenFilterBar } from '../../shared/ui/TokenFilterBar';
 import { TokenSelect } from '../../shared/ui/TokenSelect';
+import { Button } from '@/components/ui/button';
 import {
   findIconSet,
   ICON_FAMILY_ROLE,
@@ -840,9 +841,9 @@ export function SemanticSetupPanel({
           <h3>{copy.variables.semantic.title}</h3>
           <p>{copy.variables.semantic.description}</p>
         </div>
-        <button type="button" onClick={syncSemantic}>
+        <Button type="button" onClick={syncSemantic}>
           {synced ? copy.variables.semantic.synced : copy.variables.semantic.syncToSemantic}
-        </button>
+        </Button>
       </div>
 
       <Disclosure

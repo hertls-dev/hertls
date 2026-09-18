@@ -4,6 +4,8 @@ import type { AppCopy } from '../../i18n';
 import { applyGlobalFont } from '../../lib/globalFont';
 import { applyGeneratedStyles, colorRoleFamily, generateStyles, listColorFamilies } from '../../lib/generatedStyles';
 import { deriveFontFamily } from '../variables/FontFamilyEditor';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 
 /**
  * Which colour-role families publish a paint style is the one judgement in the styles layer,
@@ -87,19 +89,18 @@ export function StylesSetupPanel({
               .replace('{effect}', String(preview.effect.length))
               .replace('{bindings}', String(preview.bindings.length))}
           </span>
-          <button type="button" onClick={syncStyles}>
+          <Button type="button" onClick={syncStyles}>
             {synced ? copy.styles.setup.synced : copy.styles.setup.sync}
-          </button>
+          </Button>
         </div>
       </div>
 
       <div className="family-grid">
         {families.map((entry) => (
           <label key={entry.family} className="family-toggle">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={selected.includes(entry.family)}
-              onChange={() => toggleFamily(entry.family)}
+              onCheckedChange={() => toggleFamily(entry.family)}
             />
             <span>
               <strong>{entry.family}</strong>

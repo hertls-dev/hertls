@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { TokenLibrary } from '../../domain/types';
 import { asNumber, findVariableValue } from '../../lib/derive';
 import type { AppCopy } from '../../i18n';
+import { Button } from '@/components/ui/button';
 
 export const PRIMITIVE_GROUPS = [
   {
@@ -261,9 +262,9 @@ export function PrimitiveValueEditor({
           <h3>{copy.variables.primitives.valuesTitle}</h3>
           <p>{copy.variables.primitives.valuesDescription}</p>
         </div>
-        <button type="button" onClick={copyOutput}>
+        <Button type="button" onClick={copyOutput}>
           {copied ? copy.variables.ramp.copied : copy.variables.ramp.copyJson}
-        </button>
+        </Button>
       </div>
 
       <div className="primitive-group-grid">

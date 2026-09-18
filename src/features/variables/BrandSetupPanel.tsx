@@ -6,6 +6,8 @@ import { Disclosure } from '../../shared/ui/Disclosure';
 import { TokenSelect } from '../../shared/ui/TokenSelect';
 import { BASE_RAMP_STEP } from '../../lib/colorRamp';
 import { SYSTEM_COLOR_ROLES } from './ColorRampGenerator';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 /**
  * A brand is a product, and product names belong to the people shipping the product — so the
@@ -257,9 +259,9 @@ export function BrandSetupPanel({
               {text.syncBlocked}
             </p>
           ) : null}
-          <button type="button" onClick={syncBrand} disabled={blocked}>
+          <Button type="button" onClick={syncBrand} disabled={blocked}>
             {synced ? text.synced : text.syncToBrand}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -277,22 +279,27 @@ export function BrandSetupPanel({
             </label>
             <label>
               <span>{text.productRamp}</span>
-              <select value={brand.ramp} onChange={(event) => updateBrand(brand.id, { ramp: event.target.value })}>
-                {BRAND_RAMP_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
+              <Select value={brand.ramp} onValueChange={(value) => updateBrand(brand.id, { ramp: value })}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BRAND_RAMP_OPTIONS.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </label>
-            <button type="button" onClick={() => removeBrand(brand.id)} disabled={brands.length <= 1}>
+            <Button type="button" onClick={() => removeBrand(brand.id)} disabled={brands.length <= 1}>
               {text.removeProduct}
-            </button>
+            </Button>
           </div>
         ))}
-        <button type="button" onClick={addBrand}>
+        <Button type="button" onClick={addBrand}>
           {text.addProduct}
-        </button>
+        </Button>
       </div>
 
       <Disclosure title={copy.disclosure.roleTable} meta={`${BRAND_DEFINITIONS.length} ${copy.disclosure.roles}`}>

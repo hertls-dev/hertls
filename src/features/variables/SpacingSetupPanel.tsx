@@ -5,6 +5,7 @@ import { SEMANTIC_MODES, updateSemanticCollection, upsertSemanticVariables } fro
 import type { AppCopy } from '../../i18n';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { TokenSelect } from '../../shared/ui/TokenSelect';
+import { Button } from '@/components/ui/button';
 
 type DensityMode = 'default' | 'compact' | 'comfortable';
 
@@ -635,9 +636,9 @@ export function SpacingSetupPanel({
           <h3>{text.title}</h3>
           <p>{text.description}</p>
         </div>
-        <button type="button" onClick={syncSpacing}>
+        <Button type="button" onClick={syncSpacing}>
           {synced ? text.synced : text.syncToSpacing}
-        </button>
+        </Button>
       </div>
 
       <Disclosure

@@ -8,6 +8,7 @@ import { IconLibraryEditor, type IconLibrarySelection } from '../variables/IconL
 import { BundleImportPanel } from '../import-export/BundleImportPanel';
 import type { ImportedFigmaBundle } from '../../lib/figmaBundle';
 import type { TokenLibrary } from '../../domain/types';
+import { Button } from '@/components/ui/button';
 
 interface CreateStepProps {
   colors: SystemColorInput[];
@@ -52,7 +53,7 @@ export function CreateStep({
         <p className="eyebrow">{copy.create.eyebrow}</p>
         <h1 id="create-title">{copy.create.title}</h1>
         <p>{copy.create.description}</p>
-        <button type="button" className="text-button" onClick={onReset}>{copy.overview.reset}</button>
+        <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={onReset}>{copy.overview.reset}</Button>
       </header>
 
       <div className="create-grid">
@@ -100,7 +101,7 @@ export function CreateStep({
 
       <div className="workflow-actions">
         <span className="workflow-actions__status">{copy.overview.status.customized}</span>
-        <button type="button" onClick={onContinue}>{copy.create.continue}</button>
+        <Button type="button" onClick={onContinue}>{copy.create.continue}</Button>
       </div>
     </section>
   );
