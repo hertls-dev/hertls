@@ -12,3 +12,7 @@ public/icons/
 # stack of working cards, so it never goes near the repository.
 server/.dev.vars
 server/.wrangler/
+
+# Minted cards. The CSV a batch produces is the only place those codes exist in the clear —
+# the server keeps a hash and nothing else — so it belongs in a password manager, never here.
+server/batches/
