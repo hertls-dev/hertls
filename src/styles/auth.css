@@ -590,12 +590,35 @@
 
 .minted-list li {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--space-4);
-  padding-block: var(--space-1);
+  padding-block: var(--space-2);
   border-block-end: 1px solid var(--color-border-subtle);
   font-size: var(--font-size-sm);
+}
+
+.minted-list__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.card-qr {
+  display: inline-block;
+  flex: none;
+}
+
+.card-qr svg {
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+.card-qr--pending {
+  border: 1px dashed var(--color-border-subtle);
+  border-radius: var(--radius-xs);
 }
 
 .minted-list code {
@@ -621,6 +644,101 @@
 
   .minted-list li {
     flex-direction: column;
+    gap: var(--space-1);
+  }
+}
+
+.account-block__actions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.batch-list {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.batch-list li {
+  display: grid;
+  grid-template-columns: 6rem 11rem 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block-end: var(--space-2);
+  border-block-end: 1px solid var(--color-border-subtle);
+  font-size: var(--font-size-sm);
+}
+
+.batch-list__plan {
+  font-weight: 600;
+}
+
+.batch-list__meta {
+  color: var(--color-content-secondary);
+}
+
+.batch-list__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-list__bar {
+  grid-column: 1 / -1;
+  block-size: 0.25rem;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-3);
+  overflow: hidden;
+}
+
+.batch-list__bar i {
+  display: block;
+  block-size: 100%;
+  background: var(--color-primary-9);
+}
+
+/* The sheet that goes to the printer: cards and their QR codes, nothing else on the page. */
+@media print {
+  .site-header,
+  .expiry-banner,
+  .account-page__header,
+  .admin-form,
+  .batch-list,
+  .account-block__actions,
+  .auth-field__warning,
+  .account-block:has(.admin-lookup) {
+    display: none !important;
+  }
+
+  .account-page,
+  .account-block {
+    padding: 0;
+    border: 0;
+    max-inline-size: none;
+  }
+
+  .minted-list {
+    max-block-size: none;
+    overflow: visible;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-4);
+  }
+
+  .minted-list li {
+    break-inside: avoid;
+  }
+
+  .minted-list a {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .batch-list li {
+    grid-template-columns: 1fr;
     gap: var(--space-1);
   }
 }

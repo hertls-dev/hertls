@@ -57,7 +57,24 @@ function parseCsv(text: string): MintedCard[] {
   });
 }
 
+export interface BatchSummary {
+  id: string;
+  plan: Plan;
+  quantity: number;
+  channel: string | null;
+  note: string | null;
+  created_at: string;
+  minted: number;
+  redeemed: number;
+  revoked: number;
+}
+
 export const adminClient = {
+  async batches(): Promise<BatchSummary[]> {
+    const { batches } = (await (await call('/batches')).json()) as { batches: BatchSummary[] };
+    return batches;
+  },
+
   /**
    * Returns the CSV twice over: as text to hand the browser, and parsed, because a batch of one —
    * a card for yourself — is read off the screen rather than opened in a spreadsheet.

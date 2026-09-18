@@ -33,6 +33,8 @@ three.
 | `POST` | `/auth/login` | `loginRequest` → `AuthSnapshot` | |
 | `POST` | `/auth/refresh` | — → tokens | Rotates; the old refresh token dies on use. |
 | `POST` | `/auth/logout` | `{ all?: boolean }` → `204` | |
+| `POST` | `/auth/forgot` | `forgotRequest` → `204` | Always 204. See below. |
+| `POST` | `/auth/reset` | `resetRequest` → `204` | Single use; revokes every session. |
 | `GET` | `/auth/username-available` | `?username=` → `{ available: boolean }` | Boolean only. |
 | `GET` | `/me` | — → `AuthSnapshot` | |
 | `POST` | `/auth/password` | `changePasswordRequest` → `AuthSnapshot` | Revokes every other session. |
@@ -43,6 +45,7 @@ three.
 | `DELETE` | `/me/sessions` | — → `AuthSnapshot` | All but the current one. |
 | `POST` | `/export/bundle` | `exportRequest` → `application/zip` | The only paid action. |
 | `POST` | `/admin/batches` | `mintRequest` → `text/csv` | Mints a batch. The CSV is the only copy. |
+| `GET` | `/admin/batches` | — → `{ batches }` | Redeemed counts are computed, not stored. |
 | `GET` | `/admin/codes/:code` | — → status | Masked code in the reply. |
 | `POST` | `/admin/codes/:code/revoke` | — → `{ revoked }` | Stops redemption; keeps entitlements. |
 | `POST` | `/admin/accounts/:username/role` | `roleRequest` → `{ username, role }` | **Bearer token only.** |
@@ -92,6 +95,22 @@ COMMIT
 `free_exports_used = 2` and all three are allowed.
 
 ---
+
+## Password reset
+
+`POST /auth/forgot` answers `204` every time: account found or not, email on file or not, mail
+provider up or down. Anything else turns it into a way of asking whether an account exists, which
+the sign-in form is already careful not to answer.
+
+Tokens are stored hashed, expire in an hour, and are single use. Asking for a new one invalidates
+the ones before it, so a string of requests does not leave a trail of live links. Spending one
+signs **every** session out — whoever was holding one is not necessarily the person who just
+proved they can read the mailbox.
+
+Mail goes through Resend (`RESEND_API_KEY`, `MAIL_FROM`). With no key configured nothing is sent
+and the endpoint still answers `204`, so a deployment without mail is one where reset links
+silently never arrive. The warning in the Worker log is the only way to notice — check for it
+after deploying.
 
 ## Entitlement rules
 

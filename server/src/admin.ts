@@ -103,6 +103,28 @@ export async function mint(request: Request, env: AdminEnv): Promise<Response> {
   });
 }
 
+/**
+ * Every batch, with how much of it has been redeemed.
+ *
+ * The count is computed rather than kept on the batch, because a stored counter and a set of
+ * cards are two things that can disagree, and the cards are the ones that decide.
+ */
+export async function batches(request: Request, env: AdminEnv): Promise<Response> {
+  await requireAdmin(request, env);
+  const rows = await env.DB.prepare(
+    `SELECT b.id, b.plan, b.quantity, b.channel, b.note, b.created_at,
+            count(c.id) AS minted,
+            sum(CASE WHEN c.used_count > 0 THEN 1 ELSE 0 END) AS redeemed,
+            sum(CASE WHEN c.status = 'revoked' THEN 1 ELSE 0 END) AS revoked
+       FROM code_batches b
+       LEFT JOIN codes c ON c.batch_id = b.id
+      GROUP BY b.id
+      ORDER BY b.created_at DESC
+      LIMIT 100`
+  ).all();
+  return json({ batches: rows.results });
+}
+
 /** What became of one card. Takes the code itself, because that is what a customer can tell you. */
 export async function lookup(request: Request, env: AdminEnv, rawCode: string): Promise<Response> {
   await requireAdmin(request, env);

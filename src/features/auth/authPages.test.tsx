@@ -44,12 +44,12 @@ describe('activation', () => {
 
 describe('sign in', () => {
   it('says what registering is worth only when the export gate sent the person here', () => {
-    expect(paint(<LoginPage copy={en} />, '/login?from=export')).toContain(en.auth.login.exportNotice);
-    expect(paint(<LoginPage copy={en} />, '/login')).not.toContain(en.auth.login.exportNotice);
+    expect(paint(<LoginPage copy={en} language="en" />, '/login?from=export')).toContain(en.auth.login.exportNotice);
+    expect(paint(<LoginPage copy={en} language="en" />, '/login')).not.toContain(en.auth.login.exportNotice);
   });
 
   it('shows activation beside registration rather than below it', () => {
-    const html = paint(<LoginPage copy={en} />, '/login');
+    const html = paint(<LoginPage copy={en} language="en" />, '/login');
     expect(html).toContain(en.auth.login.noAccount);
     expect(html).toContain(en.auth.login.haveCode);
   });

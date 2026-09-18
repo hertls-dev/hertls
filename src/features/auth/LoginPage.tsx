@@ -7,12 +7,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { AuthLayout } from './AuthLayout';
 import { describeAuthError, safeNext } from './messages';
 import { useAuth } from '../../lib/auth/AuthProvider';
-import type { AppCopy } from '../../i18n';
+import type { AppCopy, Language } from '../../i18n';
 
-export function LoginPage({ copy }: { copy: AppCopy }) {
+export function LoginPage({ copy, language }: { copy: AppCopy; language: Language }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { snapshot, login, register } = useAuth();
+  const { snapshot, login, register, requestPasswordReset } = useAuth();
 
   const next = safeNext(params.get('next'));
   const fromExport = params.get('from') === 'export';
@@ -71,7 +71,16 @@ export function LoginPage({ copy }: { copy: AppCopy }) {
           <div className="auth-field__row">
             <Label htmlFor="login-password">{copy.auth.login.password}</Label>
             {registering ? null : (
-              <button type="button" className="auth-link" onClick={() => setNotice(copy.auth.login.forgotSent)}>
+              <button
+                type="button"
+                className="auth-link"
+                onClick={() => {
+                  // The same words whatever comes back, because the reply is the same whatever
+                  // happened — that is the point of the endpoint, and the UI must not undo it.
+                  void requestPasswordReset({ identifier, language }).catch(() => {});
+                  setNotice(copy.auth.login.forgotSent);
+                }}
+              >
                 {copy.auth.login.forgot}
               </button>
             )}

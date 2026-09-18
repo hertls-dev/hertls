@@ -84,6 +84,8 @@ export type AuthFailure =
   | 'weakPassword'
   /** The posted token library is not one. */
   | 'malformedLibrary'
+  /** The reset link is spent, expired or unknown — deliberately one code for all three. */
+  | 'resetInvalid'
   | 'rateLimited';
 
 export class AuthError extends Error {

@@ -126,6 +126,17 @@ export const mintRequest = z.object({
   redeemableUntil: z.string().datetime().optional()
 });
 
+export const forgotRequest = z.object({
+  /** A username or an email; the reply is the same either way, and says nothing about either. */
+  identifier: z.string().min(1).max(254),
+  language: z.enum(['en', 'zh'])
+});
+
+export const resetRequest = z.object({
+  token: z.string().min(16).max(200),
+  password: passwordSchema
+});
+
 /** Promoting or demoting an operator. Only ever reached with the bearer token — see `AdminEnv`. */
 export const roleRequest = z.object({ role: z.enum(['user', 'admin']) });
 
@@ -146,6 +157,8 @@ export const ERROR_STATUS = {
   emailTaken: 409,
   weakPassword: 422,
   malformedLibrary: 422,
+  /** The reset link was already used, has expired, or never existed. One answer for all three. */
+  resetInvalid: 410,
   /** Also the status for an export refused for want of quota: the fix is payment, not retry. */
   rateLimited: 429
 } as const;
@@ -165,6 +178,7 @@ export const RATE_LIMITS = {
   'POST /codes/redeem': 5,
   'POST /auth/redeem-register': 5,
   'POST /auth/login': 10,
+  'POST /auth/forgot': 5,
   'POST /auth/password': 5,
   'POST /auth/email': 5,
   'GET /auth/username-available': 30

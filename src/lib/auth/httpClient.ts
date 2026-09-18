@@ -84,6 +84,14 @@ export const httpAuthClient: AuthClient = {
     await call('/auth/logout', { method: 'POST' });
   },
 
+  async requestPasswordReset(input) {
+    await call('/auth/forgot', body(input));
+  },
+
+  async completePasswordReset(input) {
+    await call('/auth/reset', body(input));
+  },
+
   async deleteAccount() {
     await call('/me', { method: 'DELETE' });
   },

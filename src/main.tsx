@@ -10,6 +10,7 @@ import { ActivatePage } from './features/auth/ActivatePage';
 import { LoginPage } from './features/auth/LoginPage';
 import { AccountPage } from './features/auth/AccountPage';
 import { AdminPage } from './features/admin/AdminPage';
+import { ResetPage } from './features/auth/ResetPage';
 import './index.css';
 
 /**
@@ -23,7 +24,8 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<App />} />
       <Route path="/activate" element={<ActivatePage copy={copy} language={language} />} />
-      <Route path="/login" element={<LoginPage copy={copy} />} />
+      <Route path="/login" element={<LoginPage copy={copy} language={language} />} />
+      <Route path="/reset" element={<ResetPage copy={copy} />} />
       <Route path="/account" element={<AccountPage copy={copy} language={language} />} />
       <Route path="/admin" element={<AdminPage copy={copy} language={language} />} />
       <Route path="*" element={<App />} />

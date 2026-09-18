@@ -80,6 +80,14 @@ export const translations = {
         registerSubmit: 'Create account',
         registerSwitch: 'Already have an account? Sign in'
       },
+      reset: {
+        title: 'Set a new password',
+        description: 'Choose a new password for your account.',
+        submit: 'Save and sign in',
+        done: 'Password changed. Sign in with the new one.',
+        signsOut: 'Every signed-in device will be signed out.',
+        backToLogin: 'Back to sign in'
+      },
       account: {
         title: 'Account',
         freeTitle: 'Free plan',
@@ -166,6 +174,11 @@ export const translations = {
         createdAt: 'Minted',
         unused: 'Unused',
         notFound: 'No card with that code.',
+        batchesTitle: 'Batches',
+        batchesEmpty: 'No batches yet.',
+        batchProgress: '{redeemed} of {minted} redeemed',
+        batchRevoked: '{n} revoked',
+        print: 'Print sheet',
         mockNotice: 'The app is running against the in-browser stand-in, which has no card database. Start the account server and run with VITE_AUTH=live.'
       },
       gate: {
@@ -196,6 +209,7 @@ export const translations = {
         emailTaken: 'That email is already in use on another account.',
         weakPassword: 'Use at least 8 characters.',
         malformedLibrary: 'That token library could not be read. Reload the page and try again.',
+        resetInvalid: 'That reset link has already been used or has expired. Ask for a new one.',
         network: 'Could not reach the server. Check your connection and try again.'
       }
     },
@@ -902,6 +916,14 @@ export const translations = {
         registerSubmit: '创建账号',
         registerSwitch: '已有账号？登录'
       },
+      reset: {
+        title: '设置新密码',
+        description: '为你的账号设置一个新密码。',
+        submit: '保存并登录',
+        done: '密码已修改，请用新密码登录。',
+        signsOut: '所有已登录的设备都会被退出。',
+        backToLogin: '返回登录'
+      },
       account: {
         title: '账号',
         freeTitle: '免费版',
@@ -988,6 +1010,11 @@ export const translations = {
         createdAt: '生成时间',
         unused: '未使用',
         notFound: '没有这个码对应的卡。',
+        batchesTitle: '批次',
+        batchesEmpty: '还没有任何批次。',
+        batchProgress: '已核销 {redeemed} / {minted}',
+        batchRevoked: '{n} 张已吊销',
+        print: '打印卡面',
         mockNotice: '当前跑的是浏览器内的模拟服务端，没有卡片数据库。请启动账号服务，并用 VITE_AUTH=live 运行。'
       },
       gate: {
@@ -1018,6 +1045,7 @@ export const translations = {
         emailTaken: '这个邮箱已经绑定在另一个账号上。',
         weakPassword: '请至少使用 8 位字符。',
         malformedLibrary: '这份 Token 库无法读取，请刷新页面后重试。',
+        resetInvalid: '这个重置链接已经用过或已过期，请重新申请一次。',
         network: '无法连接服务器，请检查网络后重试。'
       }
     },

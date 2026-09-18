@@ -2,6 +2,8 @@ import {
   changeEmailRequest,
   changePasswordRequest,
   exportRequest,
+  forgotRequest,
+  resetRequest,
   loginRequest,
   redeemRequest,
   registerRequest,
@@ -19,7 +21,8 @@ import { createComponentsExportFile } from '../../src/lib/figmaComponents';
 import { createIconsExportFile, type LoadIconArtwork } from '../../src/lib/figmaIcons';
 import { buildZip, jsonEntries } from '../../src/lib/zip';
 import { hashCode, hashPassword, hashToken, randomToken, verifyPassword } from './crypto';
-import { lookup, mint, revoke, setRole, type AdminEnv } from './admin';
+import { batches, lookup, mint, revoke, setRole, type AdminEnv } from './admin';
+import { sendPasswordReset, type MailEnv } from './mail';
 import { ApiError, clearedCookie, clientAddress, failure, json, readCookie, sessionCookie } from './http';
 import {
   clearFailures,
@@ -245,7 +248,61 @@ async function exportBundle(env: Env, request: Request): Promise<Response> {
   });
 }
 
-async function route(request: Request, env: AdminEnv): Promise<Response> {
+/**
+ * Asking for a reset link.
+ *
+ * The reply is the same whatever happened: account found or not, email on file or not, provider
+ * up or down. Anything else turns this endpoint into a way of asking whether an account exists,
+ * which is the question the sign-in form is already careful not to answer.
+ */
+async function requestReset(env: MailEnv, request: Request): Promise<Response> {
+  const address = clientAddress(request);
+  await guardRate(env, 'POST /auth/forgot', address);
+  const body = forgotRequest.parse(await request.json());
+  const row = await findByIdentifier(env, body.identifier);
+
+  if (row?.email) {
+    // Earlier links die when a new one is asked for, so a string of requests does not leave a
+    // trail of live keys behind.
+    await env.DB.prepare("UPDATE password_resets SET used_at = ? WHERE account_id = ? AND used_at IS NULL")
+      .bind(iso(), row.id)
+      .run();
+    const token = randomToken();
+    await env.DB.prepare(
+      'INSERT INTO password_resets (id, account_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)'
+    )
+      .bind(crypto.randomUUID(), row.id, await hashToken(token), new Date(Date.now() + 3_600_000).toISOString(), iso())
+      .run();
+    const link = new URL(`/reset?token=${encodeURIComponent(token)}`, env.ASSET_ORIGIN ?? request.url).toString();
+    await sendPasswordReset(env, row.email, link, body.language);
+  }
+
+  await recordFailure(env, 'POST /auth/forgot', address);
+  return new Response(null, { status: 204 });
+}
+
+/** Spending a reset link. Single use, and it signs every device out — see the password change. */
+async function completeReset(env: Env, request: Request): Promise<Response> {
+  const body = resetRequest.parse(await request.json());
+  const row = await env.DB.prepare(
+    'SELECT id, account_id FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?'
+  )
+    .bind(await hashToken(body.token), iso())
+    .first<{ id: string; account_id: string }>();
+  if (!row) throw new ApiError('resetInvalid');
+
+  await env.DB.batch([
+    env.DB.prepare('UPDATE password_resets SET used_at = ? WHERE id = ?').bind(iso(), row.id),
+    env.DB.prepare('UPDATE accounts SET password_hash = ? WHERE id = ?').bind(await hashPassword(body.password), row.account_id),
+    // Whoever was signed in before is not necessarily the person resetting the password. Every
+    // session goes, including the attacker's if that is who was holding one.
+    env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE account_id = ?').bind(iso(), row.account_id)
+  ]);
+
+  return new Response(null, { status: 204, headers: { 'set-cookie': clearedCookie() } });
+}
+
+async function route(request: Request, env: AdminEnv & MailEnv): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
@@ -294,6 +351,9 @@ async function route(request: Request, env: AdminEnv): Promise<Response> {
     const session = await openSession(env, request, row.id, body.remember);
     return json(await snapshotFor(env, row, session.id), { headers: { 'set-cookie': sessionCookie(session.token, session.maxAge) } });
   }
+
+  if (method === 'POST' && path === '/api/auth/forgot') return requestReset(env, request);
+  if (method === 'POST' && path === '/api/auth/reset') return completeReset(env, request);
 
   if (method === 'POST' && path === '/api/auth/logout') {
     const token = readCookie(request, 'hertls_session');
@@ -376,6 +436,7 @@ async function route(request: Request, env: AdminEnv): Promise<Response> {
 
   // The operator's surface. Bearer token, and absent entirely when no token is configured.
   if (method === 'POST' && path === '/api/admin/batches') return mint(request, env);
+  if (method === 'GET' && path === '/api/admin/batches') return batches(request, env);
   if (method === 'GET' && path.startsWith('/api/admin/codes/')) return lookup(request, env, path.slice('/api/admin/codes/'.length));
   if (method === 'POST' && /^\/api\/admin\/codes\/[^/]+\/revoke$/.test(path)) {
     return revoke(request, env, path.split('/')[4]);
@@ -388,7 +449,7 @@ async function route(request: Request, env: AdminEnv): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: AdminEnv): Promise<Response> {
+  async fetch(request: Request, env: AdminEnv & MailEnv): Promise<Response> {
     try {
       return await route(request, env);
     } catch (error) {

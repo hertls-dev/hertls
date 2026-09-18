@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '../../lib/auth/AuthProvider';
-import { adminClient, type CardStatus } from '../../lib/auth/adminClient';
+import { adminClient, type BatchSummary, type CardStatus } from '../../lib/auth/adminClient';
+import { CardQr } from './CardQr';
 import type { MintedCard } from '../../lib/auth/cards';
 import type { Plan } from '../../lib/auth/types';
 import { describeAuthError } from '../auth/messages';
@@ -35,10 +36,12 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
   const [minting, setMinting] = useState(false);
   const [batch, setBatch] = useState<{ id: string; csv: string; cards: MintedCard[] } | null>(null);
 
+  const [batches, setBatches] = useState<BatchSummary[] | null>(null);
   const [query, setQuery] = useState('');
   const [card, setCard] = useState<CardStatus | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const usingStandIn = import.meta.env.DEV && import.meta.env.VITE_AUTH !== 'live';
 
   /**
    * The page is for one person, so the guard is the routing rather than a feature flag: anyone
@@ -51,9 +54,16 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
     else if (snapshot.account.role !== 'admin') navigate('/account', { replace: true });
   }, [loading, snapshot, navigate]);
 
+  // Loaded once the page is known to be reachable, and again after a mint, so the list never
+  // shows a batch count that the operator just changed.
+  useEffect(() => {
+    if (snapshot?.account.role !== 'admin' || usingStandIn) return;
+    adminClient.batches().then(setBatches).catch(() => setBatches([]));
+  }, [snapshot, usingStandIn, batch]);
+
   if (!snapshot || snapshot.account.role !== 'admin') return null;
 
-  const usingStandIn = import.meta.env.DEV && import.meta.env.VITE_AUTH !== 'live';
+
 
   async function submitMint(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -192,13 +202,18 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
         <section className="account-block" aria-labelledby="batch-title">
           <div className="account-block__head">
             <h2 id="batch-title">{batch.id}</h2>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => downloadBlob(`${batch.id}.csv`, new Blob([batch.csv], { type: 'text/csv' }))}
-            >
-              {copy.auth.admin.download}
-            </Button>
+            <span className="account-block__actions">
+              <Button variant="secondary" size="sm" onClick={() => window.print()}>
+                {copy.auth.admin.print}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => downloadBlob(`${batch.id}.csv`, new Blob([batch.csv], { type: 'text/csv' }))}
+              >
+                {copy.auth.admin.download}
+              </Button>
+            </span>
           </div>
           {/* Shown once, on the only screen that will ever have them. A batch of one — a card for
               yourself — is read from here rather than out of a spreadsheet. */}
@@ -206,13 +221,46 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
           <ul className="minted-list">
             {batch.cards.map((minted) => (
               <li key={minted.code}>
-                <code>{minted.display}</code>
-                <a href={minted.url}>{minted.url}</a>
+                {/* What actually goes on the card: scanning it opens the activation page with the
+                    code filled in, which is where most failed activations are lost. */}
+                <CardQr url={minted.url} size={72} />
+                <span className="minted-list__text">
+                  <code>{minted.display}</code>
+                  <a href={minted.url}>{minted.url}</a>
+                </span>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
+
+      <section className="account-block" aria-labelledby="batches-title">
+        <h2 id="batches-title">{copy.auth.admin.batchesTitle}</h2>
+        {batches === null ? null : batches.length === 0 ? (
+          <p className="account-block__empty">{copy.auth.admin.batchesEmpty}</p>
+        ) : (
+          <ul className="batch-list">
+            {batches.map((entry) => (
+              <li key={entry.id}>
+                <span className="batch-list__plan">{copy.auth.plan[entry.plan]}</span>
+                <span className="batch-list__meta">{formatMoment(entry.created_at, language)}</span>
+                <span className="batch-list__meta">{[entry.channel, entry.note].filter(Boolean).join(' · ')}</span>
+                <span className="batch-list__count">
+                  {copy.auth.admin.batchProgress
+                    .replace('{redeemed}', String(entry.redeemed))
+                    .replace('{minted}', String(entry.minted))}
+                  {entry.revoked > 0 ? ` · ${copy.auth.admin.batchRevoked.replace('{n}', String(entry.revoked))}` : ''}
+                </span>
+                {/* A bar rather than a percentage: the useful question is whether a channel is
+                    moving cards at all, and that reads faster than a number. */}
+                <span className="batch-list__bar" aria-hidden="true">
+                  <i style={{ inlineSize: `${entry.minted ? (entry.redeemed / entry.minted) * 100 : 0}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="account-block" aria-labelledby="lookup-title">
         <h2 id="lookup-title">{copy.auth.admin.lookupTitle}</h2>

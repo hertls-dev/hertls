@@ -89,6 +89,27 @@ batch silently cut off people who paid.
 `src/lib/activationCode.ts` is shared with the frontend so the check symbol means the same thing on
 both sides. A server that minted with a different rule would issue cards the input rejects.
 
+## Deploying
+
+The app and the API are one Worker: `[assets]` serves the built site, `run_worker_first` gives
+`/api/*` to the code, and unmatched paths fall back to the SPA so `/activate` and `/account` work
+on a cold load. One origin is what lets the session cookie stay HttpOnly and SameSite=Lax.
+
+```bash
+npx wrangler login
+npx wrangler d1 create hertls                      # put the id in wrangler.toml
+npx wrangler d1 migrations apply hertls --remote
+npx wrangler secret put CODE_PEPPER
+npx wrangler secret put ADMIN_TOKEN
+npx wrangler secret put RESEND_API_KEY             # optional; no key means no reset mail
+npx wrangler secret put MAIL_FROM                  # e.g. Hertls <no-reply@example.com>
+
+pnpm deploy                                        # builds ../dist, then deploys
+```
+
+Production is a different database from the one `--local` uses, so the first operator has to be
+registered and granted again there.
+
 ## What is deliberately absent
 
-No password reset (needs mail), no admin console over the API above, no seat cards. See the end of `../AUTH_API.md`.
+No seat cards, and no console for anything but cards. See the end of `../AUTH_API.md`.

@@ -46,6 +46,9 @@ export interface AuthClient {
   changePassword(input: { current: string; next: string }): Promise<AuthSnapshot>;
   changeEmail(input: { email: string; password: string }): Promise<AuthSnapshot>;
   deleteAccount(): Promise<void>;
+  /** Always resolves. Whether an account matched is not something the caller may learn. */
+  requestPasswordReset(input: { identifier: string; language: 'en' | 'zh' }): Promise<void>;
+  completePasswordReset(input: { token: string; password: string }): Promise<void>;
   /**
    * Spends the quota and returns the bundle, as one operation. It is deliberately not "may I
    * export?" followed by "here are the files": the answer to the first question is worthless if
@@ -394,6 +397,15 @@ export const mockAuthClient: AuthClient = {
     store.currentAccountId = null;
     writeStore(store);
     return settle(undefined);
+  },
+
+  /** The stand-in has no mail provider, so it does what a deployment without one does: nothing. */
+  async requestPasswordReset() {
+    return settle(undefined);
+  },
+
+  async completePasswordReset() {
+    throw new AuthError('resetInvalid');
   },
 
   /**

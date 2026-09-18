@@ -1,15 +1,30 @@
-name = "hertls-api"
+name = "hertls"
 main = "src/index.ts"
 compatibility_date = "2026-09-18"
 
-# The app and the API share an origin. That is what lets the session cookie be HttpOnly and
-# SameSite=Lax: a cross-origin API would need CORS with credentials and a laxer cookie, which is
-# a larger surface for no gain here.
+# The app and the API are one Worker, and that is a deliberate choice rather than a convenience.
+# A single origin is what lets the session cookie be HttpOnly and SameSite=Lax; split across two
+# origins it would need CORS with credentials and a laxer cookie, which is a wider surface for no
+# gain. It is also what lets the export endpoint fetch the icon artwork from `/icons/` without
+# knowing where it is deployed.
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+# Client-side routes like /activate and /account are not files. Anything that is not an asset
+# falls back to the SPA, and the Worker answers /api/* before the asset server sees it.
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "hertls"
 database_id = "set-me-with-wrangler-d1-create"
 
-# CODE_PEPPER is a secret, not a var: `wrangler secret put CODE_PEPPER`. It must never enter the
-# repository or the database — it is the only thing standing between a leaked dump and a stack of
-# working cards.
+# Secrets, set with `wrangler secret put` and never written here:
+#   CODE_PEPPER    activation codes are stored as HMAC under it; rotating it voids every card
+#   ADMIN_TOKEN    the CLI's credential and the bootstrap for the first operator
+#   RESEND_API_KEY optional; without it password reset mail is silently not sent
+#   MAIL_FROM      e.g. "Hertls <no-reply@example.com>", a sender the provider has verified
+#
+# ASSET_ORIGIN is only for development, where Vite serves the artwork on another port. In
+# production it stays unset, because there is only one origin.

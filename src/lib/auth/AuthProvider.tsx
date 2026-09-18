@@ -20,6 +20,8 @@ interface AuthContextValue {
   changePassword: (input: { current: string; next: string }) => Promise<void>;
   changeEmail: (input: { email: string; password: string }) => Promise<void>;
   deleteAccount: () => Promise<void>;
+  requestPasswordReset: AuthClient['requestPasswordReset'];
+  completePasswordReset: AuthClient['completePasswordReset'];
   exportBundle: (library: TokenLibrary) => Promise<Blob>;
 }
 
@@ -122,6 +124,17 @@ export function AuthProvider({ children, client = authClient }: { children: Reac
     setSnapshot(null);
   }, [client]);
 
+  const requestPasswordReset = useCallback<AuthClient['requestPasswordReset']>((input) => client.requestPasswordReset(input), [client]);
+
+  const completePasswordReset = useCallback<AuthClient['completePasswordReset']>(
+    async (input) => {
+      await client.completePasswordReset(input);
+      // Every session was revoked, this one included, so the app must stop believing otherwise.
+      setSnapshot(null);
+    },
+    [client]
+  );
+
   const exportBundle = useCallback(
     async (library: TokenLibrary) => {
       const archive = await client.exportBundle(library);
@@ -149,6 +162,8 @@ export function AuthProvider({ children, client = authClient }: { children: Reac
       changePassword,
       changeEmail,
       deleteAccount,
+      requestPasswordReset,
+      completePasswordReset,
       exportBundle
     }),
     [
@@ -165,6 +180,8 @@ export function AuthProvider({ children, client = authClient }: { children: Reac
       changePassword,
       changeEmail,
       deleteAccount,
+      requestPasswordReset,
+      completePasswordReset,
       exportBundle
     ]
   );
