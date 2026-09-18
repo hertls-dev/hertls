@@ -38,13 +38,17 @@
 }
 
 .brand-mark {
+  display: grid;
+  place-items: center;
   width: 34px;
   height: 34px;
   margin: 0;
   border-radius: var(--radius-md);
   background: var(--color-action-primary-bg);
   color: var(--color-action-primary-fg);
+  font-weight: 700;
   font-size: var(--font-size-md);
+  box-shadow: none;
 }
 
 .sidebar {
@@ -82,12 +86,14 @@
 .step-bar__item {
   position: relative;
   display: flex;
+  flex: 1 0 auto;
   align-items: center;
   gap: 9px;
+  min-width: 112px;
   min-height: 42px;
   padding: 8px 12px;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-neutral-10);
   box-shadow: none;

@@ -30,13 +30,6 @@ body {
   display: grid;
   gap: 12px;
 }
-.brand-mark {
-  width: 40px;
-  height: 40px;
-  margin: 0;
-  border-radius: var(--radius-lg);
-  box-shadow: none;
-}
 .sidebar h1 {
   margin: 0 0 4px;
   font-size: var(--font-size-lg);
@@ -111,18 +104,6 @@ body {
 }
 .step-bar::-webkit-scrollbar {
   display: none;
-}
-.step-bar__item {
-  flex: 1 0 auto;
-  min-width: 112px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: transparent;
-  box-shadow: none;
 }
 .step-bar__item:hover {
   background: var(--color-neutral-2);
@@ -256,7 +237,6 @@ body {
 .section-card {
   padding: 20px;
   border-color: var(--color-neutral-3);
-  border-radius: var(--radius-xl);
   box-shadow: 0 8px 24px rgba(var(--color-neutral-12-rgb), 0.045);
 }
 .section-card__header {
@@ -525,7 +505,6 @@ body {
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--color-neutral-3);
-  border-radius: var(--radius-lg);
   background: var(--color-neutral-1);
 }
 .token-filter__primary,
@@ -676,7 +655,6 @@ body {
   gap: 4px;
   padding: 30px 18px;
   border: 1px dashed var(--color-neutral-6);
-  border-radius: var(--radius-lg);
   background: #ffffff;
   text-align: center;
 }
@@ -987,7 +965,6 @@ body {
   margin-bottom: 14px;
   padding: 10px;
   border: 1px solid var(--color-neutral-3);
-  border-radius: var(--radius-lg);
   background: var(--color-neutral-1);
 }
 .check-toolbar__search input,
@@ -1044,7 +1021,6 @@ body {
 .check-queue__group {
   overflow: hidden;
   border: 1px solid var(--color-neutral-4);
-  border-radius: var(--radius-lg);
   background: #ffffff;
 }
 .check-queue__group-heading {
@@ -1130,9 +1106,7 @@ body {
   gap: 14px;
   padding: 16px;
   border: 1px solid var(--color-neutral-4);
-  border-radius: var(--radius-lg);
   background: #ffffff;
-  box-shadow: 0 10px 28px rgba(26, 22, 37, 0.06);
 }
 .check-detail__header {
   display: flex;
@@ -1212,7 +1186,6 @@ body {
   min-height: 70px;
   padding: 14px;
   border: 1px dashed var(--color-neutral-6);
-  border-radius: var(--radius-lg);
   background: #ffffff;
   color: var(--color-neutral-10);
   font-size: var(--font-size-xs);
@@ -1267,7 +1240,6 @@ body {
   padding: 14px 16px;
   margin-bottom: 16px;
   border: 1px solid var(--color-neutral-3);
-  border-radius: var(--radius-lg);
   background: #fafbfa;
 }
 .export-readiness--ready {
@@ -1322,7 +1294,6 @@ body {
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--color-neutral-3);
-  border-radius: var(--radius-lg);
   background: #fff;
 }
 .export-option--primary {
