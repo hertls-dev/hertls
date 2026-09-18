@@ -1,8 +1,8 @@
 import type { TokenLibrary } from '../domain/types';
 import type { FigmaExportFile } from './figmaDtcg';
-import { deriveFontFamily } from '../features/variables/FontFamilyEditor';
+import { deriveFontFamily } from './fontFamilies';
 import { asAlias } from './derive';
-import { deriveIconLibrary, iconComponentName, type IconRole } from '../features/variables/IconLibraryEditor';
+import { deriveIconLibrary, iconComponentName, type IconRole } from './iconCatalog';
 
 /**
  * Component specs for the Figma library, modelled on Ant Design Vue's component API.

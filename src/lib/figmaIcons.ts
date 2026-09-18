@@ -6,8 +6,18 @@ import {
   findIconWeight,
   ICON_SETS,
   iconFamilyVariable,
-  loadIconArtwork
-} from '../features/variables/IconLibraryEditor';
+  type IconArtwork
+} from './iconCatalog';
+
+/**
+ * How the artwork is reached, passed in rather than imported.
+ *
+ * In the browser it is `loadIconArtwork`, which is built on `import.meta.glob` so each set and
+ * weight stays its own chunk. On the server there is no Vite and no glob, and the 4.3MB of
+ * artwork cannot live in a Worker bundle at all — it is fetched. Neither side can use the other's
+ * answer, so neither side is written into this module.
+ */
+export type LoadIconArtwork = (setId: string, weightId: string) => Promise<IconArtwork>;
 
 /**
  * The icon sets, as their own export file.
@@ -79,7 +89,7 @@ function svgAttributesFor(artwork: { viewBox: string; render: string; strokeWidt
   return `viewBox="${artwork.viewBox}" fill="#000000"`;
 }
 
-export async function buildIconsExport(library: TokenLibrary): Promise<FigmaIconsExport> {
+export async function buildIconsExport(library: TokenLibrary, loadArtwork: LoadIconArtwork): Promise<FigmaIconsExport> {
   const adopted = new Map(deriveIconLibrary(library).map((choice) => [choice.set, choice]));
 
   return {
@@ -92,7 +102,7 @@ export async function buildIconsExport(library: TokenLibrary): Promise<FigmaIcon
         // An unadopted set still needs a weight to be drawn at, so it falls back to the one the
         // set itself calls default rather than to nothing.
         const weight = findIconWeight(set, choice?.weight ?? set.defaultWeight);
-        const artwork = await loadIconArtwork(set.id, weight.id);
+        const artwork = await loadArtwork(set.id, weight.id);
 
         return {
           id: set.id,
@@ -117,7 +127,7 @@ export async function buildIconsExport(library: TokenLibrary): Promise<FigmaIcon
   };
 }
 
-export async function createIconsExportFile(library: TokenLibrary): Promise<FigmaExportFile> {
-  const data = await buildIconsExport(library);
+export async function createIconsExportFile(library: TokenLibrary, loadArtwork: LoadIconArtwork): Promise<FigmaExportFile> {
+  const data = await buildIconsExport(library, loadArtwork);
   return { filename: ICONS_EXPORT_FILENAME, data: data as unknown as Record<string, unknown> };
 }

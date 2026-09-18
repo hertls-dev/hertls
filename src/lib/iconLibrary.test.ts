@@ -14,9 +14,12 @@ import {
   type IconLibrarySelection
 } from '../features/variables/IconLibraryEditor';
 import { asAlias, findCollection, findVariableValue } from './derive';
-import { buildIconsExport, createIconsExportFile, ICONS_EXPORT_FILENAME, ICONS_PAGE } from './figmaIcons';
+import { buildIconsExport as build, createIconsExportFile, ICONS_EXPORT_FILENAME, ICONS_PAGE } from './figmaIcons';
 import { buildSyncedLibrary } from './syncedLibrary';
 import { validateVariableSpec } from './variableSpecRules';
+
+/** The browser's artwork loader. The server passes its own; the export shape is the same either way. */
+const buildIconsExport_ = (library: Parameters<typeof build>[0]) => build(library, loadIconArtwork);
 
 const NONE: IconLibrarySelection = [];
 const ONE: IconLibrarySelection = [{ set: 'lucide', weight: 'regular' }];
@@ -135,13 +138,13 @@ describe('the icon artwork', () => {
 describe('the icons export', () => {
   it('names the page the plugin builds', async () => {
     expect(ICONS_PAGE).toBe('Icons Library');
-    expect((await buildIconsExport(withIcons(ONE))).page).toBe(ICONS_PAGE);
+    expect((await buildIconsExport_(withIcons(ONE))).page).toBe(ICONS_PAGE);
   });
 
   it.each(SELECTIONS)('carries every set with %s selected, so the choice stays open', async (_label, selection) => {
     // Whether a page of components gets built is an import-time decision, and exporting only the
     // adopted sets would take it away before anyone saw the dialog.
-    const exported = await buildIconsExport(withIcons(selection));
+    const exported = await buildIconsExport_(withIcons(selection));
     expect(exported.sets.map((set) => set.id)).toEqual(['phosphor', 'lucide']);
     for (const set of exported.sets) {
       expect(set.icons).toHaveLength(iconCount(set.id));
@@ -151,22 +154,22 @@ describe('the icons export', () => {
   });
 
   it('travels as its own file, so the icons can be imported alone', async () => {
-    const file = await createIconsExportFile(withIcons(NONE));
+    const file = await createIconsExportFile(withIcons(NONE), loadIconArtwork);
     expect(file.filename).toBe(ICONS_EXPORT_FILENAME);
     expect((file.data as { format: string }).format).toBe('hertls.figma-icons/1');
   });
 
   it('draws an adopted set at its chosen weight and an unadopted one at its default', async () => {
-    const exported = await buildIconsExport(withIcons(BOTH));
+    const exported = await buildIconsExport_(withIcons(BOTH));
     expect(exported.sets[0].family).toBe(resolveIconFamily({ set: 'phosphor', weight: 'bold' }));
 
-    const neither = await buildIconsExport(withIcons(NONE));
+    const neither = await buildIconsExport_(withIcons(NONE));
     expect(neither.sets[0].family).toBe('Phosphor');
     expect(neither.sets.every((set) => set.selected === false)).toBe(true);
   });
 
   it('sorts the icons and reports both packages', async () => {
-    for (const set of (await buildIconsExport(withIcons(BOTH))).sets) {
+    for (const set of (await buildIconsExport_(withIcons(BOTH))).sets) {
       expect(set.icons).toEqual([...set.icons].sort((a, b) => a.name.localeCompare(b.name)));
       expect(set.package).toMatch(/\S/);
       expect(set.version).toMatch(/^\d+\.\d+\.\d+$/);
@@ -177,7 +180,7 @@ describe('the icons export', () => {
   });
 
   it('gives a stroked set the attributes without which Figma draws nothing', async () => {
-    const exported = await buildIconsExport(withIcons(BOTH));
+    const exported = await buildIconsExport_(withIcons(BOTH));
     const lucide = exported.sets.find((set) => set.id === 'lucide')!;
     const phosphor = exported.sets.find((set) => set.id === 'phosphor')!;
 

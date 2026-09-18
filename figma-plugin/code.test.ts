@@ -8,7 +8,7 @@ import { createFigmaExportFiles } from '../src/lib/figmaDtcg';
 import { createStylesExportFile } from '../src/lib/figmaStyles';
 import { createComponentsExportFile, type RenderNode } from '../src/lib/figmaComponents';
 import { createIconsExportFile, ICONS_PAGE } from '../src/lib/figmaIcons';
-import { iconCount } from '../src/features/variables/IconLibraryEditor';
+import { iconCount, loadIconArtwork } from '../src/features/variables/IconLibraryEditor';
 import type { TokenLibrary } from '../src/domain/types';
 
 /**
@@ -166,7 +166,7 @@ function asAlias(value: unknown): StubAlias | null {
 
 async function buildBundleWithIcons(library = LIBRARY) {
   const bundle = buildBundle(library);
-  const icons = await createIconsExportFile(library);
+  const icons = await createIconsExportFile(library, loadIconArtwork);
   return { manifest: bundle.manifest, files: { ...bundle.files, [icons.filename]: icons.data } };
 }
 
