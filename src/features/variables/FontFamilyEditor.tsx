@@ -1,6 +1,15 @@
 import type { DesignVariable, TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { findCollection } from '../../lib/derive';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
 
 /**
  * One global typeface, held as a single Scale primitive that the Semantic role
@@ -106,52 +115,64 @@ export function createFontFamilyVariable(fontFamily: string): DesignVariable {
 export function FontFamilyEditor({
   fontFamily,
   onFontFamilyChange,
-  copy
+  copy,
+  simplified = false
 }: {
   fontFamily: string;
   onFontFamilyChange: (fontFamily: string) => void;
   copy: AppCopy;
+  simplified?: boolean;
 }) {
   const text = copy.variables.fontFamily;
   const isCustom = !FONT_FAMILY_OPTIONS.includes(fontFamily);
 
   return (
     <div className="font-family-editor">
-      <p>{text.description}</p>
+      {!simplified ? <p>{text.description}</p> : null}
       <div className="font-family-editor__controls">
         <label>
           <span>{text.label}</span>
-          <select
+          <Select
             value={isCustom ? '__custom__' : fontFamily}
-            onChange={(event) => onFontFamilyChange(event.target.value === '__custom__' ? '' : event.target.value)}
+            onValueChange={(value) => onFontFamilyChange(value === '__custom__' ? '' : value)}
           >
-            {FONT_FAMILY_GROUPS.map((group) => (
-              <optgroup key={group.id} label={text.groups[group.id]}>
-                {group.families.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-            <option value="__custom__">{text.custom}</option>
-          </select>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {FONT_FAMILY_GROUPS.map((group) => (
+                <SelectGroup key={group.id}>
+                  <SelectLabel>{text.groups[group.id]}</SelectLabel>
+                  {group.families.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ))}
+              <SelectItem value="__custom__">{text.custom}</SelectItem>
+            </SelectContent>
+          </Select>
         </label>
-        <label>
-          <span>{text.nameLabel}</span>
-          <input
-            value={fontFamily}
-            placeholder={DEFAULT_FONT_FAMILY}
-            onChange={(event) => onFontFamilyChange(event.target.value)}
-          />
-        </label>
+        {simplified && isCustom ? (
+          <label>
+            <span>{text.nameLabel}</span>
+            <input
+              value={fontFamily}
+              placeholder={DEFAULT_FONT_FAMILY}
+              onChange={(event) => onFontFamilyChange(event.target.value)}
+            />
+          </label>
+        ) : null}
       </div>
       <p className="font-family-editor__preview" style={{ fontFamily: `${fontFamily || DEFAULT_FONT_FAMILY}, sans-serif` }}>
         {text.preview}
       </p>
-      <p className="font-family-editor__note">
-        <code>{FONT_FAMILY_VARIABLE}</code> · {text.note}
-      </p>
+      {!simplified ? (
+        <p className="font-family-editor__note">
+          <code>{FONT_FAMILY_VARIABLE}</code> · {text.note}
+        </p>
+      ) : null}
     </div>
   );
 }

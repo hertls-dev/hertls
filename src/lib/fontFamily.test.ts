@@ -44,18 +44,23 @@ describe('the typeface list is usable and shippable', () => {
 });
 
 describe('the picker renders its groups', () => {
-  const html = renderToString(
-    createElement(FontFamilyEditor, { fontFamily: DEFAULT_FONT_FAMILY, onFontFamilyChange: () => {}, copy: getCopy('en') })
-  );
-
-  it('renders one optgroup per group and one option per family', () => {
-    expect((html.match(/<optgroup/g) ?? []).length).toBe(FONT_FAMILY_GROUPS.length);
-    // Every family, plus the "Other" escape hatch.
-    expect((html.match(/<option/g) ?? []).length).toBe(FONT_FAMILY_OPTIONS.length + 1);
+  // The trigger is a shadcn/Radix <Select>: its item list mounts through a portal only once
+  // opened, so a static renderToString of the closed control can't see the options or the
+  // "__custom__" escape hatch — there is nothing to assert on in the markup for either. Group and
+  // family completeness is covered by the data-level tests above instead; these two just guard
+  // against the trigger itself throwing, for a listed family and an unlisted (custom) one.
+  it('renders the trigger for a listed family without throwing', () => {
+    const html = renderToString(
+      createElement(FontFamilyEditor, { fontFamily: DEFAULT_FONT_FAMILY, onFontFamilyChange: () => {}, copy: getCopy('en') })
+    );
+    expect(html).toContain('data-slot="select-trigger"');
   });
 
-  it('keeps the escape hatch for a family the list does not carry', () => {
-    expect(html).toContain('__custom__');
+  it('renders the trigger for a custom family without throwing', () => {
+    const html = renderToString(
+      createElement(FontFamilyEditor, { fontFamily: 'Some Unlisted Font', onFontFamilyChange: () => {}, copy: getCopy('en') })
+    );
+    expect(html).toContain('data-slot="select-trigger"');
   });
 
   it('labels the groups in both languages', () => {

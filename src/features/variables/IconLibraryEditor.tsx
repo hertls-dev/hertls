@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { DesignVariable, TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
 import { findCollection } from '../../lib/derive';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 /**
  * The icon sets the system ships with, held the way the typeface is: a Scale primitive per chosen
@@ -318,11 +319,13 @@ function useIconFonts(hrefs: string[]): void {
 export function IconLibraryEditor({
   iconLibrary,
   onIconLibraryChange,
-  copy
+  copy,
+  simplified = false
 }: {
   iconLibrary: IconLibrarySelection;
   onIconLibraryChange: (selection: IconLibrarySelection) => void;
   copy: AppCopy;
+  simplified?: boolean;
 }) {
   const text = copy.variables.iconLibrary;
   const chosen = new Map(iconLibrary.map((choice) => [choice.set, choice]));
@@ -348,20 +351,64 @@ export function IconLibraryEditor({
     onIconLibraryChange(iconLibrary.map((choice) => (choice.set === setId ? { ...choice, weight: weightId } : choice)));
   }
 
+  if (simplified) {
+    const selected = iconLibrary[0];
+    return (
+      <fieldset className="iconlib-editor iconlib-editor--simplified">
+        <legend className="sr-only">{text.title}</legend>
+        <RadioGroup
+          value={selected?.set ?? 'none'}
+          onValueChange={(value) => {
+            if (value === 'none') {
+              onIconLibraryChange([]);
+              return;
+            }
+            onIconLibraryChange([{ set: value, weight: findIconSet(value).defaultWeight }]);
+          }}
+        >
+          <label className="iconlib-choice">
+            <RadioGroupItem value="none" />
+            <span><strong>None</strong><small>No icon library in this system</small></span>
+          </label>
+          {ICON_SETS.slice().sort((a, b) => a.name.localeCompare(b.name)).map((set) => {
+            const choice = selected?.set === set.id ? selected : undefined;
+            const weight = findIconWeight(set, choice?.weight ?? set.defaultWeight);
+            return (
+              <div className={`iconlib-choice-row${choice ? ' iconlib-choice-row--selected' : ''}`} key={set.id}>
+                <label className="iconlib-choice">
+                  <RadioGroupItem value={set.id} />
+                  <span><strong>{set.name}</strong><small>{set.id === 'lucide' ? 'Regular' : 'Vector icon library'}</small></span>
+                </label>
+                {choice && set.weights.length > 1 ? (
+                  <label className="iconlib-choice-row__weight">
+                    <span>{text.weightLabel}</span>
+                    <select value={weight.id} onChange={(event) => onIconLibraryChange([{ set: set.id, weight: event.target.value }])}>
+                      {set.weights.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                    </select>
+                  </label>
+                ) : null}
+              </div>
+            );
+          })}
+        </RadioGroup>
+      </fieldset>
+    );
+  }
+
   return (
-    <div className="icon-library-editor">
+    <div className="iconlib-editor">
       <p>{text.description}</p>
 
-      <div className="icon-library-editor__sets">
+      <div className="iconlib-editor__sets">
         {ICON_SETS.map((set) => {
           const choice = chosen.get(set.id);
           const weight = findIconWeight(set, choice?.weight ?? set.defaultWeight);
           const isDefault = iconLibrary[0]?.set === set.id;
 
           return (
-            <div key={set.id} className={`icon-library-set${choice ? ' icon-library-set--on' : ''}`}>
-              <div className="icon-library-set__head">
-                <label className="icon-library-set__toggle">
+            <div key={set.id} className={`iconlib-set${choice ? ' iconlib-set--on' : ''}`}>
+              <div className="iconlib-set__head">
+                <label className="iconlib-set__toggle">
                   <input
                     type="checkbox"
                     checked={Boolean(choice)}
@@ -369,8 +416,8 @@ export function IconLibraryEditor({
                   />
                   <span>{set.name}</span>
                 </label>
-                {isDefault ? <span className="icon-library-set__badge">{text.defaultBadge}</span> : null}
-                <label className="icon-library-set__weight">
+                {isDefault ? <span className="iconlib-set__badge">{text.defaultBadge}</span> : null}
+                <label className="iconlib-set__weight">
                   <span>{text.weightLabel}</span>
                   <select
                     value={weight.id}
@@ -386,13 +433,13 @@ export function IconLibraryEditor({
                 </label>
               </div>
 
-              <div className="icon-library-editor__preview" aria-label={`${set.name} — ${text.previewLabel}`}>
+              <div className="iconlib-editor__preview" aria-label={`${set.name} — ${text.previewLabel}`}>
                 {set.sample.map((icon) => (
                   <i key={icon} className={set.iconClass(weight, icon)} title={icon} aria-hidden="true" />
                 ))}
               </div>
 
-              <p className="icon-library-set__facts">
+              <p className="iconlib-set__facts">
                 <code>
                   {set.package}@{set.version}
                 </code>
@@ -412,7 +459,7 @@ export function IconLibraryEditor({
         })}
       </div>
 
-      <p className="icon-library-editor__note">{iconLibrary.length === 0 ? text.emptyNote : text.note}</p>
+      <p className="iconlib-editor__note">{iconLibrary.length === 0 ? text.emptyNote : text.note}</p>
     </div>
   );
 }

@@ -10,7 +10,7 @@
   --color-primary-3: #e7f0e3;
   --color-primary-9: #9fe870;
   --color-primary-9-rgb: 159, 232, 112;
-  --color-primary-9-hover: #92d26a;
+  --color-primary-9-hover: #85bc64;
   --color-primary-10: #85bc64;
   --color-primary-11: #3d7500;
   --color-primary-12: #334927;
@@ -29,11 +29,61 @@
   --color-accent-9: #00c895;
   --color-accent-9-rgb: 0, 200, 149;
   --color-accent-11: #066147;
+
+  /* Source: /Users/pengshz/Desktop/22 — exported Hertls Theme, Semantic and Scale. */
+  --font-family-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --size-control-sm: 32px;
+  --size-control-md: 40px;
+  --size-control-lg: 48px;
+  --size-icon-sm: 16px;
+  --size-icon-md: 20px;
+  --size-icon-lg: 24px;
+  --color-surface-default: #fcfcfc;
+  --color-surface-raised: #fcfcfc;
+  --color-surface-sunken: #f5f6f5;
+  --color-content-primary: #010201;
+  --color-content-secondary: #222521;
+  --color-content-placeholder: #9ca09a;
+  --color-content-disabled: #b5b8b4;
+  --color-border-subtle: #b5b8b4;
+  --color-border-default: #9ca09a;
+  --color-border-strong: #848981;
+  --color-border-focus: #3d7500;
+  --color-action-primary-bg: #9fe870;
+  --color-action-primary-fg: #334927;
+  --color-action-primary-hover: #85bc64;
+  --color-action-primary-pressed: #3d7500;
+  --color-action-secondary-bg: #ecedec;
+  --color-action-secondary-fg: #010201;
+  --color-action-ghost-fg: #3d7500;
+  --color-action-ghost-hover: #f3f7f1;
+  --color-status-success-bg: #e6f0e5;
+  --color-status-success-fg: #204f22;
+  --color-status-success-border: #72b171;
+  --color-status-warning-bg: #f1ede1;
+  --color-status-warning-fg: #64511b;
+  --color-status-danger-bg: #fbe8e3;
+  --color-status-danger-fg: #6a2314;
+  --color-status-danger-border: #e37e67;
 }
 :root {
-  font-family: Tahoma, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-family-sans);
   color: var(--color-neutral-12);
-  background: var(--color-neutral-2);
+  background: var(--color-surface-sunken);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -41,31 +91,38 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: var(--color-surface-sunken);
 }
-button {
+/* :not(:where([data-slot])) excludes every shadcn/ui-generated element (Button, TabsTrigger,
+   SelectTrigger, DialogTrigger, ...) — Radix renders several of these as plain <button>s, and
+   `data-slot` is the attribute shadcn/ui tags all of its own parts with; the app's own code never
+   uses it. :where() keeps the exclusion from raising this selector's specificity, so it still
+   loses to any class-based override exactly like the plain `button` selector it replaces. */
+button:not(:where([data-slot])) {
   border: 0;
-  border-radius: 999px;
-  background: var(--color-primary-9);
-  color: var(--color-primary-on-9);
+  border-radius: var(--radius-md);
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
   font: inherit;
   font-weight: 700;
-  padding: 12px 16px;
+  min-height: var(--size-control-md);
+  padding: 10px 16px;
   cursor: pointer;
   box-shadow: 0 10px 24px rgba(var(--color-primary-9-rgb), 0.18);
 }
-button:hover {
+button:not(:where([data-slot])):hover {
   transform: translateY(-1px);
-  background: var(--color-primary-9-hover);
+  background: var(--color-action-primary-hover);
 }
-button:active {
+button:not(:where([data-slot])):active {
   transform: scale(0.97);
 }
-button:disabled {
+button:not(:where([data-slot])):disabled {
   cursor: not-allowed;
   opacity: 0.5;
   box-shadow: none;
 }
-button:disabled:hover {
+button:not(:where([data-slot])):disabled:hover {
   transform: none;
-  background: var(--color-primary-9);
+  background: var(--color-action-primary-bg);
 }

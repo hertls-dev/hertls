@@ -1,5 +1,94 @@
-@import './styles/foundation.css';
-@import './styles/components.css';
-@import './styles/workspace.css';
-@import './styles/motion.css';
-@import './styles/polish.css';
+/* Cascade layers: unlayered CSS beats every `@layer` block regardless of source order or
+   selector specificity, so the hand-authored stylesheets are put in their own "legacy" layer
+   rather than staying unlayered. It's ordered between Tailwind's "base" (preflight) and
+   "components"/"utilities": above base, so the app's own resets/defaults still win over
+   Tailwind's element resets; below utilities, so utility classes on shadcn/ui components can
+   still override the legacy component CSS. `@import "tailwindcss"` declares its own layers in
+   the order theme, base, components, utilities — this statement only inserts "legacy" into that
+   existing sequence, it doesn't contradict it. */
+@layer theme, base, legacy, components, utilities;
+
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './styles/foundation.css' layer(legacy);
+@import './styles/components.css' layer(legacy);
+@import './styles/workspace.css' layer(legacy);
+@import './styles/motion.css' layer(legacy);
+@import './styles/polish.css' layer(legacy);
+@import './styles/restructure.css' layer(legacy);
+
+@custom-variant dark (&:is(.dark *));
+
+/* shadcn/ui theme wiring: reuses the Hertls foundation tokens above (--color-*, --radius-*)
+   instead of shadcn's default palette, so Tailwind utilities and hand-written CSS share one
+   source of truth. */
+:root {
+  --background: var(--color-surface-sunken);
+  --foreground: var(--color-content-primary);
+  --card: var(--color-surface-raised);
+  --card-foreground: var(--color-content-primary);
+  --popover: var(--color-surface-raised);
+  --popover-foreground: var(--color-content-primary);
+  --primary: var(--color-action-primary-bg);
+  --primary-foreground: var(--color-action-primary-fg);
+  --secondary: var(--color-action-secondary-bg);
+  --secondary-foreground: var(--color-action-secondary-fg);
+  --muted: var(--color-neutral-3);
+  --muted-foreground: var(--color-content-secondary);
+  --accent: var(--color-action-ghost-hover);
+  --accent-foreground: var(--color-action-ghost-fg);
+  --destructive: var(--color-status-danger-border);
+  --destructive-foreground: var(--color-surface-raised);
+  --border: var(--color-border-default);
+  --input: var(--color-border-subtle);
+  --ring: var(--color-border-focus);
+  --radius: var(--radius-md);
+  --sidebar: var(--color-surface-raised);
+  --sidebar-foreground: var(--color-content-primary);
+  --sidebar-primary: var(--color-action-primary-bg);
+  --sidebar-primary-foreground: var(--color-action-primary-fg);
+  --sidebar-accent: var(--color-action-ghost-hover);
+  --sidebar-accent-foreground: var(--color-action-ghost-fg);
+  --sidebar-border: var(--color-border-default);
+  --sidebar-ring: var(--color-border-focus);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-family-sans);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+}
+
+/* No `.dark` override block: the app is light-only (see index.html's
+   `<meta name="color-scheme" content="light">`), so every token above resolves to a single value
+   rather than branching on a theme class. `@custom-variant dark` above stays inert until that
+   changes — some registry components (e.g. sidebar, chart) ship `dark:` classes out of the box. */
