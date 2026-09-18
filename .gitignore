@@ -16,3 +16,7 @@ server/.wrangler/
 # Minted cards. The CSV a batch produces is the only place those codes exist in the clear —
 # the server keeps a hash and nothing else — so it belongs in a password manager, never here.
 server/batches/
+
+# Cloudflare deploy credentials. An API token with Workers and D1 edit rights is enough to
+# replace the running service, so it lives here no more than the code pepper does.
+server/.cloudflare.env
