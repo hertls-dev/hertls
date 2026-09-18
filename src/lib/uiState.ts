@@ -1,6 +1,12 @@
-export type StepId = 'brand' | 'system' | 'check' | 'export';
+export type StepId = 'create' | 'preview' | 'download';
 
-const STEP_IDS: StepId[] = ['brand', 'system', 'check', 'export'];
+const STEP_IDS: StepId[] = ['create', 'preview', 'download'];
+const LEGACY_STEP_MAP: Record<string, StepId> = {
+  brand: 'create',
+  system: 'create',
+  check: 'preview',
+  export: 'download'
+};
 
 /**
  * Separate key from `hertls.library`: this is where the user was looking, not what they built,
@@ -19,7 +25,8 @@ export function loadCurrentStep(): StepId | null {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredUiState>;
-    return STEP_IDS.includes(parsed.currentStep as StepId) ? (parsed.currentStep as StepId) : null;
+    const step = String(parsed.currentStep ?? '');
+    return STEP_IDS.includes(step as StepId) ? (step as StepId) : LEGACY_STEP_MAP[step] ?? null;
   } catch {
     return null;
   }

@@ -11,14 +11,54 @@ export const translations = {
       chinese: '中文'
     },
     sidebar: {
-      title: 'Figma Studio',
-      description: 'Build, validate and export a Figma token system.',
+      title: 'Hertls',
+      description: 'Create your Figma design system in minutes.',
       nav: {
-        brand: 'Brand',
-        system: 'System',
-        check: 'Check',
-        export: 'Export'
+        create: 'Create',
+        preview: 'Preview',
+        download: 'Download'
       }
+    },
+    create: {
+      eyebrow: 'Create',
+      title: 'Create your Figma system',
+      description: 'Set your brand essentials. Hertls will generate the rest automatically.',
+      brand: 'Brand',
+      brandDescription: 'Start with one primary color. Your palette and semantic colors update automatically.',
+      palette: 'Generated palette',
+      typography: 'Typography',
+      typographyDescription: 'Choose the typeface your system will use.',
+      icons: 'Icons',
+      iconsDescription: 'Optional. Add an icon library for Figma components and code tokens.',
+      advanced: 'Advanced settings',
+      advancedDescription: 'Token editors, styles, bindings and developer details.',
+      continue: 'Continue to Preview',
+      colorLabel: 'Brand color',
+      invalidColor: 'Enter a valid HEX color such as #381E72.',
+      importTitle: 'Bring back a Figma Bundle',
+      importDescription: 'Drop the files exported from Figma to preview the real system and compare it with the current draft.',
+      importButton: 'Choose Bundle files',
+      importReplace: 'Use imported system',
+      importedLabel: 'Imported reference',
+      importedFiles: '{count} files',
+      importError: 'This Bundle could not be read. Check that manifest.json and the JSON collection files are included.',
+      importReady: 'Bundle parsed. Preview is now using the imported tokens.',
+      importKeepCurrent: 'Keep current draft'
+    },
+    bundle: {
+      variables: 'variables',
+      styles: 'styles',
+      bindings: 'bindings',
+      components: 'component sets',
+      iconSets: 'icon sets',
+      primary: 'primary',
+      font: 'font',
+      imported: 'Imported Figma Bundle',
+      current: 'Current draft',
+      changed: 'changed',
+      same: 'same',
+      sourceImported: 'Previewing imported Figma tokens',
+      sourceCurrent: 'Previewing current draft tokens'
     },
     overview: {
       eyebrow: 'Brand',
@@ -60,10 +100,10 @@ export const translations = {
     stepBar: {
       label: 'Progress',
       status: {
-        notStarted: 'Not started',
-        inProgress: 'In progress',
-        visited: 'Visited',
-        done: 'Done'
+        notStarted: 'Upcoming',
+        inProgress: 'Current',
+        visited: 'Completed',
+        done: 'Completed'
       }
     },
     healthBar: {
@@ -74,9 +114,9 @@ export const translations = {
       warnings: '{count} warnings',
       unsyncedOne: '{count} unsynced item',
       unsynced: '{count} unsynced items',
-      exportReady: 'Ready to export',
-      exportBlockedOne: 'Fix {count} problem to export',
-      exportBlocked: 'Fix {count} problems to export'
+      exportReady: 'Ready for Figma',
+      exportBlockedOne: 'Fix {count} issue before downloading',
+      exportBlocked: 'Fix {count} issues before downloading'
     },
     disclosure: {
       roles: 'roles',
@@ -424,8 +464,8 @@ export const translations = {
       }
     },
     importExport: {
-      title: 'Deliverables',
-      description: 'Check readiness, then download the package you need.',
+      title: 'Your Figma system is ready.',
+      description: 'Download the bundle, then import it with the Hertls Design Import plugin.',
       navLabel: 'Export sections',
       nav: { deliverables: 'Deliverables', preview: 'Live preview', developer: 'Developer' },
       beforeExport: 'Before export',
@@ -447,6 +487,14 @@ export const translations = {
         iconsOnly: 'Export only the selected icon library without changing Variables or Styles.'
       },
       iconsHint: 'Icon components are created only if you enable them in the Figma import plugin.',
+      advancedExports: 'Advanced exports',
+      importTitle: 'How to import into Figma',
+      importSteps: [
+        'Install the Hertls Design Import plugin from figma-plugin/manifest.json in Figma desktop.',
+        'Download this bundle and keep every JSON file together.',
+        'Run the plugin, drop all files into the drop zone, then press Import.'
+      ],
+      back: 'Back',
       confirmWarnings: '{count} warnings are still open. Export the bundle anyway?',
       preparing: 'Preparing…',
       downloadError: 'Export could not be prepared. Please try again.'
@@ -468,7 +516,12 @@ export const translations = {
         default: 'Default',
         compact: 'Compact',
         comfortable: 'Comfortable'
-      }
+      },
+      statusReady: 'Ready for Figma',
+      statusAttention: '{count} items need attention',
+      statusBlocked: 'Fix {count} issue before downloading',
+      checks: ['Colors', 'Typography', 'Variables', 'Styles', 'Bindings', 'Icons'],
+      continue: 'Continue to Download'
     },
     payloads: {
       copy: 'Copy',
@@ -581,14 +634,54 @@ export const translations = {
       chinese: '中文'
     },
     sidebar: {
-      title: 'Figma Studio',
-      description: '创建、检查并导出 Figma Token 系统。',
+      title: 'Hertls',
+      description: '几分钟内创建你的 Figma 设计系统。',
       nav: {
-        brand: '品牌',
-        system: '系统',
-        check: '检查',
-        export: '导出'
+        create: '创建',
+        preview: '预览',
+        download: '下载'
       }
+    },
+    create: {
+      eyebrow: '创建',
+      title: '创建你的 Figma 系统',
+      description: '设置品牌基础信息，其余内容由 Hertls 自动生成。',
+      brand: '品牌',
+      brandDescription: '从一个品牌主色开始，色阶和语义颜色会自动更新。',
+      palette: '生成的色板',
+      typography: '字体',
+      typographyDescription: '选择系统使用的字体。',
+      icons: '图标',
+      iconsDescription: '可选。为 Figma 组件和代码 Token 添加图标库。',
+      advanced: '高级设置',
+      advancedDescription: 'Token 编辑器、Styles、Bindings 和开发者详情。',
+      continue: '继续到预览',
+      colorLabel: '品牌色',
+      invalidColor: '请输入有效的 HEX 颜色，例如 #381E72。',
+      importTitle: '反哺 Figma Bundle',
+      importDescription: '把从 Figma 导出的文件拖入这里，先预览真实系统，再与当前草稿对比。',
+      importButton: '选择 Bundle 文件',
+      importReplace: '采用导入系统',
+      importedLabel: '已导入参考',
+      importedFiles: '{count} 个文件',
+      importError: '无法读取这个 Bundle。请确认包含 manifest.json 和各集合的 JSON 文件。',
+      importReady: 'Bundle 已解析，预览现在使用导入的 Token。',
+      importKeepCurrent: '保留当前草稿'
+    },
+    bundle: {
+      variables: '变量',
+      styles: '样式',
+      bindings: '绑定',
+      components: '组件集',
+      iconSets: '图标集',
+      primary: '主色',
+      font: '字体',
+      imported: '导入的 Figma Bundle',
+      current: '当前草稿',
+      changed: '有变化',
+      same: '一致',
+      sourceImported: '正在预览导入的 Figma Token',
+      sourceCurrent: '正在预览当前草稿 Token'
     },
     overview: {
       eyebrow: '品牌',
@@ -630,9 +723,9 @@ export const translations = {
     stepBar: {
       label: '进度',
       status: {
-        notStarted: '未开始',
-        inProgress: '进行中',
-        visited: '已浏览',
+        notStarted: '即将开始',
+        inProgress: '当前步骤',
+        visited: '已完成',
         done: '已完成'
       }
     },
@@ -644,9 +737,9 @@ export const translations = {
       warnings: '{count} 个警告',
       unsyncedOne: '{count} 项未同步',
       unsynced: '{count} 项未同步',
-      exportReady: '可以导出',
-      exportBlockedOne: '修复 {count} 个问题后导出',
-      exportBlocked: '修复 {count} 个问题后导出'
+      exportReady: '可以导入 Figma',
+      exportBlockedOne: '修复 {count} 个问题后下载',
+      exportBlocked: '修复 {count} 个问题后下载'
     },
     disclosure: {
       roles: '个角色',
@@ -990,8 +1083,8 @@ export const translations = {
       }
     },
     importExport: {
-      title: '交付物',
-      description: '先确认导出状态，再下载需要的文件。',
+      title: '你的 Figma 系统已准备就绪。',
+      description: '下载 Bundle，然后使用 Hertls Design Import 插件导入。',
       navLabel: '导出模块',
       nav: { deliverables: '交付物', preview: '实时预览', developer: '开发者' },
       beforeExport: '导出前检查',
@@ -1013,6 +1106,14 @@ export const translations = {
         iconsOnly: '仅导出当前图标库，不修改 Variables 或 Styles。'
       },
       iconsHint: '是否创建图标组件页，由 Figma 导入插件中的开关决定。',
+      advancedExports: '高级导出',
+      importTitle: '如何导入 Figma',
+      importSteps: [
+        '在 Figma 桌面端通过 figma-plugin/manifest.json 安装 Hertls Design Import 插件。',
+        '下载 Bundle，并保留所有 JSON 文件。',
+        '运行插件，将所有文件拖入上传区，然后点击 Import。'
+      ],
+      back: '返回',
       confirmWarnings: '仍有 {count} 项警告未处理，确定要导出吗？',
       preparing: '正在准备…',
       downloadError: '导出准备失败，请重试。'
@@ -1034,7 +1135,12 @@ export const translations = {
         default: '默认',
         compact: '紧凑',
         comfortable: '宽松'
-      }
+      },
+      statusReady: '可以导入 Figma',
+      statusAttention: '有 {count} 项需要注意',
+      statusBlocked: '修复 {count} 个问题后才能下载',
+      checks: ['颜色', '字体', 'Variables', 'Styles', 'Bindings', '图标'],
+      continue: '继续到下载'
     },
     payloads: {
       copy: '复制',

@@ -4269,7 +4269,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Button',
         category: 'General',
         description:
-          'Ant Design Vue Button. Type, size and disabled are props, so they are variants; the label and whether an icon shows are per-instance, so they are component properties.',
+          'Button. Type, size and disabled are props, so they are variants; the label and whether an icon shows are per-instance, so they are component properties.',
         axes: BUTTON_AXES,
         properties: [
           { name: 'Label', type: 'TEXT', defaultValue: 'Button' },
@@ -4283,7 +4283,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Input',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Input. Status covers the default and error cases the token layer models; warning has no border token yet and is left out rather than faked.',
+          'Input. Status covers the default and error cases the token layer models; warning has no border token yet and is left out rather than faked.',
         axes: INPUT_AXES,
         properties: [
           { name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' },
@@ -4298,7 +4298,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'AutoComplete',
         category: 'Data Entry',
         description:
-          'Ant Design Vue AutoComplete, closed. It is a searchable input with a selection panel, so it reuses the Select/Input anatomy instead of inventing parallel tokens.',
+          'AutoComplete, closed. It is a searchable input with a selection panel, so it reuses the Select/Input anatomy instead of inventing parallel tokens.',
         axes: PICKER_AXES,
         properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Search or select' }],
         variants: expand(PICKER_AXES).map((variant) => ({ variant, node: autocompleteVariant(variant, fontFamily, icon) }))
@@ -4307,7 +4307,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'ColorPicker',
         category: 'Data Entry',
         description:
-          'Ant Design Vue ColorPicker. The field inherits Input sizing and adds a variable-bound swatch so brand colour changes are visible immediately.',
+          'ColorPicker. The field inherits Input sizing and adds a variable-bound swatch so brand colour changes are visible immediately.',
         axes: COLOR_PICKER_AXES,
         properties: [{ name: 'Value', type: 'TEXT', defaultValue: '#1677FF' }],
         variants: expand(COLOR_PICKER_AXES).map((variant) => ({ variant, node: colorPickerVariant(variant, fontFamily) }))
@@ -4316,7 +4316,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Mentions',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Mentions. It is an input-like text field whose trigger and suggestions are instance content, so the base set follows Input states and sizes.',
+          'Mentions. It is an input-like text field whose trigger and suggestions are instance content, so the base set follows Input states and sizes.',
         axes: INPUT_AXES,
         properties: [
           { name: 'Placeholder', type: 'TEXT', defaultValue: '@name' },
@@ -4330,7 +4330,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
       {
         name: 'Card',
         category: 'Data Display',
-        description: 'Ant Design Vue Card, with the bordered and size props as variants and the text as properties.',
+        description: 'Card, with the bordered and size props as variants and the text as properties.',
         axes: CARD_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Card title' },
@@ -4343,7 +4343,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Tag',
         category: 'Data Display',
         description:
-          'Ant Design Vue Tag. The colour presets, bordered and closable are props, so they are variant axes; the label is per-instance, so it is a component property.',
+          'Tag. The colour presets, bordered and closable are props, so they are variant axes; the label is per-instance, so it is a component property.',
         axes: TAG_AXES,
         properties: [
           { name: 'Label', type: 'TEXT', defaultValue: 'Tag' },
@@ -4356,7 +4356,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Switch',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Switch. checked, size and disabled are props, so they are variant axes. The switch carries no per-instance content, so it declares no component properties.',
+          'Switch. checked, size and disabled are props, so they are variant axes. The switch carries no per-instance content, so it declares no component properties.',
         axes: SWITCH_AXES,
         properties: [
           { name: 'Loading', type: 'BOOLEAN', defaultValue: false },
@@ -4368,7 +4368,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Checkbox',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Checkbox. checked, indeterminate and disabled are props; the three-state Checked axis folds indeterminate in rather than adding a second boolean that could contradict it.',
+          'Checkbox. checked, indeterminate and disabled are props; the three-state Checked axis folds indeterminate in rather than adding a second boolean that could contradict it.',
         axes: CHECKBOX_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Checkbox' }],
         variants: expand(CHECKBOX_AXES).map((variant) => ({ variant, node: checkboxVariant(variant, fontFamily) }))
@@ -4377,7 +4377,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Radio',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Radio. checked and disabled are props, so they are variant axes; the label is per-instance, so it is a component property.',
+          'Radio. checked and disabled are props, so they are variant axes; the label is per-instance, so it is a component property.',
         axes: RADIO_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Radio' }],
         variants: expand(RADIO_AXES).map((variant) => ({ variant, node: radioVariant(variant, fontFamily) }))
@@ -4386,7 +4386,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Modal',
         category: 'Feedback',
         description:
-          'Ant Design Vue Modal. The footer holds real Button instances rather than restating the button tokens, which is what keeps it from drifting the first time Button changes. Each action is also an instance-swap, so a modal can swap Cancel for anything else.',
+          'Modal. The footer holds real Button instances rather than restating the button tokens, which is what keeps it from drifting the first time Button changes. Each action is also an instance-swap, so a modal can swap Cancel for anything else.',
         axes: MODAL_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Are you sure?' },
@@ -4400,7 +4400,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Form',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Form, one item of it. The control is a real Input instance and also an instance swap, so a form item can wrap a Select or a Switch instead. Nothing here restates an input token.',
+          'Form, one item of it. The control is a real Input instance and also an instance swap, so a form item can wrap a Select or a Switch instead. Nothing here restates an input token.',
         axes: FORM_AXES,
         properties: [
           { name: 'Label', type: 'TEXT', defaultValue: 'Label' },
@@ -4413,7 +4413,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Table',
         category: 'Data Display',
         description:
-          'Ant Design Vue Table. The set models one cell; a table is assembled from instances of it. Only a column name can be sorted by, so only a header cell carries the sort control.',
+          'Table. The set models one cell; a table is assembled from instances of it. Only a column name can be sorted by, so only a header cell carries the sort control.',
         axes: TABLE_AXES,
         properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Value' }],
         variants: expand(TABLE_AXES).map((variant) => ({ variant, node: tableVariant(variant, fontFamily, icon) }))
@@ -4422,7 +4422,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Menu',
         category: 'Navigation',
         description:
-          'Ant Design Vue Menu. The set models one item; a menu is assembled from instances of it. The selected indicator is present on every row so the item keeps its width, and painted only on the one you are on.',
+          'Menu. The set models one item; a menu is assembled from instances of it. The selected indicator is present on every row so the item keeps its width, and painted only on the one you are on.',
         axes: MENU_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Menu item' }, ...swap('Icon', 'add')],
         variants: expand(MENU_AXES).map((variant) => ({ variant, node: menuVariant(variant, fontFamily, icon) }))
@@ -4431,7 +4431,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Dropdown',
         category: 'Navigation',
         description:
-          'Ant Design Vue Dropdown, one item of it. The same item is what a Select opens onto, which is why it is a set of its own rather than something Select restates.',
+          'Dropdown, one item of it. The same item is what a Select opens onto, which is why it is a set of its own rather than something Select restates.',
         axes: DROPDOWN_AXES,
         properties: [
           { name: 'Label', type: 'TEXT', defaultValue: 'Option' },
@@ -4445,7 +4445,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Calendar',
         category: 'Data Display',
         description:
-          'Ant Design Vue Calendar. The set models one day; a month is assembled from instances of it. Today is a ring rather than a fill, so a day can be today and the day you picked at once.',
+          'Calendar. The set models one day; a month is assembled from instances of it. Today is a ring rather than a fill, so a day can be today and the day you picked at once.',
         axes: CALENDAR_AXES,
         properties: [{ name: 'Date', type: 'TEXT', defaultValue: '13' }],
         variants: expand(CALENDAR_AXES).map((variant) => ({ variant, node: calendarVariant(variant, fontFamily) }))
@@ -4454,7 +4454,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Carousel',
         category: 'Data Display',
         description:
-          'Ant Design Vue Carousel. The set models one dot; the run of them says how many slides there are. The active dot is wider rather than a different shape, which is how antd draws it.',
+          'Carousel. The set models one dot; the run of them says how many slides there are. The active dot is wider rather than a different shape, which keeps the run reading as one continuous stripe.',
         axes: CAROUSEL_AXES,
         properties: [],
         variants: expand(CAROUSEL_AXES).map((variant) => ({ variant, node: carouselVariant(variant) }))
@@ -4463,7 +4463,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Image',
         category: 'Data Display',
         description:
-          'Ant Design Vue Image. What the library can ship is the box and what stands in for a picture that has not arrived, or will not.',
+          'Image. What the library can ship is the box and what stands in for a picture that has not arrived, or will not.',
         axes: IMAGE_AXES,
         properties: [],
         variants: expand(IMAGE_AXES).map((variant) => ({ variant, node: imageVariant(variant, icon) }))
@@ -4472,7 +4472,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'QRCode',
         category: 'Data Display',
         description:
-          'Ant Design Vue QRCode. The code itself is generated and never drawn here — a fake one would scan to nothing — so the set ships the square it lives in and the cover that says it has gone stale.',
+          'QRCode. The code itself is generated and never drawn here — a fake one would scan to nothing — so the set ships the square it lives in and the cover that says it has gone stale.',
         axes: QRCODE_AXES,
         properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Expired — tap to refresh', optional: true }],
         variants: expand(QRCODE_AXES).map((variant) => ({ variant, node: qrcodeVariant(variant, fontFamily, icon) }))
@@ -4481,7 +4481,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'PageHeader',
         category: 'Navigation',
         description:
-          'Ant Design Vue PageHeader. The actions are real Button instances, and the way back is the same chevron a Pagination uses.',
+          'PageHeader. The actions are real Button instances, and the way back is the same chevron a Pagination uses.',
         axes: PAGE_HEADER_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Page title' },
@@ -4497,7 +4497,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Tour',
         category: 'Data Display',
         description:
-          'Ant Design Vue Tour. There is nowhere to go back to from the first stop, so that row carries no Previous — which is why the step is an axis rather than a label.',
+          'Tour. There is nowhere to go back to from the first stop, so that row carries no Previous — which is why the step is an axis rather than a label.',
         axes: TOUR_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'This is the thing' },
@@ -4512,7 +4512,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Transfer',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Transfer. Two panels with real Buttons between them, at the disabled state the whole control is in.',
+          'Transfer. Two panels with real Buttons between them, at the disabled state the whole control is in.',
         axes: TRANSFER_AXES,
         properties: [],
         variants: expand(TRANSFER_AXES).map((variant) => ({ variant, node: transferVariant(variant, fontFamily) }))
@@ -4521,7 +4521,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Cascader',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Cascader, closed. A Select by another name: the field is an Input wearing a chevron, and what differs is the panel it opens, which is a tree of Dropdown items.',
+          'Cascader, closed. A Select by another name: the field is an Input wearing a chevron, and what differs is the panel it opens, which is a tree of Dropdown items.',
         axes: PICKER_AXES,
         properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
         variants: expand(PICKER_AXES).map((variant) => ({
@@ -4533,7 +4533,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'TreeSelect',
         category: 'Data Entry',
         description:
-          'Ant Design Vue TreeSelect, closed. The same field again; the panel it opens is a Tree rather than a flat list.',
+          'TreeSelect, closed. The same field again; the panel it opens is a Tree rather than a flat list.',
         axes: PICKER_AXES,
         properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
         variants: expand(PICKER_AXES).map((variant) => ({
@@ -4545,7 +4545,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Tree',
         category: 'Data Display',
         description:
-          'Ant Design Vue Tree. The set models one node; a tree is assembled from instances, indented by tree/base/indent. The tick is a real Checkbox instance, and a leaf keeps the chevron box and loses the chevron so every node lines up.',
+          'Tree. The set models one node; a tree is assembled from instances, indented by tree/base/indent. The tick is a real Checkbox instance, and a leaf keeps the chevron box and loses the chevron so every node lines up.',
         axes: TREE_AXES,
         properties: [
           { name: 'Label', type: 'TEXT', defaultValue: 'Node' },
@@ -4557,7 +4557,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Anchor',
         category: 'Navigation',
         description:
-          'Ant Design Vue Anchor. The set models one link; a rail is assembled from instances of it. The rail runs the whole way and only changes colour, so the links never shift sideways as you scroll past them.',
+          'Anchor. The set models one link; a rail is assembled from instances of it. The rail runs the whole way and only changes colour, so the links never shift sideways as you scroll past them.',
         axes: ANCHOR_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Section' }],
         variants: expand(ANCHOR_AXES).map((variant) => ({ variant, node: anchorVariant(variant, fontFamily) }))
@@ -4566,7 +4566,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Typography',
         category: 'General',
         description:
-          'Ant Design Vue Typography. Size and leading come from the text styles, which every text node already uses; what this set carries is what the text means — secondary, success, danger, a link.',
+          'Typography. Size and leading come from the text styles, which every text node already uses; what this set carries is what the text means — secondary, success, danger, a link.',
         axes: TYPOGRAPHY_AXES,
         properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Text' }],
         variants: expand(TYPOGRAPHY_AXES).map((variant) => ({ variant, node: typographyVariant(variant, fontFamily) }))
@@ -4575,7 +4575,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'FloatButton',
         category: 'General',
         description:
-          'Ant Design Vue FloatButton. A button that floats over the page rather than sitting in it, which is why it carries its own elevation and not the button tokens.',
+          'FloatButton. A button that floats over the page rather than sitting in it, which is why it carries its own elevation and not the button tokens.',
         axes: FLOAT_BUTTON_AXES,
         properties: [...swap('Icon', 'add')],
         variants: expand(FLOAT_BUTTON_AXES).map((variant) => ({ variant, node: floatButtonVariant(variant, icon) }))
@@ -4584,7 +4584,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'DatePicker',
         category: 'Data Entry',
         description:
-          'Ant Design Vue DatePicker, closed. The field is an Input wearing a calendar, so it inherits every input token rather than restating them. The panel it opens is a calendar, which is its own component.',
+          'DatePicker, closed. The field is an Input wearing a calendar, so it inherits every input token rather than restating them. The panel it opens is a calendar, which is its own component.',
         axes: PICKER_AXES,
         properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
         variants: expand(PICKER_AXES).map((variant) => ({
@@ -4596,7 +4596,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'TimePicker',
         category: 'Data Entry',
         description:
-          'Ant Design Vue TimePicker, closed. The same field as a DatePicker wearing a clock instead of a calendar.',
+          'TimePicker, closed. The same field as a DatePicker wearing a clock instead of a calendar.',
         axes: PICKER_AXES,
         properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
         variants: expand(PICKER_AXES).map((variant) => ({
@@ -4608,7 +4608,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Upload',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Upload. Two ways in, as antd has it: a real Button instance with a file line under it, or an area you drop onto with the dashed edge that says so.',
+          'Upload. Two ways in: a real Button instance with a file line under it, or an area you drop onto with the dashed edge that says so.',
         axes: UPLOAD_AXES,
         properties: [
           { name: 'File', type: 'TEXT', defaultValue: 'report.pdf' },
@@ -4620,7 +4620,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Rate',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Rate. The set models one star; a rating is assembled from instances of it, which is also how a half star is drawn.',
+          'Rate. The set models one star; a rating is assembled from instances of it, which is also how a half star is drawn.',
         axes: RATE_AXES,
         properties: [],
         variants: expand(RATE_AXES).map((variant) => ({ variant, node: rateVariant(variant, icon) }))
@@ -4629,7 +4629,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Descriptions',
         category: 'Data Display',
         description:
-          'Ant Design Vue Descriptions. The set models one label-and-value pair. A bordered pair fills its label cell and pads both halves; an unbordered one is two lines of text with a gap.',
+          'Descriptions. The set models one label-and-value pair. A bordered pair fills its label cell and pads both halves; an unbordered one is two lines of text with a gap.',
         axes: DESCRIPTIONS_AXES,
         properties: [
           { name: 'Label', type: 'TEXT', defaultValue: 'Label' },
@@ -4644,7 +4644,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Popover',
         category: 'Data Display',
         description:
-          'Ant Design Vue Popover. A Tooltip with room for a title, which is why it sits on a raised surface rather than the inverted one a tooltip uses.',
+          'Popover. A Tooltip with room for a title, which is why it sits on a raised surface rather than the inverted one a tooltip uses.',
         axes: POPOVER_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Title', optional: true },
@@ -4656,7 +4656,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Drawer',
         category: 'Feedback',
         description:
-          'Ant Design Vue Drawer. placement decides which way the footer actions sit, and the footer holds real Button instances. A drawer has no corner radius: it is flush with the edge it came in from.',
+          'Drawer. placement decides which way the footer actions sit, and the footer holds real Button instances. A drawer has no corner radius: it is flush with the edge it came in from.',
         axes: DRAWER_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Details' },
@@ -4670,7 +4670,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Popconfirm',
         category: 'Feedback',
         description:
-          'Ant Design Vue Popconfirm. A question with two small Button instances under it — small, because a popconfirm is a footnote rather than a dialogue.',
+          'Popconfirm. A question with two small Button instances under it — small, because a popconfirm is a footnote rather than a dialogue.',
         axes: POPCONFIRM_AXES,
         properties: [
           { name: 'Text', type: 'TEXT', defaultValue: 'Delete this?' },
@@ -4683,7 +4683,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Select',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Select, closed. The field is an Input wearing a chevron, so it inherits every input token rather than restating them. The open panel is assembled from Dropdown items.',
+          'Select, closed. The field is an Input wearing a chevron, so it inherits every input token rather than restating them. The open panel is assembled from Dropdown items.',
         axes: SELECT_AXES,
         properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
         variants: expand(SELECT_AXES).map((variant) => ({ variant, node: selectVariant(variant, fontFamily, icon) }))
@@ -4692,7 +4692,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Pagination',
         category: 'Navigation',
         description:
-          'Ant Design Vue Pagination. The set models one item; a pager is assembled from instances of it. An ellipsis is a gap in the run of pages rather than a place you can go, so it wears no border.',
+          'Pagination. The set models one item; a pager is assembled from instances of it. An ellipsis is a gap in the run of pages rather than a place you can go, so it wears no border.',
         axes: PAGINATION_AXES,
         properties: [{ name: 'Number', type: 'TEXT', defaultValue: '1', optional: true }],
         variants: expand(PAGINATION_AXES).map((variant) => ({
@@ -4704,7 +4704,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Empty',
         category: 'Data Display',
         description:
-          'Ant Design Vue Empty. Whether a description shows is the prop; the illustration is an instance of the icon set the system adopted rather than a bitmap nobody can recolour.',
+          'Empty. Whether a description shows is the prop; the illustration is an instance of the icon set the system adopted rather than a bitmap nobody can recolour.',
         axes: EMPTY_AXES,
         properties: [{ name: 'Description', type: 'TEXT', defaultValue: 'No data', optional: true }],
         variants: expand(EMPTY_AXES).map((variant) => ({ variant, node: emptyVariant(variant, fontFamily, icon) }))
@@ -4713,7 +4713,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Result',
         category: 'Feedback',
         description:
-          'Ant Design Vue Result. status is the prop, and it picks both the icon and its colour. The 404, 403 and 500 statuses antd also offers are illustrations rather than icons, so they are left out rather than faked.',
+          'Result. status is the prop, and it picks both the icon and its colour. The 404, 403 and 500 statuses seen elsewhere are illustrations rather than icons, so they are left out rather than faked.',
         axes: RESULT_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Something finished' },
@@ -4725,7 +4725,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Statistic',
         category: 'Data Display',
         description:
-          'Ant Design Vue Statistic. The trend axis is not an antd prop but a composition antd documents: a value with an arrow and a colour that says which way it went.',
+          'Statistic. The trend axis is not a prop but a composition built from one: a value with an arrow and a colour that says which way it went.',
         axes: STATISTIC_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Active users' },
@@ -4740,7 +4740,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Message',
         category: 'Feedback',
         description:
-          'Ant Design Vue message. type is the prop; loading borrows the info colour and the spinner, because it is news rather than a verdict.',
+          'message. type is the prop; loading borrows the info colour and the spinner, because it is news rather than a verdict.',
         axes: MESSAGE_AXES,
         properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Saved' }],
         variants: expand(MESSAGE_AXES).map((variant) => ({ variant, node: messageVariant(variant, fontFamily, icon) }))
@@ -4749,7 +4749,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Notification',
         category: 'Feedback',
         description:
-          'Ant Design Vue notification. A message with room for a title, a body and a way out. It reuses the message icon colours rather than restating them, because they say the same thing.',
+          'notification. A message with room for a title, a body and a way out. It reuses the message icon colours rather than restating them, because they say the same thing.',
         axes: NOTIFICATION_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Notification' },
@@ -4764,7 +4764,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Skeleton',
         category: 'Feedback',
         description:
-          'Ant Design Vue Skeleton. The set models one block; a loading layout is assembled from instances. An avatar block is square by side, the others by height — the shape is what decides which dimension the token drives.',
+          'Skeleton. The set models one block; a loading layout is assembled from instances. An avatar block is square by side, the others by height — the shape is what decides which dimension the token drives.',
         axes: SKELETON_AXES,
         properties: [],
         variants: expand(SKELETON_AXES).map((variant) => ({ variant, node: skeletonVariant(variant) }))
@@ -4773,7 +4773,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Slider',
         category: 'Data Entry',
         description:
-          'Ant Design Vue Slider. disabled is the prop; where the handle sits is a width, which is the one thing here no token can describe, so it is a literal the designer drags.',
+          'Slider. disabled is the prop; where the handle sits is a width, which is the one thing here no token can describe, so it is a literal the designer drags.',
         axes: SLIDER_AXES,
         properties: [],
         variants: expand(SLIDER_AXES).map((variant) => ({ variant, node: sliderVariant(variant) }))
@@ -4782,7 +4782,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Steps',
         category: 'Navigation',
         description:
-          'Ant Design Vue Steps. The set models one step; a stepper is assembled from instances of it. A finished step shows a tick and a failed one a cross, so both take an icon rather than a number.',
+          'Steps. The set models one step; a stepper is assembled from instances of it. A finished step shows a tick and a failed one a cross, so both take an icon rather than a number.',
         axes: STEPS_AXES,
         properties: [{ name: 'Title', type: 'TEXT', defaultValue: 'Step' }],
         variants: expand(STEPS_AXES).map((variant) => ({ variant, node: stepsVariant(variant, fontFamily, icon) }))
@@ -4791,7 +4791,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Timeline',
         category: 'Data Display',
         description:
-          'Ant Design Vue Timeline. The set models one entry; a timeline is assembled from instances of it. The line runs from an entry to the next, so the last entry has none.',
+          'Timeline. The set models one entry; a timeline is assembled from instances of it. The line runs from an entry to the next, so the last entry has none.',
         axes: TIMELINE_AXES,
         properties: [
           { name: 'Text', type: 'TEXT', defaultValue: 'Something happened' },
@@ -4803,7 +4803,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Collapse',
         category: 'Data Display',
         description:
-          'Ant Design Vue Collapse. expanded and disabled are props. A collapsed panel has no body node at all, so the content property is attached only to the rows that show one.',
+          'Collapse. expanded and disabled are props. A collapsed panel has no body node at all, so the content property is attached only to the rows that show one.',
         axes: COLLAPSE_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'Panel' },
@@ -4815,7 +4815,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Segmented',
         category: 'Data Display',
         description:
-          'Ant Design Vue Segmented. The set models one segment; a control is assembled from instances of it.',
+          'Segmented. The set models one segment; a control is assembled from instances of it.',
         axes: SEGMENTED_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Segment' }],
         variants: expand(SEGMENTED_AXES).map((variant) => ({ variant, node: segmentedVariant(variant, fontFamily) }))
@@ -4824,7 +4824,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'InputNumber',
         category: 'Data Entry',
         description:
-          'Ant Design Vue InputNumber. The field is an Input with a stepper welded to its right edge, so it inherits every input token rather than restating them under a second name.',
+          'InputNumber. The field is an Input with a stepper welded to its right edge, so it inherits every input token rather than restating them under a second name.',
         axes: INPUT_NUMBER_AXES,
         properties: [{ name: 'Placeholder', type: 'TEXT', defaultValue: 'Please enter' }],
         variants: expand(INPUT_NUMBER_AXES).map((variant) => ({
@@ -4836,7 +4836,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Breadcrumb',
         category: 'Navigation',
         description:
-          'Ant Design Vue Breadcrumb. The set models one crumb; a trail is assembled from instances of it. The current crumb carries no separator, because nothing follows it.',
+          'Breadcrumb. The set models one crumb; a trail is assembled from instances of it. The current crumb carries no separator, because nothing follows it.',
         axes: BREADCRUMB_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Section' }],
         variants: expand(BREADCRUMB_AXES).map((variant) => ({
@@ -4848,7 +4848,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Tabs',
         category: 'Data Display',
         description:
-          'Ant Design Vue Tabs. The set models one tab; a tab bar is assembled from instances of it. The indicator is present on every row so the tab keeps its height, and painted only on the selected one.',
+          'Tabs. The set models one tab; a tab bar is assembled from instances of it. The indicator is present on every row so the tab keeps its height, and painted only on the selected one.',
         axes: TABS_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Tab' }],
         variants: expand(TABS_AXES).map((variant) => ({ variant, node: tabsVariant(variant, fontFamily) }))
@@ -4857,7 +4857,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Tooltip',
         category: 'Data Display',
         description:
-          'Ant Design Vue Tooltip. placement is a prop, and it is what decides which side the arrow sits on: a tooltip placed above its target points down.',
+          'Tooltip. placement is a prop, and it is what decides which side the arrow sits on: a tooltip placed above its target points down.',
         axes: TOOLTIP_AXES,
         properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'Tooltip' }],
         variants: expand(TOOLTIP_AXES).map((variant) => ({ variant, node: tooltipVariant(variant, fontFamily) }))
@@ -4866,7 +4866,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Spin',
         category: 'Feedback',
         description:
-          'Ant Design Vue Spin. size and whether a tip shows are props; the spinner itself is an instance of the icon set the system adopted.',
+          'Spin. size and whether a tip shows are props; the spinner itself is an instance of the icon set the system adopted.',
         axes: SPIN_AXES,
         properties: [{ name: 'Tip', type: 'TEXT', defaultValue: 'Loading', optional: true }],
         variants: expand(SPIN_AXES).map((variant) => ({ variant, node: spinVariant(variant, fontFamily, icon) }))
@@ -4875,7 +4875,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Avatar',
         category: 'Data Display',
         description:
-          'Ant Design Vue Avatar. size and shape are props, so they are variant axes; the initial is per-instance. An image avatar is the same component with the initial replaced by a fill.',
+          'Avatar. size and shape are props, so they are variant axes; the initial is per-instance. An image avatar is the same component with the initial replaced by a fill.',
         axes: AVATAR_AXES,
         properties: [{ name: 'Initial', type: 'TEXT', defaultValue: 'A' }],
         variants: expand(AVATAR_AXES).map((variant) => ({ variant, node: avatarVariant(variant, fontFamily) }))
@@ -4884,7 +4884,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'List',
         category: 'Data Display',
         description:
-          'Ant Design Vue List. The set models one row; a list is assembled from instances of it. The avatar is a real Avatar instance rather than a circle drawn here again.',
+          'List. The set models one row; a list is assembled from instances of it. The avatar is a real Avatar instance rather than a circle drawn here again.',
         axes: LIST_AXES,
         properties: [
           { name: 'Title', type: 'TEXT', defaultValue: 'List item' },
@@ -4897,7 +4897,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Comment',
         category: 'Data Display',
         description:
-          'Ant Design Vue Comment. The avatar is a real Avatar instance, and a comment sits on the page rather than in a box — the surface token is there so a threaded view can tint it.',
+          'Comment. The avatar is a real Avatar instance, and a comment sits on the page rather than in a box — the surface token is there so a threaded view can tint it.',
         axes: COMMENT_AXES,
         properties: [
           { name: 'Author', type: 'TEXT', defaultValue: 'Someone' },
@@ -4912,7 +4912,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Badge',
         category: 'Data Display',
         description:
-          'Ant Design Vue Badge. status and dot are props, so they are variant axes; the count is per-instance. A dot variant carries no count node, so it declares no count property.',
+          'Badge. status and dot are props, so they are variant axes; the count is per-instance. A dot variant carries no count node, so it declares no count property.',
         axes: BADGE_AXES,
         properties: [{ name: 'Count', type: 'TEXT', defaultValue: '8', optional: true }],
         variants: expand(BADGE_AXES).map((variant) => ({ variant, node: badgeVariant(variant, fontFamily) }))
@@ -4921,7 +4921,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Divider',
         category: 'Layout',
         description:
-          'Ant Design Vue Divider. type and whether it carries a label are props. A vertical divider has no label in antd, so those rows are a plain rule — the label property is attached only where it exists.',
+          'Divider. type and whether it carries a label are props. A vertical divider carries no label, so those rows are a plain rule — the label property is attached only where it exists.',
         axes: DIVIDER_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Section', optional: true }],
         variants: expand(DIVIDER_AXES).map((variant) => ({ variant, node: dividerVariant(variant, fontFamily) }))
@@ -4930,7 +4930,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Flex',
         category: 'Layout',
         description:
-          'Ant Design Vue Flex. Direction, alignment and distribution are layout props, so they become variants over the same token-bound container.',
+          'Flex. Direction, alignment and distribution are layout props, so they become variants over the same token-bound container.',
         axes: FLEX_AXES,
         properties: [],
         variants: expand(FLEX_AXES).map((variant) => ({ variant, node: flexVariant(variant, fontFamily) }))
@@ -4939,7 +4939,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Grid',
         category: 'Layout',
         description:
-          'Ant Design Vue Grid. The set models a row preview with column count and gutter variants; production layouts are assembled from instances.',
+          'Grid. The set models a row preview with column count and gutter variants; production layouts are assembled from instances.',
         axes: GRID_AXES,
         properties: [],
         variants: expand(GRID_AXES).map((variant) => ({ variant, node: gridVariant(variant, fontFamily) }))
@@ -4948,7 +4948,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Layout',
         category: 'Layout',
         description:
-          'Ant Design Vue Layout. Header, Sider, Content and Footer are the regions designers combine into application shells.',
+          'Layout. Header, Sider, Content and Footer are the regions designers combine into application shells.',
         axes: LAYOUT_AXES,
         properties: [{ name: 'Region', type: 'TEXT', defaultValue: 'Content' }],
         variants: expand(LAYOUT_AXES).map((variant) => ({ variant, node: layoutVariant(variant, fontFamily) }))
@@ -4957,7 +4957,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Space',
         category: 'Layout',
         description:
-          'Ant Design Vue Space. Direction and size are the props that determine how a run of child instances breathes.',
+          'Space. Direction and size are the props that determine how a run of child instances breathes.',
         axes: SPACE_AXES,
         properties: [],
         variants: expand(SPACE_AXES).map((variant) => ({ variant, node: spaceVariant(variant, fontFamily) }))
@@ -4966,7 +4966,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Splitter',
         category: 'Layout',
         description:
-          'Ant Design Vue Splitter. The component previews the two-pane composition and its drag handle in horizontal or vertical orientation.',
+          'Splitter. The component previews the two-pane composition and its drag handle in horizontal or vertical orientation.',
         axes: SPLITTER_AXES,
         properties: [],
         variants: expand(SPLITTER_AXES).map((variant) => ({ variant, node: splitterVariant(variant) }))
@@ -4975,7 +4975,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Progress',
         category: 'Feedback',
         description:
-          'Ant Design Vue Progress, line type. status and showInfo are props; percent is the one thing here no token can describe, so the filled width is a literal the designer overrides.',
+          'Progress, line type. status and showInfo are props; percent is the one thing here no token can describe, so the filled width is a literal the designer overrides.',
         axes: PROGRESS_AXES,
         properties: [{ name: 'Info', type: 'TEXT', defaultValue: '40%', optional: true }],
         variants: expand(PROGRESS_AXES).map((variant) => ({ variant, node: progressVariant(variant, fontFamily) }))
@@ -4984,7 +4984,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Alert',
         category: 'Feedback',
         description:
-          'Ant Design Vue Alert. type, description and closable are props, so they are variant axes; the message and description copy are per-instance, so they are component properties. The description property is named apart from the axis that shows it, because Figma would otherwise list two controls called Description.',
+          'Alert. type, description and closable are props, so they are variant axes; the message and description copy are per-instance, so they are component properties. The description property is named apart from the axis that shows it, because Figma would otherwise list two controls called Description.',
         axes: ALERT_AXES,
         properties: [
           { name: 'Message', type: 'TEXT', defaultValue: 'Alert message' },
@@ -5004,7 +5004,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Watermark',
         category: 'Feedback',
         description:
-          'Ant Design Vue Watermark. The mark text is an instance property; the blocked axis covers the heavier compliance state without baking colour into the component.',
+          'Watermark. The mark text is an instance property; the blocked axis covers the heavier compliance state without baking colour into the component.',
         axes: WATERMARK_AXES,
         properties: [{ name: 'Text', type: 'TEXT', defaultValue: 'HERTLS' }],
         variants: expand(WATERMARK_AXES).map((variant) => ({ variant, node: watermarkVariant(variant, fontFamily) }))
@@ -5013,7 +5013,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Affix',
         category: 'Other',
         description:
-          'Ant Design Vue Affix. It is a positioning service around content, so the set represents the pinned container and its top/bottom offset mode.',
+          'Affix. It is a positioning service around content, so the set represents the pinned container and its top/bottom offset mode.',
         axes: AFFIX_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Affixed content' }],
         variants: expand(AFFIX_AXES).map((variant) => ({ variant, node: utilityVariant('Affix', 'affix', variant.Offset, fontFamily) }))
@@ -5022,7 +5022,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'App',
         category: 'Other',
         description:
-          'Ant Design Vue App. It provides the context host for message, modal and notification APIs; the variants distinguish file-wide and local scopes.',
+          'App. It provides the context host for message, modal and notification APIs; the variants distinguish file-wide and local scopes.',
         axes: APP_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'App provider' }],
         variants: expand(APP_AXES).map((variant) => ({ variant, node: utilityVariant('App', 'app', variant.Scope, fontFamily) }))
@@ -5031,7 +5031,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'ConfigProvider',
         category: 'Other',
         description:
-          'Ant Design Vue ConfigProvider. Theme mode is surfaced as variants because designers use it to test how tokens flow through a subtree.',
+          'ConfigProvider. Theme mode is surfaced as variants because designers use it to test how tokens flow through a subtree.',
         axes: CONFIG_PROVIDER_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Theme provider' }],
         variants: expand(CONFIG_PROVIDER_AXES).map((variant) => ({
@@ -5043,7 +5043,7 @@ export function buildComponentsExport(library: TokenLibrary): FigmaComponentsExp
         name: 'Util',
         category: 'Other',
         description:
-          'Ant Design Vue Util. The documented helper APIs are represented as service cards so teams can include them in design-system maps.',
+          'Util. The documented helper APIs are represented as service cards so teams can include them in design-system maps.',
         axes: UTIL_AXES,
         properties: [{ name: 'Label', type: 'TEXT', defaultValue: 'Utility API' }],
         variants: expand(UTIL_AXES).map((variant) => ({ variant, node: utilityVariant('Util', 'util', variant.API, fontFamily) }))

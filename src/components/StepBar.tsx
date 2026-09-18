@@ -3,7 +3,7 @@ import type { StepId } from '../lib/uiState';
 
 export type StepStatus = 'notStarted' | 'inProgress' | 'visited' | 'done';
 
-export const STEP_ORDER: StepId[] = ['brand', 'system', 'check', 'export'];
+export const STEP_ORDER: StepId[] = ['create', 'preview', 'download'];
 
 export function computeStepStatuses(current: StepId): Record<StepId, StepStatus> {
   const currentIndex = STEP_ORDER.indexOf(current);

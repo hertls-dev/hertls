@@ -3,78 +3,96 @@ import { sampleLibrary } from './domain/sampleLibrary';
 import { buildSyncedLibrary } from './lib/syncedLibrary';
 import type { TokenLibrary } from './domain/types';
 import { AppShell } from './components/AppShell';
-import { StepBar, computeStepStatuses, STEP_ORDER } from './components/StepBar';
-import { StepScene } from './components/StepScene';
+import { StepBar, computeStepStatuses } from './components/StepBar';
 import { HealthBar } from './components/HealthBar';
-import { StepIntro } from './components/StepIntro';
 import { Disclosure } from './shared/ui/Disclosure';
-import { ColorRampGenerator, deriveSystemColors, type SystemColorInput } from './features/variables/ColorRampGenerator';
-import { createColorVariables, updateThemeCollection } from './features/variables/PrimitiveSetupPanel';
 import { VariablesManager } from './features/variables/VariablesManager';
 import { StylesManager } from './features/styles/StylesManager';
 import { BindingsManager } from './features/bindings/BindingsManager';
-import { ImportExportPanel } from './features/import-export/ImportExportPanel';
-import { ComponentPreview } from './features/preview/ComponentPreview';
 import { PayloadPreview } from './features/preview/PayloadPreview';
 import { SpecValidationPanel } from './features/spec-validation/SpecValidationPanel';
+import { CreateStep } from './features/workflow/CreateStep';
+import { PreviewStep } from './features/workflow/PreviewStep';
+import { DownloadStep } from './features/workflow/DownloadStep';
+import { deriveSystemColors, type SystemColorInput } from './features/variables/ColorRampGenerator';
+import { deriveFontFamily } from './features/variables/FontFamilyEditor';
+import { deriveIconLibrary, type IconLibrarySelection } from './features/variables/IconLibraryEditor';
 import { getCopy, type Language } from './i18n';
 import { clearLibrary, loadLibrary, saveLibrary, savedAt } from './lib/persistence';
 import { validateVariableSpec } from './lib/variableSpecRules';
 import { loadCurrentStep, saveCurrentStep, type StepId } from './lib/uiState';
-import { useCinematicScroll } from './lib/cinematicScroll';
-import { preferredScrollBehavior } from './lib/motionPreference';
-
-// `meta.updatedAt` is stamped fresh every time a library is built, so two libraries with
-// identical content never compare equal by raw JSON — this is the one field "has anything
-// actually changed?" has to look past.
-function withoutTimestamp(library: TokenLibrary): TokenLibrary {
-  return { ...library, meta: { ...library.meta, updatedAt: '' } };
-}
+import type { ImportedFigmaBundle } from './lib/figmaBundle';
 
 export default function App() {
-  // A previous session's work first; otherwise the library a designer ends up with after
-  // pressing every sync button. The raw starter is a stub whose styles and bindings point at
-  // tokens the panels have yet to create, so shipping it as the initial state meant the Spec
-  // Gate opened on 41 self-inflicted errors.
-  // Read once: the saved library is the largest JSON this app parses, and asking for it twice
-  // to answer two questions about the same answer doubles the cost of a cold start.
   const [restored] = useState(() => loadLibrary());
   const [library, setLibrary] = useState<TokenLibrary>(() => restored ?? buildSyncedLibrary(sampleLibrary));
   const [restoredFrom, setRestoredFrom] = useState<string | null>(() => (restored ? savedAt() : null));
   const [language, setLanguage] = useState<Language>('en');
   const copy = getCopy(language);
+  const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
+  const [fontFamily, setFontFamily] = useState(() => deriveFontFamily(library));
+  const [iconLibrary, setIconLibrary] = useState<IconLibrarySelection>(() => deriveIconLibrary(library));
+  const [currentStep, setCurrentStep] = useState<StepId>(() => loadCurrentStep() ?? 'create');
+  const [dirtyPanels, setDirtyPanels] = useState<Record<string, boolean>>({});
+  const [payloadOpen, setPayloadOpen] = useState(false);
+  const [importedBundle, setImportedBundle] = useState<ImportedFigmaBundle | null>(null);
 
   useEffect(() => {
     document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
   }, [language]);
 
-  // The library a cold start ships, computed once so "has this been edited?" is a comparison
-  // rather than a guess. Never blank: a fresh session is this same populated demo library, not
-  // an empty form — so there is always something concrete to reset back to.
-  const [pristineLibraryJson] = useState(() => JSON.stringify(withoutTimestamp(buildSyncedLibrary(sampleLibrary))));
-  const isCustomized = useMemo(
-    () => JSON.stringify(withoutTimestamp(library)) !== pristineLibraryJson,
-    [library, pristineLibraryJson]
-  );
-  const [justReset, setJustReset] = useState(false);
-
-  // Lifted out of the primitive-colour editor so the brand step's generator and the system
-  // step's manual per-role table are the same draft, not two copies that happen to look alike.
-  const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
-
-  // The one write the brand step is allowed to make on its own, bypassing the usual "nothing
-  // writes until Sync" rule: pressing Generate is the single action Scenario A describes taking
-  // the library from ungenerated to exportable, so it has to land immediately, not wait for a
-  // second click buried in the system step.
-  function generateColorSystem(nextColors: SystemColorInput[]): void {
-    setLibrary((current) => updateThemeCollection(current, createColorVariables(nextColors)));
-  }
-
-  // Saving on every change rather than on a button: the panels already commit through their own
-  // Sync buttons, and a second, different save action is exactly the one a designer forgets.
   useEffect(() => {
     saveLibrary(library);
   }, [library]);
+
+  useEffect(() => {
+    saveCurrentStep(currentStep);
+  }, [currentStep]);
+
+  const checks = useMemo(() => validateVariableSpec(library, language), [library, language]);
+  const previewLibrary = importedBundle?.library ?? library;
+  const previewChecks = useMemo(() => validateVariableSpec(previewLibrary, language), [previewLibrary, language]);
+  const errorCount = useMemo(() => checks.filter((check) => check.severity === 'error').length, [checks]);
+  const warningCount = useMemo(() => checks.filter((check) => check.severity === 'warning').length, [checks]);
+  const previewErrorCount = useMemo(() => previewChecks.filter((check) => check.severity === 'error').length, [previewChecks]);
+  const previewWarningCount = useMemo(() => previewChecks.filter((check) => check.severity === 'warning').length, [previewChecks]);
+  const reviewCount = useMemo(() => checks.filter((check) => check.severity === 'review').length, [checks]);
+  const unsyncedCount = useMemo(() => Object.values(dirtyPanels).filter(Boolean).length, [dirtyPanels]);
+
+  const handleDirtyChange = useCallback((panelId: string, dirty: boolean) => {
+    setDirtyPanels((current) => current[panelId] === dirty ? current : { ...current, [panelId]: dirty });
+  }, []);
+
+  const regenerate = useCallback((nextColors: SystemColorInput[], nextFont = fontFamily, nextIcons = iconLibrary) => {
+    setLibrary((current) => buildSyncedLibrary(current, nextColors, nextFont, nextIcons));
+  }, [fontFamily, iconLibrary]);
+
+  const handleColorsChange = useCallback((nextColors: SystemColorInput[]) => {
+    setColors(nextColors);
+  }, []);
+
+  const handleGeneratedColors = useCallback((nextColors: SystemColorInput[]) => {
+    setColors(nextColors);
+    regenerate(nextColors);
+  }, [regenerate]);
+
+  const handleFontFamilyChange = useCallback((nextFont: string) => {
+    setFontFamily(nextFont);
+    regenerate(colors, nextFont, iconLibrary);
+  }, [colors, iconLibrary, regenerate]);
+
+  const handleIconLibraryChange = useCallback((nextIcons: IconLibrarySelection) => {
+    setIconLibrary(nextIcons);
+    regenerate(colors, fontFamily, nextIcons);
+  }, [colors, fontFamily, regenerate]);
+
+  const useImportedBundle = useCallback((bundle: ImportedFigmaBundle) => {
+    setLibrary(bundle.library);
+    setColors(deriveSystemColors(bundle.library));
+    setFontFamily(deriveFontFamily(bundle.library));
+    setIconLibrary(deriveIconLibrary(bundle.library));
+    setImportedBundle(null);
+  }, []);
 
   function resetLibrary(): void {
     if (!window.confirm(copy.overview.confirmReset)) return;
@@ -82,199 +100,85 @@ export default function App() {
     const fresh = buildSyncedLibrary(sampleLibrary);
     setLibrary(fresh);
     setColors(deriveSystemColors(fresh));
+    setFontFamily(deriveFontFamily(fresh));
+    setIconLibrary(deriveIconLibrary(fresh));
     setRestoredFrom(null);
-    setJustReset(true);
-    window.setTimeout(() => setJustReset(false), 5000);
   }
-
-  // Computed once here rather than inside the Spec Gate panel, because the step bar and the
-  // health bar both need the same error/warning counts and neither should re-run ~7,500 checks
-  // to get them.
-  const checks = useMemo(() => validateVariableSpec(library, language), [library, language]);
-  const errorCount = useMemo(() => checks.filter((check) => check.severity === 'error').length, [checks]);
-  const warningCount = useMemo(() => checks.filter((check) => check.severity === 'warning').length, [checks]);
-  const reviewCount = useMemo(() => checks.filter((check) => check.severity === 'review').length, [checks]);
-
-  // Which setup panels currently hold a draft that differs from the library. Keyed by panel id
-  // so several panels can be dirty at once without clobbering each other's flag.
-  const [dirtyPanels, setDirtyPanels] = useState<Record<string, boolean>>({});
-  const handleDirtyChange = useCallback((panelId: string, dirty: boolean) => {
-    setDirtyPanels((current) => {
-      // Bail out on an unchanged value rather than spreading a new object: each panel's own
-      // effect re-fires whenever this callback's identity changes (it is re-created on every
-      // VariablesManager/StylesManager render), and without this guard that turns into an
-      // infinite render loop — panel effect fires, state updates, parent re-renders, panel
-      // gets a new callback identity, effect fires again.
-      if (current[panelId] === dirty) return current;
-      return { ...current, [panelId]: dirty };
-    });
-  }, []);
-  const unsyncedCount = useMemo(
-    () => Object.values(dirtyPanels).filter((dirty) => dirty).length,
-    [dirtyPanels]
-  );
-
-  const [currentStep, setCurrentStep] = useState<StepId>(() => loadCurrentStep() ?? 'brand');
-  const [payloadOpen, setPayloadOpen] = useState(false);
-  useEffect(() => {
-    saveCurrentStep(currentStep);
-  }, [currentStep]);
-
-  // Scroll-spy over the four top-level steps: whichever section sits closest to the top of the
-  // viewport becomes "current". Runs once — the four sections are static for the life of the page.
-  useEffect(() => {
-    const sections = STEP_ORDER.map((id) => document.getElementById(id)).filter(
-      (element): element is HTMLElement => element !== null
-    );
-    if (sections.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((entry) => entry.isIntersecting);
-        if (visible.length === 0) return;
-        const topmost = visible.reduce((best, entry) =>
-          entry.boundingClientRect.top < best.boundingClientRect.top ? entry : best
-        );
-        const id = topmost.target.id as StepId;
-        if (STEP_ORDER.includes(id)) setCurrentStep(id);
-      },
-      // Counts a section as "current" once it has cleared the top 15% of the viewport and until
-      // it is within 30% of the bottom — a wide enough band that a short step (Check) is not
-      // skipped over between two taller ones.
-      { rootMargin: '-15% 0px -70% 0px', threshold: [0, 1] }
-    );
-
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
-
-  // Cinematic motion is intentionally presentation-only. It never controls workflow state,
-  // scrolling, or visibility of the editing modules.
-  useCinematicScroll();
-
-  const stepStatuses = useMemo(() => computeStepStatuses(currentStep), [currentStep]);
 
   function jumpToStep(step: StepId): void {
-    document.getElementById(step)?.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' });
     setCurrentStep(step);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  const stepStatuses = useMemo(() => computeStepStatuses(currentStep), [currentStep]);
+  const advancedContent = (
+    <div className="advanced-workspace">
+      <VariablesManager library={library} onLibraryChange={setLibrary} copy={copy} colors={colors} onDirtyChange={handleDirtyChange} />
+      <StylesManager library={library} onLibraryChange={setLibrary} copy={copy} onDirtyChange={handleDirtyChange} />
+      <BindingsManager library={library} copy={copy} />
+      <Disclosure title={copy.validation.title} meta={copy.validation.summary.errors}>
+        <SpecValidationPanel checks={checks} copy={copy} library={library} />
+      </Disclosure>
+      <Disclosure title={copy.disclosure.developerPayloads} meta={copy.disclosure.advanced} onToggle={setPayloadOpen}>
+        {payloadOpen ? <PayloadPreview library={library} copy={copy} /> : null}
+      </Disclosure>
+    </div>
+  );
 
   return (
     <AppShell language={language} copy={copy} onLanguageChange={setLanguage}>
       <div className="workspace-toolbar">
         <StepBar copy={copy} current={currentStep} statuses={stepStatuses} onSelect={jumpToStep} />
-        <HealthBar
+        <HealthBar copy={copy} errors={errorCount} warnings={warningCount} unsynced={unsyncedCount} onJump={jumpToStep} />
+      </div>
+
+      {currentStep === 'create' ? (
+        <CreateStep
+          colors={colors}
+          fontFamily={fontFamily}
+          iconLibrary={iconLibrary}
+          library={library}
+          importedBundle={importedBundle}
+          copy={copy}
+          onColorsChange={handleColorsChange}
+          onGenerate={handleGeneratedColors}
+          onFontFamilyChange={handleFontFamilyChange}
+          onIconLibraryChange={handleIconLibraryChange}
+          onContinue={() => jumpToStep('preview')}
+          onReset={resetLibrary}
+          onBundleLoaded={setImportedBundle}
+          onUseImportedBundle={useImportedBundle}
+          onKeepCurrentBundle={() => setImportedBundle(null)}
+          advancedContent={advancedContent}
+        />
+      ) : null}
+
+      {currentStep === 'preview' ? (
+        <PreviewStep
+          library={previewLibrary}
+          importedBundle={importedBundle}
+          checks={previewChecks}
+          copy={copy}
+          errors={previewErrorCount}
+          warnings={previewWarningCount}
+          onBack={() => jumpToStep('create')}
+          onContinue={() => jumpToStep('download')}
+        />
+      ) : null}
+
+      {currentStep === 'download' ? (
+        <DownloadStep
+          library={library}
           copy={copy}
           errors={errorCount}
           warnings={warningCount}
-          unsynced={unsyncedCount}
-          onJump={jumpToStep}
+          reviews={reviewCount}
+          onReview={() => jumpToStep('preview')}
+          onBack={() => jumpToStep('preview')}
         />
-      </div>
+      ) : null}
 
-      <StepScene id="brand" active={currentStep === 'brand'}>
-        <StepIntro
-          index="01"
-          eyebrow={copy.overview.eyebrow}
-          title={copy.overview.title}
-          description={copy.overview.description}
-        />
-
-        <div className="restore-bar">
-          <span role="status" aria-live="polite" aria-atomic="true">
-            {justReset
-              ? copy.overview.justReset
-              : restoredFrom
-                ? copy.overview.restored.replace('{when}', new Date(restoredFrom).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US'))
-                : isCustomized
-                  ? copy.overview.status.customized
-                  : copy.overview.status.demo}
-          </span>
-          <button type="button" onClick={resetLibrary}>
-            {copy.overview.reset}
-          </button>
-        </div>
-
-        <ColorRampGenerator colors={colors} onColorsChange={setColors} onGenerate={generateColorSystem} copy={copy} />
-      </StepScene>
-
-      <StepScene id="system" active={currentStep === 'system'}>
-        <StepIntro
-          index="02"
-          eyebrow={copy.sections.system.eyebrow}
-          title={copy.sections.system.title}
-          description={copy.sections.system.description}
-        />
-
-        <nav className="section-jump-nav" aria-label={copy.sections.system.navLabel}>
-          <a href="#system-variables">{copy.variables.title}</a>
-          <a href="#system-styles">{copy.styles.title}</a>
-          <a href="#system-bindings">{copy.bindings.title}</a>
-        </nav>
-
-        <div id="system-variables" className="workspace-module">
-          <VariablesManager
-            library={library}
-            onLibraryChange={setLibrary}
-            copy={copy}
-            colors={colors}
-            onDirtyChange={handleDirtyChange}
-          />
-        </div>
-        <div id="system-styles" className="workspace-module">
-          <StylesManager library={library} onLibraryChange={setLibrary} copy={copy} onDirtyChange={handleDirtyChange} />
-        </div>
-        <div id="system-bindings" className="workspace-module">
-          <BindingsManager library={library} copy={copy} />
-        </div>
-      </StepScene>
-
-      <StepScene id="check" active={currentStep === 'check'}>
-        <StepIntro
-          index="03"
-          eyebrow={copy.sections.check.eyebrow}
-          title={copy.sections.check.title}
-          description={copy.sections.check.description}
-        />
-        <SpecValidationPanel checks={checks} copy={copy} library={library} />
-      </StepScene>
-
-      <StepScene id="export" active={currentStep === 'export'}>
-        <StepIntro
-          index="04"
-          eyebrow={copy.sections.export.eyebrow}
-          title={copy.sections.export.title}
-          description={copy.sections.export.description}
-        />
-        <nav className="section-jump-nav" aria-label={copy.importExport.navLabel}>
-          <a href="#export-deliverables">{copy.importExport.nav.deliverables}</a>
-          <a href="#export-preview">{copy.importExport.nav.preview}</a>
-          <a href="#export-developer">{copy.importExport.nav.developer}</a>
-        </nav>
-
-        <div id="export-deliverables" className="workspace-module">
-          <ImportExportPanel
-            library={library}
-            copy={copy}
-            errors={errorCount}
-            warnings={warningCount}
-            reviews={reviewCount}
-            onReview={() => jumpToStep('check')}
-          />
-        </div>
-        <div id="export-preview" className="workspace-module">
-          <ComponentPreview library={library} copy={copy} />
-        </div>
-        <div id="export-developer" className="workspace-module">
-          <Disclosure
-            title={copy.disclosure.developerPayloads}
-            meta={copy.disclosure.advanced}
-            onToggle={setPayloadOpen}
-          >
-            {payloadOpen ? <PayloadPreview library={library} copy={copy} /> : null}
-          </Disclosure>
-        </div>
-      </StepScene>
+      {restoredFrom ? <p className="save-note" role="status">{copy.overview.restored.replace('{when}', new Date(restoredFrom).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US'))}</p> : null}
     </AppShell>
   );
 }

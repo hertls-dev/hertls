@@ -7,6 +7,7 @@ import { createFigmaExportFiles } from '../../lib/figmaDtcg';
 import { createStylesExportFile } from '../../lib/figmaStyles';
 import { createComponentsExportFile } from '../../lib/figmaComponents';
 import { createIconsExportFile } from '../../lib/figmaIcons';
+import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 
 interface ImportExportPanelProps {
@@ -88,7 +89,7 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
         </div>
       </div>
 
-      <div className="export-options">
+      <div className="export-options export-options--primary-only">
         <article className="export-option export-option--primary">
           <div className="export-option__head">
             <span className="export-option__badge">{copy.importExport.primary}</span>
@@ -104,23 +105,25 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
           </button>
         </article>
 
-        <article className="export-option">
-          <h3>{copy.importExport.actions.portableTokens}</h3>
-          <p>{copy.importExport.actionDescriptions.portableTokens}</p>
-          <button type="button" onClick={handlePortableClick}>
-            {copy.importExport.actions.portableTokens}
-          </button>
-        </article>
-
-        <article className="export-option">
-          <h3>{copy.importExport.actions.iconsOnly}</h3>
-          <p>{copy.importExport.actionDescriptions.iconsOnly}</p>
-          <button type="button" onClick={() => void handleIconsClick()} disabled={exporting !== null} aria-busy={exporting === 'icons'}>
-            {exporting === 'icons' ? copy.importExport.preparing : copy.importExport.actions.iconsOnly}
-          </button>
-          <span className="export-option__hint">{copy.importExport.iconsHint}</span>
-        </article>
       </div>
+
+      <Disclosure title={copy.importExport.advancedExports} meta={copy.disclosure.advanced}>
+        <div className="export-options export-options--advanced">
+          <article className="export-option">
+            <h3>{copy.importExport.actions.portableTokens}</h3>
+            <p>{copy.importExport.actionDescriptions.portableTokens}</p>
+            <button type="button" onClick={handlePortableClick}>{copy.importExport.actions.portableTokens}</button>
+          </article>
+          <article className="export-option">
+            <h3>{copy.importExport.actions.iconsOnly}</h3>
+            <p>{copy.importExport.actionDescriptions.iconsOnly}</p>
+            <button type="button" onClick={() => void handleIconsClick()} disabled={exporting !== null} aria-busy={exporting === 'icons'}>
+              {exporting === 'icons' ? copy.importExport.preparing : copy.importExport.actions.iconsOnly}
+            </button>
+            <span className="export-option__hint">{copy.importExport.iconsHint}</span>
+          </article>
+        </div>
+      </Disclosure>
 
       {exportError ? (
         <div className="export-error" role="alert">

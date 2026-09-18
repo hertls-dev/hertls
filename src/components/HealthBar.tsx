@@ -18,24 +18,24 @@ export function HealthBar({ copy, errors, warnings, unsynced, onJump }: HealthBa
   return (
     <div className="health-bar" role="region" aria-label={copy.healthBar.label}>
       {errors > 0 ? (
-        <button type="button" className="health-bar__pill health-bar__pill--danger" onClick={() => onJump('check')}>
+        <button type="button" className="health-bar__pill health-bar__pill--danger" onClick={() => onJump('preview')}>
           {formatCount(errors, copy.healthBar.error, copy.healthBar.errors)}
         </button>
       ) : null}
       {warnings > 0 ? (
-        <button type="button" className="health-bar__pill health-bar__pill--warning" onClick={() => onJump('check')}>
+        <button type="button" className="health-bar__pill health-bar__pill--warning" onClick={() => onJump('preview')}>
           {formatCount(warnings, copy.healthBar.warning, copy.healthBar.warnings)}
         </button>
       ) : null}
       {unsynced > 0 ? (
-        <button type="button" className="health-bar__pill" onClick={() => onJump('system')}>
+        <button type="button" className="health-bar__pill" onClick={() => onJump('create')}>
           {formatCount(unsynced, copy.healthBar.unsyncedOne, copy.healthBar.unsynced)}
         </button>
       ) : null}
       <button
         type="button"
         className={`health-bar__ready health-bar__ready--${ready ? 'success' : 'danger'}`}
-        onClick={() => onJump(ready ? 'export' : 'check')}
+        onClick={() => onJump(ready ? 'download' : 'preview')}
       >
         {ready
           ? copy.healthBar.exportReady

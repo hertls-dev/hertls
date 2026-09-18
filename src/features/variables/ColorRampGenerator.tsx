@@ -291,7 +291,8 @@ export function ColorRampGenerator({
   colors,
   onColorsChange,
   onGenerate,
-  copy
+  copy,
+  simplified = false
 }: {
   colors: SystemColorInput[];
   onColorsChange: (colors: SystemColorInput[]) => void;
@@ -302,6 +303,7 @@ export function ColorRampGenerator({
    */
   onGenerate?: (colors: SystemColorInput[]) => void;
   copy: AppCopy;
+  simplified?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   /**
@@ -315,6 +317,7 @@ export function ColorRampGenerator({
   );
   const [strategy, setStrategy] = useState<ColorGenerationStrategy>('balanced');
   const [generatedAt, setGeneratedAt] = useState(0);
+  const [simplifiedTouched, setSimplifiedTouched] = useState(false);
   // The full 12-step Light/Dark visualization for all sixteen roles is the single largest
   // thing this page can render — closed by default so a fresh Brand screen is one screen, not
   // eleven. Nothing here is a Spec Gate Locate target, unlike the row table above it, so it is
@@ -342,6 +345,18 @@ export function ColorRampGenerator({
    * to change. So the designer is told which one role they will have to set by hand.
    */
   const collisions = useMemo(() => (seedPreview ? findSeedCollisions(seedPreview) : []), [seedPreview]);
+
+  const simplifiedColors = useMemo(
+    () => (seedPreview ? applyGeneratedSeeds(colors, debouncedPrimarySeed, strategy) : null),
+    [colors, debouncedPrimarySeed, seedPreview, strategy]
+  );
+
+  useEffect(() => {
+    if (!simplified || !simplifiedTouched || !simplifiedColors) return;
+    if (JSON.stringify(simplifiedColors) === JSON.stringify(colors)) return;
+    onColorsChange(simplifiedColors);
+    onGenerate?.(simplifiedColors);
+  }, [colors, onColorsChange, onGenerate, simplified, simplifiedColors, simplifiedTouched]);
 
   /**
    * Generating is a button, never a side effect of typing.
@@ -437,6 +452,54 @@ export function ColorRampGenerator({
     await navigator.clipboard.writeText(output);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
+  }
+
+  if (simplified) {
+    return (
+      <section className="create-card create-card--brand">
+        <div className="create-card__heading">
+          <div>
+            <p className="eyebrow">{copy.create.brand}</p>
+            <h3>{copy.create.brand}</h3>
+            <p>{copy.create.brandDescription}</p>
+          </div>
+        </div>
+        <label className="create-field">
+          <span>{copy.create.colorLabel}</span>
+          <div className="color-input-wrap">
+            <span className="color-input-swatch" style={{ background: seedPreview?.primary ?? '#381E72' }} aria-hidden="true" />
+            <input
+              value={primarySeed}
+              onChange={(event) => {
+                setSimplifiedTouched(true);
+                setPrimarySeed(event.target.value);
+              }}
+              aria-invalid={seedPreview === null}
+              aria-describedby="create-color-error"
+            />
+          </div>
+        </label>
+        <p className="create-field__error" id="create-color-error" role="alert">
+          {seedPreview === null ? copy.create.invalidColor : ''}
+        </p>
+        {seedPreview ? (
+          <div className="palette-preview" aria-label={copy.create.palette}>
+            {[
+              seedPreview.neutral,
+              seedPreview.primary,
+              seedPreview.danger,
+              seedPreview.success,
+              seedPreview.warning,
+              seedPreview.info,
+              seedPreview.accent,
+              seedPreview.secondary,
+              ...seedPreview.charts.slice(0, 4)
+            ].map((hex, index) => <span key={`${hex}-${index}`} style={{ background: hex }} title={hex} />)}
+          </div>
+        ) : null}
+        <small className="create-card__hint">{copy.create.palette}</small>
+      </section>
+    );
   }
 
   return (

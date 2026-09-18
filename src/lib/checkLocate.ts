@@ -87,7 +87,7 @@ function matchCollection(text: string, library: TokenLibrary): string | null {
 }
 
 export function resolveLocateTarget(check: VariableSpecCheck, library: TokenLibrary): LocateTarget {
-  const fallbackStep: StepId = 'system';
+  const fallbackStep: StepId = 'create';
 
   // Most checks lead their title with the thing they are about (`${variable.name} naming`), but
   // a few reuse one generic title across many variables and only name the offender in the detail
