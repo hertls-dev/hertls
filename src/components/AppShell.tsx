@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import type { AppCopy, Language } from '../i18n';
+import { AccountMenu } from './AccountMenu';
+import { ExpiryBanner } from './ExpiryBanner';
 
 interface AppShellProps {
   children: ReactNode;
@@ -16,6 +18,7 @@ export function AppShell({ children, language, copy, onLanguageChange }: AppShel
         {copy.accessibility.skipToContent}
       </a>
       <div className="app-shell">
+        <ExpiryBanner copy={copy} />
         <header className="site-header">
           <a className="site-header__brand" href="#main-workspace" aria-label={copy.sidebar.title}>
             <span className="brand-mark" aria-hidden="true">H</span>
@@ -44,6 +47,8 @@ export function AppShell({ children, language, copy, onLanguageChange }: AppShel
               </TabsPrimitive.List>
             </div>
           </TabsPrimitive.Root>
+
+            <AccountMenu copy={copy} />
         </header>
         <main id="main-workspace" className="main-content" tabIndex={-1}>
           {children}

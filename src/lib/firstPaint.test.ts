@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import App from '../App';
+import { AuthProvider } from './auth/AuthProvider';
+import { LanguageProvider } from './language';
 import { TokenSelect } from '../shared/ui/TokenSelect';
 
 /**
@@ -15,7 +18,12 @@ import { TokenSelect } from '../shared/ui/TokenSelect';
  * The numbers below are a ceiling, not a target. They are deliberately loose enough that adding
  * a panel does not fail the test, and tight enough that re-introducing eager rendering does.
  */
-const page = renderToString(createElement(App));
+// App reads its language and its account from context now, and the header links out to the
+// activation pages, so the first paint can only be measured with the same providers around it
+// that main.tsx mounts. None of them render anything of their own.
+const page = renderToString(
+  createElement(MemoryRouter, null, createElement(LanguageProvider, null, createElement(AuthProvider, null, createElement(App))))
+);
 const elements = (page.match(/<[a-z]/g) ?? []).length;
 
 describe('the first paint stays small', () => {

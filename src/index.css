@@ -16,6 +16,7 @@
 @import './styles/motion.css' layer(legacy);
 @import './styles/polish.css' layer(legacy);
 @import './styles/restructure.css' layer(legacy);
+@import './styles/auth.css' layer(legacy);
 
 @custom-variant dark (&:is(.dark *));
 

@@ -1,16 +1,17 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { TokenLibrary } from '../../domain/types';
 import type { AppCopy } from '../../i18n';
-import { downloadJson, downloadJsonFiles } from '../../lib/download';
+import { downloadBlob, downloadJson, downloadJsonFiles } from '../../lib/download';
 import { createPortableDesignTokenExport } from '../../lib/payloads';
-import { createFigmaExportFiles } from '../../lib/figmaDtcg';
-import { createStylesExportFile } from '../../lib/figmaStyles';
-import { createComponentsExportFile } from '../../lib/figmaComponents';
 import { createIconsExportFile } from '../../lib/figmaIcons';
+import { loadIconArtwork } from '../variables/IconLibraryEditor';
 import { Disclosure } from '../../shared/ui/Disclosure';
 import { SectionCard } from '../../shared/ui/SectionCard';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '../../lib/auth/AuthProvider';
+import { LastFreeExportDialog } from '../auth/LastFreeExportDialog';
 
 interface ImportExportPanelProps {
   library: TokenLibrary;
@@ -23,22 +24,30 @@ interface ImportExportPanelProps {
 
 export function ImportExportPanel({ library, copy, errors, warnings, reviews, onReview }: ImportExportPanelProps) {
   const [exporting, setExporting] = useState<'bundle' | 'icons' | null>(null);
+  const [spentLastFree, setSpentLastFree] = useState(false);
+  const navigate = useNavigate();
+  const { snapshot, access, exportBundle } = useAuth();
 
-  async function downloadBundle(): Promise<void> {
-    await downloadJsonFiles([
-      ...createFigmaExportFiles(library),
-      createStylesExportFile(library),
-      createComponentsExportFile(library),
-      await createIconsExportFile(library)
-    ]);
-  }
-
+  /**
+   * The paywall. Neither branch out of it is a disabled button: someone signed out and someone
+   * out of quota both have a next step, and a button that does nothing is the one control that
+   * cannot tell them what it is.
+   *
+   * The spend and the assembly are one request, so a refusal withholds the files themselves
+   * rather than only saying no, and a failure costs nothing.
+   */
   async function handleBundleClick(): Promise<void> {
     if (errors > 0 || exporting !== null) return;
+    if (!gateOpen()) return;
     if (warnings > 0 && !window.confirm(copy.importExport.confirmWarnings.replace('{count}', String(warnings)))) return;
+
+    const wasLastFree = access?.freeExportsLeft === 1;
     setExporting('bundle');
     try {
-      await downloadBundle();
+      downloadBlob('hertls-figma-bundle.zip', await exportBundle(library));
+      // Shown after the bundle is in hand, not instead of it: the price lands best on someone
+      // who has just seen the thing work.
+      if (wasLastFree) setSpentLastFree(true);
     } catch {
       toast.error(copy.importExport.downloadError);
     } finally {
@@ -46,8 +55,50 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
     }
   }
 
+  function bundleLabel(): string {
+    if (errors > 0) return (errors === 1 ? copy.healthBar.exportBlockedOne : copy.healthBar.exportBlocked).replace('{count}', String(errors));
+    if (exporting === 'bundle') return copy.importExport.preparing;
+    if (snapshot && !access?.canExport) return copy.auth.gate.lockedButton;
+    return copy.importExport.actions.figmaDtcg;
+  }
+
+  function bundleNote(): string | null {
+    if (errors > 0) return null;
+    if (!snapshot) return copy.auth.gate.signedOut;
+    if (!access) return null;
+    if (access.state === 'read_only') {
+      return access.reason === 'freeExhausted'
+        ? copy.auth.gate.lockedFree
+        : copy.auth.gate.lockedExpired.replace('{date}', new Date(access.expiresAt!).toLocaleDateString());
+    }
+    if (access.freeExportsLeft === null) return null;
+    return access.freeExportsLeft === 1
+      ? copy.auth.gate.lastFree
+      : copy.auth.gate.freeRemaining.replace('{n}', String(access.freeExportsLeft));
+  }
+
   function handlePortableClick(): void {
+    if (!gateOpen()) return;
     downloadJson('portable-tokens.json', createPortableDesignTokenExport(library));
+  }
+
+  /**
+   * The advanced exports carry the same token system as the bundle, so a locked account must not
+   * be able to reach one as a way around the other. They spend no credit — they are development
+   * aids, not the deliverable — which leaves a free account able to take the JSON more than three
+   * times. That is deliberate: it stops short of charging for a debugging view, and an account
+   * that has spent its three exports is shut out of all of them.
+   */
+  function gateOpen(): boolean {
+    if (!snapshot) {
+      navigate('/login?next=%2F&from=export');
+      return false;
+    }
+    if (!access?.canExport) {
+      navigate('/activate?from=export');
+      return false;
+    }
+    return true;
   }
 
   async function handleIconsClick(): Promise<void> {
@@ -55,7 +106,7 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
 
     setExporting('icons');
     try {
-      await downloadJsonFiles([await createIconsExportFile(library)]);
+      await downloadJsonFiles([await createIconsExportFile(library, loadIconArtwork)]);
     } catch {
       toast.error(copy.importExport.downloadError);
     } finally {
@@ -86,12 +137,9 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
           </div>
           <p>{copy.importExport.actionDescriptions.figmaDtcg}</p>
           <Button type="button" onClick={() => void handleBundleClick()} disabled={errors > 0 || exporting !== null} aria-busy={exporting === 'bundle'}>
-            {errors > 0
-              ? (errors === 1 ? copy.healthBar.exportBlockedOne : copy.healthBar.exportBlocked).replace('{count}', String(errors))
-              : exporting === 'bundle'
-                ? copy.importExport.preparing
-                : copy.importExport.actions.figmaDtcg}
+            {bundleLabel()}
           </Button>
+          {bundleNote() ? <span className="export-option__quota">{bundleNote()}</span> : null}
         </article>
 
       </div>
@@ -113,6 +161,8 @@ export function ImportExportPanel({ library, copy, errors, warnings, reviews, on
           </article>
         </div>
       </Disclosure>
+
+      <LastFreeExportDialog copy={copy} open={spentLastFree} onOpenChange={setSpentLastFree} />
     </SectionCard>
   );
 }

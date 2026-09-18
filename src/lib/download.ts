@@ -19,3 +19,19 @@ export async function downloadJsonFiles(files: Array<{ filename: string; data: u
     }
   }
 }
+
+/**
+ * One file, already assembled elsewhere. The bundle arrives from the server as a single archive
+ * now, which is also what the browser wanted: `downloadJsonFiles` below has to space its files
+ * out because browsers throttle consecutive downloads, and there is nothing to space out here.
+ */
+export function downloadBlob(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}

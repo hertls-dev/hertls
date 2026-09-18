@@ -6,3 +6,9 @@ dist/
 .vite/
 coverage/
 public/hertls-figma-plugin.zip
+public/icons/
+
+# Local Worker secrets. CODE_PEPPER is the only thing standing between a leaked database and a
+# stack of working cards, so it never goes near the repository.
+server/.dev.vars
+server/.wrangler/

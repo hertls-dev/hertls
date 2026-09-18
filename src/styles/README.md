@@ -7,6 +7,7 @@ The stylesheet is intentionally split by responsibility while preserving the pro
 3. `workspace.css` — current product shell and task-specific workspaces: Brand, System, Check, Export.
 4. `motion.css` — cinematic chapter layer only. Do not place form/table interaction motion here.
 5. `polish.css` — final surface, responsive, touch, focus and accessibility overrides.
+6. `auth.css` — activation, sign-in and account screens, plus the header account corner and the export gate's quota line.
 
 ## Rules
 

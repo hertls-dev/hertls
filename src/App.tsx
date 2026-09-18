@@ -18,7 +18,8 @@ import { DownloadStep } from './features/workflow/DownloadStep';
 import { deriveSystemColors, type SystemColorInput } from './features/variables/ColorRampGenerator';
 import { deriveFontFamily } from './features/variables/FontFamilyEditor';
 import { deriveIconLibrary, type IconLibrarySelection } from './features/variables/IconLibraryEditor';
-import { getCopy, type Language } from './i18n';
+import { useSearchParams } from 'react-router-dom';
+import { useLanguage } from './lib/language';
 import { clearLibrary, loadLibrary, saveLibrary, savedAt } from './lib/persistence';
 import { validateVariableSpec } from './lib/variableSpecRules';
 import { loadCurrentStep, saveCurrentStep, type StepId } from './lib/uiState';
@@ -28,18 +29,24 @@ export default function App() {
   const [restored] = useState(() => loadLibrary());
   const [library, setLibrary] = useState<TokenLibrary>(() => restored ?? buildSyncedLibrary(sampleLibrary));
   const [restoredFrom, setRestoredFrom] = useState<string | null>(() => (restored ? savedAt() : null));
-  const [language, setLanguage] = useState<Language>('en');
-  const copy = getCopy(language);
+  const { language, copy, setLanguage } = useLanguage();
   const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
   const [fontFamily, setFontFamily] = useState(() => deriveFontFamily(library));
   const [iconLibrary, setIconLibrary] = useState<IconLibrarySelection>(() => deriveIconLibrary(library));
-  const [currentStep, setCurrentStep] = useState<StepId>(() => loadCurrentStep() ?? 'create');
+  // `?step=download` is how the activation page hands someone back to the export they were
+  // stopped at, so it wins over whatever step was saved from an earlier visit.
+  const [searchParams] = useSearchParams();
+  const [currentStep, setCurrentStep] = useState<StepId>(() => {
+    const requested = searchParams.get('step');
+    if (requested === 'create' || requested === 'preview' || requested === 'download') return requested;
+    return loadCurrentStep() ?? 'create';
+  });
   const [dirtyPanels, setDirtyPanels] = useState<Record<string, boolean>>({});
   const [payloadOpen, setPayloadOpen] = useState(false);
   const [importedBundle, setImportedBundle] = useState<ImportedFigmaBundle | null>(null);
 
   // One-shot: announces a restore at load rather than leaving a permanent note on the page.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately mount-only: reports the
+   
   // restoredFrom/copy/language captured at first render, not whatever they become later (e.g.
   // after "reset to demo library" clears restoredFrom).
   useEffect(() => {
