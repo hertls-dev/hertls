@@ -1,0 +1,15 @@
+name = "hertls-api"
+main = "src/index.ts"
+compatibility_date = "2026-09-18"
+
+# The app and the API share an origin. That is what lets the session cookie be HttpOnly and
+# SameSite=Lax: a cross-origin API would need CORS with credentials and a laxer cookie, which is
+# a larger surface for no gain here.
+[[d1_databases]]
+binding = "DB"
+database_name = "hertls"
+database_id = "set-me-with-wrangler-d1-create"
+
+# CODE_PEPPER is a secret, not a var: `wrangler secret put CODE_PEPPER`. It must never enter the
+# repository or the database — it is the only thing standing between a leaked dump and a stack of
+# working cards.

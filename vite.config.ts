@@ -12,7 +12,19 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    host: '0.0.0.0'
+    host: '0.0.0.0',
+    /**
+     * In production the app and the API are one origin, which is what lets the session cookie be
+     * HttpOnly and SameSite=Lax. In development they are two ports, so `/api` is forwarded to
+     * `wrangler dev` — without this, Vite answers every API call with the SPA's index.html at
+     * status 200, and the client sees a successful request that is not JSON.
+     */
+    proxy: {
+      '/api': {
+        target: process.env.HERTLS_API ?? 'http://127.0.0.1:8787',
+        changeOrigin: false
+      }
+    }
   },
   build: {
     /**
