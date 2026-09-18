@@ -18,7 +18,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "hertls"
-database_id = "set-me-with-wrangler-d1-create"
+database_id = "b7dc870b-700e-4e97-a903-c102cec9ce37"
 
 # Secrets, set with `wrangler secret put` and never written here:
 #   CODE_PEPPER    activation codes are stored as HMAC under it; rotating it voids every card
