@@ -16,6 +16,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    // src/lib/zip.test.ts hands its archive to the system `unzip`, which needs node: imports.
+    "types": ["node", "vite/client"],
     "paths": {
       "@/*": ["./src/*"]
     }

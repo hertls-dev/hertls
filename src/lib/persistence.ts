@@ -1,4 +1,5 @@
 import type { TokenLibrary } from '../domain/types';
+import { looksLikeTokenLibrary } from '../domain/tokenLibrary';
 
 /**
  * The library lived in `useState` alone, so a refresh threw away every colour seed, semantic
@@ -25,21 +26,6 @@ interface StoredLibrary {
   library: TokenLibrary;
 }
 
-function looksLikeLibrary(value: unknown): value is TokenLibrary {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Partial<TokenLibrary>;
-  return (
-    typeof candidate.meta === 'object' &&
-    candidate.meta !== null &&
-    typeof candidate.variables === 'object' &&
-    candidate.variables !== null &&
-    Array.isArray(candidate.variables.collections) &&
-    typeof candidate.styles === 'object' &&
-    candidate.styles !== null &&
-    Array.isArray(candidate.bindings)
-  );
-}
-
 /**
  * Every call is guarded: Safari's private mode throws on access rather than returning null,
  * and a user who has blocked site data should get an app that forgets, not one that fails.
@@ -51,7 +37,7 @@ export function loadLibrary(): TokenLibrary | null {
 
     const parsed = JSON.parse(raw) as Partial<StoredLibrary>;
     if (parsed.revision !== STORAGE_REVISION) return null;
-    return looksLikeLibrary(parsed.library) ? parsed.library : null;
+    return looksLikeTokenLibrary(parsed.library) ? parsed.library : null;
   } catch {
     return null;
   }
