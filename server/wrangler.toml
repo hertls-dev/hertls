@@ -2,6 +2,11 @@ name = "hertls"
 main = "src/index.ts"
 compatibility_date = "2026-09-18"
 
+# The zone for ccwu.cc is not on Cloudflare — its nameservers are dnshe's — and a Worker custom
+# domain needs the zone here, because wrangler creates and owns the record. Until that moves, the
+# workers.dev subdomain is the only address this can answer on.
+workers_dev = true
+
 # The app and the API are one Worker, and that is a deliberate choice rather than a convenience.
 # A single origin is what lets the session cookie be HttpOnly and SameSite=Lax; split across two
 # origins it would need CORS with credentials and a laxer cookie, which is a wider surface for no
@@ -10,10 +15,12 @@ compatibility_date = "2026-09-18"
 [assets]
 directory = "../dist"
 binding = "ASSETS"
-# Client-side routes like /activate and /account are not files. Anything that is not an asset
-# falls back to the SPA, and the Worker answers /api/* before the asset server sees it.
+# Client-side routes like /activate and /account are not files, so anything that is not an asset
+# falls back to the SPA. The Worker runs first for every request and hands the non-API ones to
+# the ASSETS binding itself — a path list here was accepted and then not applied, which turned
+# /api/me into a 200 of index.html.
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
@@ -28,3 +35,4 @@ database_id = "b7dc870b-700e-4e97-a903-c102cec9ce37"
 #
 # ASSET_ORIGIN is only for development, where Vite serves the artwork on another port. In
 # production it stays unset, because there is only one origin.
+

@@ -20,3 +20,8 @@ server/batches/
 # Cloudflare deploy credentials. An API token with Workers and D1 edit rights is enough to
 # replace the running service, so it lives here no more than the code pepper does.
 server/.cloudflare.env
+
+# The Pages bundle: the built site with the Worker copied in as _worker.js. Assembled by
+# scripts/build-pages.mjs and never edited by hand.
+pages-dist/
+server/.worker-build/

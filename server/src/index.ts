@@ -445,7 +445,15 @@ async function route(request: Request, env: AdminEnv & MailEnv): Promise<Respons
     return setRole(request, env, decodeURIComponent(path.split('/')[4]));
   }
 
-  return new Response('Not found', { status: 404 });
+  /**
+   * Everything that is not an API call is the site.
+   *
+   * The Worker claims every request and delegates here, rather than letting the asset layer sort
+   * it out first: `run_worker_first` with a path list was silently not applied on the deployed
+   * config, and `/api/me` came back as index.html — a 200 carrying the wrong thing, which is the
+   * failure mode hardest to notice. Routing that the code performs is routing that can be read.
+   */
+  return env.ASSETS.fetch(request);
 }
 
 export default {

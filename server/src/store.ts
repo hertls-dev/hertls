@@ -12,6 +12,8 @@ export interface Env {
    * ports — Vite serves the artwork — so it has to be said out loud.
    */
   ASSET_ORIGIN?: string;
+  /** The built site. The Worker runs first and hands everything that is not an API call to it. */
+  ASSETS: Fetcher;
 }
 
 interface AccountRow {

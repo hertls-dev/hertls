@@ -2,11 +2,19 @@
  * Everything the server does with secrets, using only WebCrypto — which is all a Worker has.
  *
  * Passwords are stretched with PBKDF2-HMAC-SHA256 rather than argon2id. Argon2 is the better
- * choice and is not reachable here without shipping a WASM build; PBKDF2 at this iteration count
- * is the strongest thing the platform offers natively, and the upgrade is a rehash-on-next-login
- * migration, which is why the stored format carries its own parameters.
+ * choice and is not reachable here without shipping a WASM build.
+ *
+ * 100,000 is not a judgement, it is the ceiling: Workers' WebCrypto refuses anything above it
+ * outright — `NotSupportedError: iteration counts above 100000 are not supported`. OWASP asks for
+ * 210,000 for PBKDF2-HMAC-SHA256, so this is weaker than it should be, and the honest remedy is
+ * argon2id compiled to WASM rather than a number changed here. The stored format carries its own
+ * parameters precisely so that swap can be a rehash on next login rather than a reset for
+ * everyone.
+ *
+ * Local Miniflare accepts higher counts, which is how 210,000 reached production and failed on
+ * the first real registration.
  */
-const PBKDF2_ITERATIONS = 210_000;
+const PBKDF2_ITERATIONS = 100_000;
 const encoder = new TextEncoder();
 
 function toBase64(bytes: Uint8Array): string {

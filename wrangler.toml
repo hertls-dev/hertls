@@ -1,0 +1,19 @@
+# Cloudflare Pages, which is where this actually runs.
+#
+# The Worker config in server/wrangler.toml is the same code with the same bindings, kept because
+# it is the better shape — but neither of its two possible addresses is available on this account:
+# workers.dev answers 1101 for even a blank script, and a Worker custom domain needs the zone on
+# Cloudflare, while ccwu.cc's nameservers are dnshe's. Pages has neither constraint: it accepts a
+# domain pointed at it by an external CNAME, which is how every other ccwu.cc site here works.
+#
+# `pages-dist/` is the built site with the Worker copied in as `_worker.js`. In Pages' advanced
+# mode that file handles every request and reaches the static files through env.ASSETS — exactly
+# what server/src/index.ts already does, unchanged.
+name = "hertls"
+pages_build_output_dir = "pages-dist"
+compatibility_date = "2026-09-18"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hertls"
+database_id = "b7dc870b-700e-4e97-a903-c102cec9ce37"

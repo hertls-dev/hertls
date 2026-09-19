@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy": "pnpm build && cd server && wrangler deploy",
+    "deploy": "pnpm build && node scripts/build-pages.mjs && wrangler pages deploy",
     "server:dev": "cd server && wrangler dev"
   },
   "dependencies": {
