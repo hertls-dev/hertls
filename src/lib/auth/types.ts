@@ -84,7 +84,15 @@ export type AuthFailure =
   | 'weakPassword'
   /** The posted token library is not one. */
   | 'malformedLibrary'
-  /** The reset link is spent, expired or unknown — deliberately one code for all three. */
+  /**
+   * The reset link is spent, expired or unknown — deliberately one code for all three, so the
+   * endpoint cannot be used to tell a real token from a fabricated one.
+   *
+   * The *message* is not neutral, though, and should not be: by far the most common way to see
+   * this is a person clicking their own link twice, having already succeeded. Wording it as
+   * "ask for a new one" sends them to redo something that is already done. The copy names that
+   * case first and still says nothing the server did not already say.
+   */
   | 'resetInvalid'
   | 'rateLimited';
 

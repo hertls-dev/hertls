@@ -46,6 +46,16 @@ describe('when something other than the API answers', () => {
   });
 });
 
+describe('the reset link', () => {
+  it('reports a spent, expired and unknown token identically, whatever the server knew', async () => {
+    // One code for all three: anything finer turns the endpoint into a way of telling a real
+    // token from a made-up one.
+    serve(410, { error: 'resetInvalid' });
+    await expect(httpAuthClient.completePasswordReset({ token: 'x'.repeat(20), password: 'a-new-password' }))
+      .rejects.toMatchObject({ code: 'resetInvalid' });
+  });
+});
+
 describe('sessions', () => {
   it('reads no session as nobody being signed in, rather than as an error', async () => {
     serve(401, { error: 'badCredentials' });

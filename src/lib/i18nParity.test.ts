@@ -60,3 +60,19 @@ describe('no string is empty or left in the wrong language', () => {
     }
   });
 });
+
+describe('wording that has to stay useful', () => {
+  /**
+   * The server answers one code for a spent, expired or unknown reset token, and that must not
+   * change. The sentence shown for it is a different matter: the overwhelmingly common way to
+   * reach it is clicking your own link a second time, after it worked. Copy that only says "ask
+   * for a new one" sends that person to redo something already done.
+   */
+  it('tells someone who already succeeded to sign in, rather than to start over', () => {
+    for (const language of ['en', 'zh'] as const) {
+      const copy = translations[language].auth.errors.resetInvalid;
+      const mentionsSigningIn = /sign in|登录/.test(copy);
+      expect(mentionsSigningIn, `${language}.auth.errors.resetInvalid`).toBe(true);
+    }
+  });
+});
