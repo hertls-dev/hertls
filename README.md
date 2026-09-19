@@ -4,24 +4,35 @@ Author a Figma design-token library in the browser. Give it one brand colour; it
 system in OKLCH, wires the token graph, measures the result against rules rather than assuming it,
 and exports a bundle a Figma plugin writes straight into a file.
 
-React + Vite + TypeScript. English / Chinese UI, key for key.
+React + Vite + TypeScript, on Cloudflare Pages with a D1-backed account server. English / Chinese
+UI, key for key.
 
 ---
 
 ## Running it
 
 ```bash
-npm install
-npm run dev        # dev server on :5173
-npm run build      # tsc -b && vite build
-npm test           # 622 tests across 22 files
-npm run lint
-npm run audit:launch  # dependency-free static release invariants
+pnpm install
+pnpm dev             # :5173, against the in-browser account stand-in
+pnpm test            # 689 tests across 30 files
+pnpm run typecheck   # the app and the Worker, separately
+pnpm lint
+pnpm run audit:launch   # dependency-free static release invariants
+```
+
+`pnpm dev` runs against a stand-in account server that lives in the browser, so registration and
+activation work with nothing else running — the demo cards are printed on the activation page.
+To run against the real one, start the Worker and say so:
+
+```bash
+cd server && npx wrangler dev     # :8787, D1 and secrets from server/.dev.vars
+VITE_AUTH=live pnpm dev           # Vite proxies /api to it
 ```
 
 Then: **Variables** → set a brand colour → **Generate system** → **Sync** each layer →
 **Import / Export** → **Download Figma import bundle** → run the plugin in Figma. The plugin is in
-`figma-plugin/`; [installing it](#getting-it-into-figma) takes one step, once.
+`figma-plugin/`; [installing it](#getting-it-into-figma) takes one step, once. Exporting needs an
+account: [three are free](#accounts-cards-and-the-export-gate), and after that it takes a card.
 
 Before a production release, use the browser/keyboard matrix and release gates in [`LAUNCH_READINESS.md`](LAUNCH_READINESS.md).
 
@@ -37,7 +48,9 @@ Before a production release, use the browser/keyboard matrix and release gates i
 - [Getting it into Figma](#getting-it-into-figma)
 - [Verified Figma constraints](#verified-figma-constraints)
 - [Things that were wrong](#things-that-were-wrong)
+- [Accounts, cards and the export gate](#accounts-cards-and-the-export-gate)
 - [Where the work is kept](#where-the-work-is-kept)
+- [Deployment](#deployment)
 - [Project structure](#project-structure)
 - [What this does not do](#what-this-does-not-do)
 
@@ -67,7 +80,7 @@ Styles · Bindings        paint, text and effect styles, each bound to a role
 Spec Gate                7,984 checks, measured not assumed
         │
         ▼  export
-DTCG bundle              9 files a Figma plugin imports in one pass
+DTCG bundle              12 files, one zip, imported in a single pass
 ```
 
 A default library comes out as **1,160 variables, 1,037 resolved aliases, 95 styles and 114
@@ -369,8 +382,8 @@ plugin.
 → pick `figma-plugin/manifest.json`. It then appears under `Plugins → Development → Hertls Design
 Import` in every file.
 
-**Each time** — download the bundle from **Import / Export**, drop every file onto the plugin
-(`manifest.json` included), press Import. Re-running is an update, not a duplicate: collections
+**Each time** — download the bundle from **Import / Export** and unzip it, drop every JSON file
+onto the plugin (`manifest.json` included), press Import. Re-running is an update, not a duplicate: collections
 match by name, modes by name, variables by name within their collection. So the loop is edit in the
 studio → download → re-run the plugin → publish the library in Figma.
 
@@ -463,11 +476,59 @@ invisible on a screen that renders without throwing.
 
 ---
 
+## Accounts, cards and the export gate
+
+Three things are kept apart that this kind of feature usually welds together: **who you are**
+(an account), **how you prove it** (a password, a session), and **what you may do** (an
+entitlement). Cards, activation codes and device limits are all the third one, so there is one
+code model rather than three.
+
+| | free | monthly | annual | lifetime |
+|---|---|---|---|---|
+| exports | **3, for the life of the account** | unlimited | unlimited | unlimited |
+| after that | read-only | read-only at expiry | read-only at expiry | never expires |
+
+Read-only keeps the whole editor and takes away only the export. The product's value is the last
+step, so that is where the price becomes legible — and nothing is ever deleted, because a lapsed
+customer is a customer.
+
+The free quota is three exports **for the life of the account**, not three a month, and a paid
+account that lapses does not get them back. That is the whole reason the counter lives on the
+server next to the export it guards rather than in this browser.
+
+**The export is assembled by the server.** A gate in front of files the browser already built is
+decoration — anyone who wants them can open devtools. `POST /api/export/bundle` takes the token
+library, builds the zip, and spends the quota in the same request. The build happens before the
+charge, so a failure costs nothing.
+
+**Cards** are sixteen Crockford Base32 characters, printed `XXXX-XXXX-XXXX-XXXX`. The alphabet
+drops the four letters people misread and the decoder folds them back, because someone reading
+`I` off a card meant `1`. The last character is a position-weighted check symbol — weighted so it
+catches a transposition, which an unweighted sum is blind to — and it is verified in the input, so
+a typo never reaches the server or spends one of the five attempts an hour the redeem endpoint
+allows.
+
+The server stores `HMAC-SHA256(code, pepper)` and nothing else. The plaintext exists exactly once,
+in the CSV a mint produces; there is no endpoint that reads a code back, for support or for the
+operator. Losing that CSV means reprinting the batch, and that is the trade being made on purpose.
+
+`/admin` is the operator's side: mint a batch, watch it get redeemed, look one card up, revoke it.
+Revoking stops a card being redeemed and leaves entitlements it already granted alone — they are a
+decision about a card and a decision about a customer, and joining them would let a revoked batch
+quietly cut off people who paid.
+
+The contract is in [`src/lib/auth/contract.ts`](src/lib/auth/contract.ts) as schemas with
+type-level assertions, so the wire format and the model cannot drift without failing the build.
+The endpoints, the schema and the reasoning are in [`AUTH_API.md`](AUTH_API.md).
+
+---
+
 ## Where the work is kept
 
 The library is saved to `localStorage` on every change and restored on load, with a banner saying
-when the restore came from and a one-click way back to the defaults. There is no server, so the
-browser is the only place a session can survive a refresh.
+when the restore came from and a one-click way back to the defaults. The server holds accounts and
+entitlements, not work: nobody's token system is uploaded anywhere until they export it, so the
+browser is still the only place a draft survives a refresh.
 
 A save is trusted no further than it can be checked: it carries a revision, and one written by a
 different revision — or one that no longer looks like a library — is discarded rather than migrated.
@@ -487,6 +548,15 @@ src/
     types.ts                    collections, modes, variables, styles, bindings
     sampleLibrary.ts            the starter the sync panels build on
     icons/                      Phosphor and Lucide glyph catalogues (dynamic import)
+  features/auth/
+    ActivatePage.tsx            the code, then the account, in one transaction
+    LoginPage.tsx  ResetPage.tsx
+    AccountPage.tsx             entitlement, devices, redemptions, danger zone
+    EntitlementCard.tsx         the five things an account can be
+    CodeInput.tsx               four groups of four, normalising as you type
+  features/admin/
+    AdminPage.tsx               mint, watch, look up, revoke
+    CardQr.tsx                  the QR that goes on the printed card
   features/variables/
     PrimitiveSetupPanel.tsx     writes Theme and Scale from one button
     ColorRampGenerator.tsx      Generate from Primary, or a seed per role; hex or oklch()
@@ -515,17 +585,76 @@ src/
     variableSpecRules.ts        every Spec Gate check
     figmaDtcg.ts                DTCG bundle + import manifest
     figmaStyles.ts figmaComponents.ts figmaIcons.ts   the non-DTCG export files
+    iconCatalog.ts fontFamilies.ts   the catalogues, split out of the editors so a Worker
+                                     can import them without React or import.meta.glob
+    activationCode.ts           Crockford Base32, check symbol, masking
+    zip.ts                      store-only archive, the same code in browser and Worker
+    auth/
+      types.ts entitlement.ts   the model, and what an account may do
+      contract.ts               the wire format, with type-level drift guards
+      client.ts                 the in-browser stand-in server
+      httpClient.ts adminClient.ts   the real transport
+      cards.ts                  minting, and the CSV that is the only copy
     syncedLibrary.ts            the library after every panel has synced
     derive.ts                   reads panel state back out of a library
     payloads.ts                 plugin payloads + REST draft + portable tokens
     persistence.ts              the library across a refresh, and what to do with a stale save
     color.ts  download.ts  globalFont.ts
-  *.test.ts                     622 tests across 22 files
+  *.test.ts                     689 tests across 30 files
+
+server/                         the account server: Workers + D1
+  src/index.ts                  every endpoint, and the export gate
+  src/crypto.ts                 passwords, code hashes, tokens, constant-time compare
+  src/admin.ts                  minting, lookup, revocation, the operator role
+  src/mail.ts                   password-reset mail, or a log line saying none was sent
+  migrations/                   the schema, applied with wrangler d1
+  scripts/admin.mjs             the operator's command line
 
 figma-plugin/                   the plugin that writes into Figma — install this one
 figma-plugin-companion/         an older runtime scaffold for the payload exports
 docs/                           the PRD, the variable spec, and the API/model notes behind them
+AUTH_API.md                     what the server promises, and what it deliberately will not do
 ```
+
+---
+
+## Deployment
+
+One Worker serves the site and the API. That is not a convenience — a single origin is what lets
+the session cookie stay `HttpOnly` and `SameSite=Lax`; split across two origins it would need CORS
+with credentials and a laxer cookie, a wider surface for nothing gained. It is also what lets the
+export endpoint fetch the icon artwork without being told where it lives.
+
+It runs as a **Pages** project rather than a plain Worker, and the reason is worth writing down so
+nobody re-discovers it: on the account this is deployed to, `workers.dev` answers `1101` for even a
+blank script, and a Worker custom domain requires the zone to be on Cloudflare while this domain's
+nameservers are elsewhere. Pages has neither constraint. Nothing about the Worker changed to make
+that work — `pages-dist/` is the built site with the same bundle copied in as `_worker.js`, and in
+Pages' advanced mode it handles every request and reaches the static files through `env.ASSETS`,
+which is what the code already did. [`server/wrangler.toml`](server/wrangler.toml) stays as the
+Worker config for the day the zone moves.
+
+Pushing to `main` builds, checks and deploys — see
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). The checks are the point: the
+paywall, the card format and the entitlement arithmetic are enforced in code that a green suite is
+the only evidence for. The last step then asks the live site whether it is actually working, because
+"deployed" and "running" are different claims.
+
+```bash
+pnpm run release   # the same thing by hand: build, bundle the Worker, deploy
+```
+
+Database changes are separate, and deliberately not automatic:
+
+```bash
+cd server && npx wrangler d1 migrations apply hertls --remote
+```
+
+Secrets — `CODE_PEPPER`, `ADMIN_TOKEN`, and optionally `RESEND_API_KEY` / `MAIL_FROM` — are set with
+`wrangler pages secret put` and live nowhere in this repository. Rotating `CODE_PEPPER` voids every
+unredeemed card, because the stored hash cannot be recomputed without it. Treat it as permanent.
+
+Setting up the server from nothing is in [`server/README.md`](server/README.md).
 
 ---
 
@@ -541,3 +670,15 @@ docs/                           the PRD, the variable spec, and the API/model no
 - `conservative` and `expressive` are starting points, not tuned results.
 - There is no colour-vision-deficiency simulation. The chart palette is a colour layer, not a
   complete answer.
+- Passwords are stretched with PBKDF2-HMAC-SHA256 at 100,000 iterations, which is the ceiling
+  Workers' WebCrypto enforces and less than half what OWASP asks for. The honest remedy is
+  argon2id compiled to WASM, not a larger number; the stored format carries its own parameters so
+  that swap can be a rehash on next login rather than a reset for everyone.
+- Password reset mail needs a provider (`RESEND_API_KEY`, `MAIL_FROM`). Without one the endpoint
+  still answers `204` — it must, or it would become a way of asking whether an account exists —
+  and the link silently never arrives. The Worker log says so; nothing else will.
+- One code, one seat. Team cards are modelled in the schema and refused by the API, because they
+  complicate refunds, ownership and seat recovery and nothing needs them yet.
+- The advanced exports (portable tokens, icons only) answer to the same gate but spend no credit,
+  so a free account can take that JSON more than three times. Charging for a debugging view seemed
+  worse than the hole; an account that has spent its three exports is shut out of all of them.
