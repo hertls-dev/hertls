@@ -1,0 +1,595 @@
+/* The landing page: navbar, one headline, two ways in. Nothing here is shared with the
+   workspace shell — it is the only screen with no step, no library and no state to lose. */
+
+.landing {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  padding: 0 var(--space-12) var(--space-12);
+  overflow: clip;
+  background: var(--color-primary-2);
+}
+
+/* Bottom-right brand glow, top-left surface glow, and 135° hairlines over both. The stripes are
+   a repeating gradient rather than the exported vector: same 135°, same 1px rule, no 300KB. */
+.landing__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(var(--color-neutral-12-rgb), 0.035) 0,
+      rgba(var(--color-neutral-12-rgb), 0.035) 1px,
+      transparent 1px,
+      transparent 14px
+    ),
+    radial-gradient(120% 90% at 100% 100%, rgba(var(--color-primary-9-rgb), 0.45), transparent 62%),
+    radial-gradient(110% 85% at 0% 0%, rgba(252, 252, 252, 0.9), transparent 58%);
+  pointer-events: none;
+  --motion-duration: 900ms;
+  --motion-delay: 0ms;
+}
+
+.landing__navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-block-size: 72px;
+  padding: 16px 48px;
+  margin-inline: calc(var(--space-12) * -1);
+  --motion-delay: 80ms;
+  --motion-duration: 560ms;
+  --motion-distance: 8px;
+  --motion-stagger: 80ms;
+}
+
+.landing__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.landing__brand:hover {
+  transform: translateY(-1px);
+}
+
+.landing__brand strong {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.landing__brand .brand-mark {
+  inline-size: 40px;
+  block-size: 40px;
+  transition: transform 360ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.landing__brand:hover .brand-mark {
+  transform: rotate(-3deg) scale(1.04);
+}
+
+.landing__nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  --motion-delay: 160ms;
+  --motion-duration: 520ms;
+  --motion-distance: 8px;
+  --motion-stagger: 70ms;
+}
+
+.landing__navbar > .landing__nav-actions {
+  --motion-index: 1;
+}
+
+.landing__nav-actions > :nth-child(1) { --motion-index: 0; }
+.landing__nav-actions > :nth-child(2) { --motion-index: 1; }
+.landing__nav-actions > :nth-child(3) { --motion-index: 2; }
+
+.landing__icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  block-size: 40px;
+}
+
+.landing__icon-button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-content-primary);
+  transition: background-color 160ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button.landing__icon-button {
+  cursor: pointer;
+}
+
+button.landing__icon-button:hover {
+  background: rgba(var(--color-neutral-12-rgb), 0.05);
+  transform: translateY(-1px);
+}
+
+button.landing__icon-button:active {
+  transform: scale(0.96);
+}
+
+.landing__nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 40px;
+  padding-inline: 16px;
+  border-radius: var(--radius-full);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.landing__nav-button--outline {
+  min-inline-size: 87px;
+  border: 1px solid var(--color-border-default);
+  background: var(--color-primary-2);
+  color: var(--color-content-primary);
+}
+
+.landing__nav-button--outline:hover {
+  background: var(--color-primary-3);
+  transform: translateY(-1px);
+}
+
+.landing__nav-button--primary {
+  min-inline-size: 75px;
+  border: 1px solid transparent;
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+}
+
+.landing__nav-button--primary:hover {
+  background: var(--color-action-primary-hover);
+  transform: translateY(-1px);
+}
+
+.landing__nav-button:active {
+  transform: scale(0.96);
+}
+
+.landing__container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-12);
+  inline-size: 100%;
+  max-inline-size: 1518px;
+  margin-inline: auto;
+}
+
+.landing__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.landing__heading-stage {
+  --heading-select-padding-y: clamp(12px, 1.25vw, 18px);
+  --heading-select-padding-x: clamp(18px, 1.9vw, 28px);
+  position: relative;
+  display: inline-block;
+  margin-inline: auto;
+  padding: var(--heading-select-padding-y) var(--heading-select-padding-x);
+}
+
+/* 128/142 at the Figma frame width, shrinking with the viewport rather than wrapping the word
+   "Figma" onto its own orphaned line on a laptop. */
+.landing__heading {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: clamp(48px, 6.7vw, 128px);
+  line-height: 1.11;
+  letter-spacing: -1.5px;
+  font-weight: 700;
+  color: var(--color-content-primary);
+  --motion-delay: 360ms;
+  --motion-duration: 720ms;
+  --motion-distance: 22px;
+  --motion-stagger: 120ms;
+}
+
+.landing__heading-accent {
+  color: var(--color-primary-11);
+}
+
+.landing__heading-line {
+  display: block;
+  white-space: nowrap;
+}
+
+.landing__select-box {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 2px solid var(--color-action-ghost-fg);
+  background: rgba(var(--color-primary-9-rgb), 0.045);
+  opacity: 0;
+  pointer-events: none;
+  animation: landing-select-box 7.5s ease infinite;
+}
+
+.landing__select-handle {
+  position: absolute;
+  inline-size: 10px;
+  block-size: 10px;
+  border: 2px solid var(--color-action-ghost-fg);
+  background: var(--color-surface-raised);
+}
+
+.landing__select-handle--tl {
+  inset-block-start: -6px;
+  inset-inline-start: -6px;
+}
+
+.landing__select-handle--tr {
+  inset-block-start: -6px;
+  inset-inline-end: -6px;
+}
+
+.landing__select-handle--br {
+  inset-block-end: -6px;
+  inset-inline-end: -6px;
+}
+
+.landing__select-handle--bl {
+  inset-block-end: -6px;
+  inset-inline-start: -6px;
+}
+
+.landing__select-cursor {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+  transform: translate3d(64%, 32%, 0) scale(1);
+  animation: landing-select-cursor 7.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.landing__select-cursor-icon {
+  inline-size: 34px;
+  block-size: 39px;
+  flex: 0 0 auto;
+  fill: var(--color-action-ghost-fg);
+  stroke: var(--color-surface-raised);
+  stroke-width: 2px;
+}
+
+.landing__select-label {
+  display: inline-flex;
+  align-items: center;
+  block-size: 38px;
+  padding-inline: 16px;
+  background: var(--color-action-ghost-fg);
+  color: var(--color-surface-raised);
+  font-family: var(--font-family-sans);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.landing__subtext {
+  margin: 0;
+  max-inline-size: 48rem;
+  margin-inline: auto;
+  font-size: var(--font-size-lg);
+  line-height: var(--leading-relaxed);
+  color: var(--color-content-secondary);
+  --motion-delay: 620ms;
+  --motion-duration: 600ms;
+  --motion-distance: 12px;
+}
+
+.landing__actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  --motion-delay: 760ms;
+  --motion-duration: 560ms;
+  --motion-distance: 18px;
+  --motion-stagger: 80ms;
+}
+
+.landing__actions > :nth-child(1) { --motion-index: 0; }
+.landing__actions > :nth-child(2) { --motion-index: 1; }
+
+.landing__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-block-size: 48px;
+  padding: 10px var(--space-6);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  line-height: var(--leading-relaxed);
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 0 0 rgba(var(--color-neutral-12-rgb), 0);
+  transition: background-color 160ms ease, border-color 160ms ease,
+    box-shadow 220ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.landing__action--secondary {
+  border: 1px solid var(--color-border-default);
+  background: var(--color-primary-2);
+  color: var(--color-action-secondary-fg);
+}
+
+.landing__action--secondary:hover {
+  background: var(--color-primary-3);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(var(--color-neutral-12-rgb), 0.06);
+}
+
+.landing__action--primary {
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+  border: 1px solid transparent;
+}
+
+.landing__action--primary:hover {
+  background: var(--color-action-primary-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px rgba(var(--color-primary-9-rgb), 0.18);
+}
+
+.landing__action--primary:active {
+  transform: scale(0.95);
+}
+
+.landing__action-arrow {
+  inline-size: 34px;
+  block-size: 34px;
+  margin-inline-start: var(--space-1);
+  flex: 0 0 auto;
+  transition: transform 300ms ease-in-out;
+}
+
+.landing__action--primary:hover .landing__action-arrow {
+  transform: translateX(5px);
+}
+
+.landing__action--primary:hover .landing__action-arrow circle {
+  animation: landing-arrow-ring 700ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: center;
+}
+
+.landing__action:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.landing__brand:focus-visible,
+.landing__icon-button:focus-visible,
+.landing__nav-button:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .landing {
+    padding: 0 var(--space-4) var(--space-8);
+  }
+
+  .landing__navbar {
+    padding-inline: var(--space-4);
+    margin-inline: calc(var(--space-4) * -1);
+  }
+
+  .landing__container {
+    gap: var(--space-12);
+  }
+
+  .landing__nav-actions {
+    gap: var(--space-2);
+  }
+
+  .landing__icon-group {
+    display: none;
+  }
+
+  .landing__actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing__brand,
+  .landing__brand .brand-mark,
+  .landing__icon-button,
+  .landing__action,
+  .landing__action-arrow,
+  .landing__nav-button {
+    transition: none;
+  }
+
+  .landing__brand:hover,
+  .landing__brand:hover .brand-mark,
+  button.landing__icon-button:hover,
+  button.landing__icon-button:active,
+  .landing__nav-button:hover,
+  .landing__nav-button:active,
+  .landing__action:hover,
+  .landing__action--primary:hover .landing__action-arrow,
+  .landing__action--primary:active {
+    transform: none;
+  }
+
+  .landing__action--primary:hover .landing__action-arrow circle {
+    animation: none;
+  }
+
+  .landing__select-box,
+  .landing__select-cursor {
+    display: none;
+  }
+}
+
+@keyframes landing-arrow-ring {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  42% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes landing-select-cursor {
+  0% {
+    opacity: 0;
+    transform: translate3d(118%, 12%, 0) scale(1);
+  }
+  30% {
+    opacity: 1;
+    transform: translate3d(44%, 4%, 0) scale(1);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(calc(-50% - 24px), calc(-50% - 42px), 0) scale(1);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(calc(-50% - 24px), calc(-50% - 42px), 0) scale(0.95);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(calc(-50% - 24px), calc(-50% - 42px), 0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(calc(-50% - 56px), 42%, 0) scale(1);
+  }
+}
+
+@keyframes landing-select-box {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  65%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* The dedicated import page: the same calm background as the landing page, one panel on it. */
+.import-page {
+  position: relative;
+  isolation: isolate;
+  min-block-size: 100dvh;
+  padding: 0 var(--space-12) var(--space-12);
+  overflow: clip;
+  background: var(--color-primary-2);
+}
+
+.import-page__container {
+  inline-size: 100%;
+  max-inline-size: 60rem;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding-block: var(--space-12);
+}
+
+.import-page__intro h1 {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(32px, 4vw, 56px);
+  line-height: var(--leading-tight);
+  letter-spacing: -0.5px;
+}
+
+.import-page__intro p {
+  margin: 0;
+  max-inline-size: 40rem;
+  font-size: var(--font-size-md);
+  line-height: var(--leading-relaxed);
+  color: var(--color-content-secondary);
+}
+
+.import-page__back {
+  align-self: flex-start;
+}
+
+/* Without its own heading the panel loses the grid's first column, so the button and the result
+   below it get the full width rather than sliding into the copy's place. */
+.bundle-import--bare {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  padding: var(--space-8);
+  background: var(--color-surface-raised);
+}
+
+.bundle-import--bare .bundle-import__result {
+  justify-self: stretch;
+}
+
+/* The pointer from the Create step to the page that used to be a panel inside it. */
+.create-import-link {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-content-secondary);
+}
+
+.create-import-link a {
+  color: var(--color-action-ghost-fg);
+}
+
+.import-page__alternative a {
+  color: var(--color-action-ghost-fg);
+}
+
+.import-page__alternative {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-content-secondary);
+}
+
+@media (max-width: 720px) {
+  .import-page {
+    padding: 0 var(--space-4) var(--space-8);
+  }
+}

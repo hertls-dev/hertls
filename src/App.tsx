@@ -23,7 +23,6 @@ import { useLanguage } from './lib/language';
 import { clearLibrary, loadLibrary, saveLibrary, savedAt } from './lib/persistence';
 import { validateVariableSpec } from './lib/variableSpecRules';
 import { loadCurrentStep, saveCurrentStep, type StepId } from './lib/uiState';
-import type { ImportedFigmaBundle } from './lib/figmaBundle';
 
 export default function App() {
   const [restored] = useState(() => loadLibrary());
@@ -46,7 +45,6 @@ export default function App() {
   });
   const [dirtyPanels, setDirtyPanels] = useState<Record<string, boolean>>({});
   const [payloadOpen, setPayloadOpen] = useState(false);
-  const [importedBundle, setImportedBundle] = useState<ImportedFigmaBundle | null>(null);
 
   // One-shot: announces a restore at load rather than leaving a permanent note on the page.
   useEffect(() => {
@@ -62,12 +60,8 @@ export default function App() {
   }, [currentStep]);
 
   const checks = useMemo(() => validateVariableSpec(library, language), [library, language]);
-  const previewLibrary = importedBundle?.library ?? library;
-  const previewChecks = useMemo(() => validateVariableSpec(previewLibrary, language), [previewLibrary, language]);
   const errorCount = useMemo(() => checks.filter((check) => check.severity === 'error').length, [checks]);
   const warningCount = useMemo(() => checks.filter((check) => check.severity === 'warning').length, [checks]);
-  const previewErrorCount = useMemo(() => previewChecks.filter((check) => check.severity === 'error').length, [previewChecks]);
-  const previewWarningCount = useMemo(() => previewChecks.filter((check) => check.severity === 'warning').length, [previewChecks]);
   const reviewCount = useMemo(() => checks.filter((check) => check.severity === 'review').length, [checks]);
   const unsyncedCount = useMemo(() => Object.values(dirtyPanels).filter(Boolean).length, [dirtyPanels]);
 
@@ -97,14 +91,6 @@ export default function App() {
     setIconLibrary(nextIcons);
     regenerate(colors, fontFamily, nextIcons);
   }, [colors, fontFamily, regenerate]);
-
-  const useImportedBundle = useCallback((bundle: ImportedFigmaBundle) => {
-    setLibrary(bundle.library);
-    setColors(deriveSystemColors(bundle.library));
-    setFontFamily(deriveFontFamily(bundle.library));
-    setIconLibrary(deriveIconLibrary(bundle.library));
-    setImportedBundle(null);
-  }, []);
 
   function resetLibrary(): void {
     if (!window.confirm(copy.overview.confirmReset)) return;
@@ -148,8 +134,6 @@ export default function App() {
           colors={colors}
           fontFamily={fontFamily}
           iconLibrary={iconLibrary}
-          library={library}
-          importedBundle={importedBundle}
           copy={copy}
           onColorsChange={handleColorsChange}
           onGenerate={handleGeneratedColors}
@@ -157,21 +141,17 @@ export default function App() {
           onIconLibraryChange={handleIconLibraryChange}
           onContinue={() => jumpToStep('preview')}
           onReset={resetLibrary}
-          onBundleLoaded={setImportedBundle}
-          onUseImportedBundle={useImportedBundle}
-          onKeepCurrentBundle={() => setImportedBundle(null)}
           advancedContent={advancedContent}
         />
       ) : null}
 
       {currentStep === 'preview' ? (
         <PreviewStep
-          library={previewLibrary}
-          importedBundle={importedBundle}
-          checks={previewChecks}
+          library={library}
+          checks={checks}
           copy={copy}
-          errors={previewErrorCount}
-          warnings={previewWarningCount}
+          errors={errorCount}
+          warnings={warningCount}
           onBack={() => jumpToStep('create')}
           onContinue={() => jumpToStep('download')}
         />

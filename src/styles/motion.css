@@ -179,3 +179,356 @@
     transition: none;
   }
 }
+
+/* shadcn/ui motion primitives
+   These map Ant Motion's common primitives to CSS-driven React components:
+   TweenOne -> Motion, QueueAnim -> MotionGroup, Texty -> TextMotion,
+   ScrollAnim -> ScrollMotion/ParallaxMotion. */
+.motion,
+.motion-group > *,
+.text-motion__item {
+  --motion-delay: 0ms;
+  --motion-duration: 560ms;
+  --motion-distance: 18px;
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-index: 0;
+  --motion-stagger: 72ms;
+  --motion-iteration: 1;
+}
+
+.motion {
+  animation-delay: var(--motion-delay);
+  animation-duration: var(--motion-duration);
+  animation-fill-mode: both;
+  animation-iteration-count: var(--motion-iteration);
+  animation-timing-function: var(--motion-ease);
+}
+
+.motion[data-yoyo="true"] {
+  animation-direction: alternate;
+}
+
+.motion[data-state="leave"] {
+  animation-direction: reverse;
+}
+
+.motion[data-motion="fade"] {
+  animation-name: hertls-motion-fade;
+}
+
+.motion[data-motion="slide-up"] {
+  animation-name: hertls-motion-slide-up;
+}
+
+.motion[data-motion="slide-down"] {
+  animation-name: hertls-motion-slide-down;
+}
+
+.motion[data-motion="slide-left"] {
+  animation-name: hertls-motion-slide-left;
+}
+
+.motion[data-motion="slide-right"] {
+  animation-name: hertls-motion-slide-right;
+}
+
+.motion[data-motion="zoom"] {
+  animation-name: hertls-motion-zoom;
+}
+
+.motion[data-motion="pop"] {
+  animation-name: hertls-motion-pop;
+}
+
+.motion[data-motion="blur"] {
+  animation-name: hertls-motion-blur;
+}
+
+.motion[data-motion="rotate"] {
+  animation-name: hertls-motion-rotate;
+  transform-origin: center;
+}
+
+.motion[data-motion="path"] {
+  offset-path: var(--motion-path);
+  animation-name: hertls-motion-path;
+}
+
+.motion-group > * {
+  animation-delay: calc(var(--motion-delay) + (var(--motion-index, 0) * var(--motion-stagger)));
+  animation-duration: var(--motion-duration);
+  animation-fill-mode: both;
+  animation-timing-function: var(--motion-ease);
+}
+
+.motion-group[data-state="leave"] > * {
+  animation-direction: reverse;
+}
+
+.motion-group[data-motion-group="fade"] > * {
+  animation-name: hertls-motion-fade;
+}
+
+.motion-group[data-motion-group="slide-up"] > * {
+  animation-name: hertls-motion-slide-up;
+}
+
+.motion-group[data-motion-group="slide-down"] > * {
+  animation-name: hertls-motion-slide-down;
+}
+
+.motion-group[data-motion-group="slide-left"] > * {
+  animation-name: hertls-motion-slide-left;
+}
+
+.motion-group[data-motion-group="slide-right"] > * {
+  animation-name: hertls-motion-slide-right;
+}
+
+.motion-group[data-motion-group="zoom"] > * {
+  animation-name: hertls-motion-zoom;
+}
+
+.motion-group[data-motion-group="pop"] > * {
+  animation-name: hertls-motion-pop;
+}
+
+.motion-group[data-motion-group="blur"] > * {
+  animation-name: hertls-motion-blur;
+}
+
+.motion-group[data-motion-group="rotate"] > * {
+  animation-name: hertls-motion-rotate;
+}
+
+.motion-group > :nth-child(1) { --motion-index: 0; }
+.motion-group > :nth-child(2) { --motion-index: 1; }
+.motion-group > :nth-child(3) { --motion-index: 2; }
+.motion-group > :nth-child(4) { --motion-index: 3; }
+.motion-group > :nth-child(5) { --motion-index: 4; }
+.motion-group > :nth-child(6) { --motion-index: 5; }
+.motion-group > :nth-child(7) { --motion-index: 6; }
+.motion-group > :nth-child(8) { --motion-index: 7; }
+.motion-group > :nth-child(9) { --motion-index: 8; }
+.motion-group > :nth-child(10) { --motion-index: 9; }
+.motion-group > :nth-child(11) { --motion-index: 10; }
+.motion-group > :nth-child(12) { --motion-index: 11; }
+.motion-group > :nth-child(n+13) { --motion-index: 12; }
+
+.text-motion {
+  display: inline-block;
+}
+
+.text-motion__item {
+  display: inline-block;
+  white-space: pre;
+  animation-delay: calc(var(--motion-delay) + (var(--motion-index, 0) * var(--motion-stagger)));
+  animation-duration: var(--motion-duration);
+  animation-fill-mode: both;
+  animation-timing-function: var(--motion-ease);
+}
+
+.text-motion[data-state="leave"] .text-motion__item {
+  animation-direction: reverse;
+}
+
+.text-motion[data-text-motion="fade"] .text-motion__item {
+  animation-name: hertls-motion-fade;
+}
+
+.text-motion[data-text-motion="slide-up"] .text-motion__item {
+  animation-name: hertls-motion-slide-up;
+}
+
+.text-motion[data-text-motion="slide-down"] .text-motion__item {
+  animation-name: hertls-motion-slide-down;
+}
+
+.text-motion[data-text-motion="slide-left"] .text-motion__item {
+  animation-name: hertls-motion-slide-left;
+}
+
+.text-motion[data-text-motion="slide-right"] .text-motion__item {
+  animation-name: hertls-motion-slide-right;
+}
+
+.text-motion[data-text-motion="zoom"] .text-motion__item {
+  animation-name: hertls-motion-zoom;
+}
+
+.text-motion[data-text-motion="pop"] .text-motion__item {
+  animation-name: hertls-motion-pop;
+}
+
+.text-motion[data-text-motion="blur"] .text-motion__item {
+  animation-name: hertls-motion-blur;
+}
+
+.text-motion[data-text-motion="rotate"] .text-motion__item {
+  animation-name: hertls-motion-rotate;
+}
+
+.parallax-motion {
+  --motion-parallax-y: 0px;
+  transform: translate3d(0, var(--motion-parallax-y), 0);
+  will-change: transform;
+}
+
+.count-motion {
+  font-variant-numeric: tabular-nums;
+}
+
+.svg-draw-motion {
+  --motion-delay: 0ms;
+  --motion-duration: 900ms;
+}
+
+.svg-draw-motion :is(path, line, circle, rect, polyline, polygon) {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: hertls-motion-svg-draw var(--motion-duration) var(--motion-ease, cubic-bezier(0.16, 1, 0.3, 1)) var(--motion-delay) both;
+}
+
+.svg-draw-motion[data-state="leave"] :is(path, line, circle, rect, polyline, polygon) {
+  animation-direction: reverse;
+}
+
+@keyframes hertls-motion-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes hertls-motion-slide-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--motion-distance), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hertls-motion-slide-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--motion-distance) * -1), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hertls-motion-slide-left {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--motion-distance), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hertls-motion-slide-right {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--motion-distance) * -1), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hertls-motion-zoom {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes hertls-motion-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.035);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes hertls-motion-blur {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translate3d(0, calc(var(--motion-distance) * 0.55), 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hertls-motion-rotate {
+  from {
+    opacity: 0;
+    transform: rotate(-8deg) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
+}
+
+@keyframes hertls-motion-path {
+  from {
+    opacity: 0;
+    offset-distance: 0%;
+  }
+  12% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    offset-distance: 100%;
+  }
+}
+
+@keyframes hertls-motion-svg-draw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion,
+  .motion-group > *,
+  .text-motion__item,
+  .svg-draw-motion :is(path, line, circle, rect, polyline, polygon) {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
+    offset-distance: 100%;
+  }
+
+  .parallax-motion {
+    transform: none;
+    will-change: auto;
+  }
+}

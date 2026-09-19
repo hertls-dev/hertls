@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { AppCopy, Language } from '../i18n';
 import { AccountMenu } from './AccountMenu';
 import { ExpiryBanner } from './ExpiryBanner';
@@ -21,13 +22,15 @@ export function AppShell({ children, language, copy, onLanguageChange }: AppShel
       <div className="app-shell">
         <ExpiryBanner copy={copy} />
         <header className="site-header">
-          <a className="site-header__brand" href="#main-workspace" aria-label={copy.sidebar.title}>
+          {/* Home, not an anchor back to this page: "/" is a real page now, and the mark is the
+              way back out of the workspace. */}
+          <Link className="site-header__brand" to="/" aria-label={copy.sidebar.title}>
             <BrandMark />
             <span>
               <strong>Hertls</strong>
               <small>{copy.sidebar.description}</small>
             </span>
-          </a>
+          </Link>
 
           <LanguageSwitch language={language} copy={copy} onLanguageChange={onLanguageChange} />
 

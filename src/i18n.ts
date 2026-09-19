@@ -227,6 +227,19 @@ export const translations = {
         download: 'Download'
       }
     },
+    landing: {
+      navLabel: 'Get started',
+      headingLead: 'Create your',
+      headingAccent: 'Figma',
+      headingTrail: 'system',
+      description: 'Set your brand essentials. Hertls will generate the rest automatically.',
+      login: 'Login',
+      create: 'Create',
+      createHint: 'Start from a brand color and let Hertls generate the system.',
+      import: 'Import',
+      importHint: 'Bring back a Bundle you exported from Figma.',
+      importAlternative: 'Nothing to import yet?'
+    },
     create: {
       eyebrow: 'Create',
       title: 'Create your Figma system',
@@ -251,7 +264,8 @@ export const translations = {
       importedFiles: '{count} files',
       importError: 'This Bundle could not be read. Check that manifest.json and the JSON collection files are included.',
       importReady: 'Bundle parsed. Preview is now using the imported tokens.',
-      importKeepCurrent: 'Keep current draft'
+      importKeepCurrent: 'Keep current draft',
+      importElsewhere: 'Already have a Bundle from Figma?'
     },
     bundle: {
       variables: 'variables',
@@ -1063,6 +1077,19 @@ export const translations = {
         download: '下载'
       }
     },
+    landing: {
+      navLabel: '开始使用',
+      headingLead: '创建你的',
+      headingAccent: 'Figma',
+      headingTrail: '设计系统',
+      description: '设置品牌基础信息，其余内容由 Hertls 自动生成。',
+      login: '登录',
+      create: '创建',
+      createHint: '从一个品牌主色开始，由 Hertls 生成整套系统。',
+      import: '导入',
+      importHint: '把从 Figma 导出的 Bundle 带回来。',
+      importAlternative: '还没有可导入的内容？'
+    },
     create: {
       eyebrow: '创建',
       title: '创建你的 Figma 系统',
@@ -1087,7 +1114,8 @@ export const translations = {
       importedFiles: '{count} 个文件',
       importError: '无法读取这个 Bundle。请确认包含 manifest.json 和各集合的 JSON 文件。',
       importReady: 'Bundle 已解析，预览现在使用导入的 Token。',
-      importKeepCurrent: '保留当前草稿'
+      importKeepCurrent: '保留当前草稿',
+      importElsewhere: '已经有从 Figma 导出的 Bundle？'
     },
     bundle: {
       variables: '变量',

@@ -8,6 +8,8 @@ import { LanguageProvider, useLanguage } from './lib/language';
 import './index.css';
 
 const App = lazy(() => import('./App'));
+const LandingPage = lazy(() => import('./features/landing/LandingPage').then((module) => ({ default: module.LandingPage })));
+const ImportPage = lazy(() => import('./features/import-export/ImportPage').then((module) => ({ default: module.ImportPage })));
 const ActivatePage = lazy(() => import('./features/auth/ActivatePage').then((module) => ({ default: module.ActivatePage })));
 const LoginPage = lazy(() => import('./features/auth/LoginPage').then((module) => ({ default: module.LoginPage })));
 const ResetPage = lazy(() => import('./features/auth/ResetPage').then((module) => ({ default: module.ResetPage })));
@@ -18,19 +20,24 @@ const AdminPage = lazy(() => import('./features/admin/AdminPage').then((module) 
  * Real paths rather than a view flag, because `/activate` is printed on the back of a card and a
  * QR code carries `?code=` into it. A deep link that fills the code in is the difference between
  * a person typing sixteen characters and a person pressing one button.
+ *
+ * "/" is the home page, not the workspace: creating a system and importing one back from Figma
+ * are separate intentions, so they are separate destinations — `/create` and `/import`.
  */
 function AppRoutes() {
   const { copy, language } = useLanguage();
   return (
     <Suspense fallback={null}>
       <Routes>
-        <Route path="/" element={<App />} />
+        <Route path="/" element={<LandingPage copy={copy} />} />
+        <Route path="/create" element={<App />} />
+        <Route path="/import" element={<ImportPage copy={copy} />} />
         <Route path="/activate" element={<ActivatePage copy={copy} language={language} />} />
         <Route path="/login" element={<LoginPage copy={copy} language={language} />} />
         <Route path="/reset" element={<ResetPage copy={copy} />} />
         <Route path="/account" element={<AccountPage copy={copy} language={language} />} />
         <Route path="/admin" element={<AdminPage copy={copy} language={language} />} />
-        <Route path="*" element={<App />} />
+        <Route path="*" element={<LandingPage copy={copy} />} />
       </Routes>
     </Suspense>
   );

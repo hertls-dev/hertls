@@ -17,6 +17,7 @@
 @import './styles/polish.css' layer(legacy);
 @import './styles/restructure.css' layer(legacy);
 @import './styles/auth.css' layer(legacy);
+@import './styles/landing.css' layer(legacy);
 
 @custom-variant dark (&:is(.dark *));
 

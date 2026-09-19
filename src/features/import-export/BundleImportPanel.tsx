@@ -14,6 +14,8 @@ interface BundleImportPanelProps {
   onLoaded: (bundle: ImportedFigmaBundle) => void;
   onUseImported: (bundle: ImportedFigmaBundle) => void;
   onKeepCurrent: () => void;
+  /** The import page states the same thing in its own heading; inside a step, the panel says it. */
+  hideHeading?: boolean;
 }
 
 function metric(label: string, value: string | number): ReactNode {
@@ -74,7 +76,7 @@ export function BundleSummary({ summary, copy }: { summary: FigmaBundleSummary; 
   );
 }
 
-export function BundleImportPanel({ copy, library, bundle, onLoaded, onUseImported, onKeepCurrent }: BundleImportPanelProps): ReactNode {
+export function BundleImportPanel({ copy, library, bundle, onLoaded, onUseImported, onKeepCurrent, hideHeading = false }: BundleImportPanelProps): ReactNode {
   const inputRef = useRef<HTMLInputElement>(null);
   const current = summaryForLibrary(library, copy);
 
@@ -97,12 +99,14 @@ export function BundleImportPanel({ copy, library, bundle, onLoaded, onUseImport
   }
 
   return (
-    <section className="bundle-import" aria-labelledby="bundle-import-title">
-      <div className="bundle-import__copy">
-        <p className="eyebrow">{copy.create.importedLabel}</p>
-        <h2 id="bundle-import-title">{copy.create.importTitle}</h2>
-        <p>{copy.create.importDescription}</p>
-      </div>
+    <section className={hideHeading ? 'bundle-import bundle-import--bare' : 'bundle-import'} aria-label={hideHeading ? copy.create.importTitle : undefined} aria-labelledby={hideHeading ? undefined : 'bundle-import-title'}>
+      {hideHeading ? null : (
+        <div className="bundle-import__copy">
+          <p className="eyebrow">{copy.create.importedLabel}</p>
+          <h2 id="bundle-import-title">{copy.create.importTitle}</h2>
+          <p>{copy.create.importDescription}</p>
+        </div>
+      )}
       <input
         ref={inputRef}
         className="bundle-import__input"

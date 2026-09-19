@@ -122,9 +122,9 @@ export function ActivatePage({ copy, language }: ActivatePageProps) {
         <p className="auth-page__muted">{copy.auth.activate.successUnlimited}</p>
         <div className="auth-page__actions">
           {from === 'export' ? (
-            <Button onClick={() => navigate('/?step=download')}>{copy.auth.activate.successExport}</Button>
+            <Button onClick={() => navigate('/create?step=download')}>{copy.auth.activate.successExport}</Button>
           ) : (
-            <Button onClick={() => navigate('/')}>{copy.auth.activate.successStart}</Button>
+            <Button onClick={() => navigate('/create')}>{copy.auth.activate.successStart}</Button>
           )}
           <Button variant="secondary" onClick={() => navigate('/account')}>
             {copy.auth.activate.successAccount}

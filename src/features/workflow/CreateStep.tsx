@@ -5,9 +5,7 @@ import { SectionCard } from '../../shared/ui/SectionCard';
 import { ColorRampGenerator, type SystemColorInput } from '../variables/ColorRampGenerator';
 import { FontFamilyEditor } from '../variables/FontFamilyEditor';
 import { IconLibraryEditor, type IconLibrarySelection } from '../variables/IconLibraryEditor';
-import { BundleImportPanel } from '../import-export/BundleImportPanel';
-import type { ImportedFigmaBundle } from '../../lib/figmaBundle';
-import type { TokenLibrary } from '../../domain/types';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 
 interface CreateStepProps {
@@ -21,11 +19,6 @@ interface CreateStepProps {
   onIconLibraryChange: (selection: IconLibrarySelection) => void;
   onContinue: () => void;
   onReset: () => void;
-  library: TokenLibrary;
-  importedBundle: ImportedFigmaBundle | null;
-  onBundleLoaded: (bundle: ImportedFigmaBundle) => void;
-  onUseImportedBundle: (bundle: ImportedFigmaBundle) => void;
-  onKeepCurrentBundle: () => void;
   advancedContent?: ReactNode;
 }
 
@@ -40,12 +33,7 @@ export function CreateStep({
   onIconLibraryChange,
   onContinue,
   onReset,
-  advancedContent,
-  library,
-  importedBundle,
-  onBundleLoaded,
-  onUseImportedBundle,
-  onKeepCurrentBundle
+  advancedContent
 }: CreateStepProps) {
   return (
     <section className="workflow-step workflow-step--create" aria-labelledby="create-title">
@@ -85,14 +73,11 @@ export function CreateStep({
         </SectionCard>
       </div>
 
-      <BundleImportPanel
-        copy={copy}
-        library={library}
-        bundle={importedBundle}
-        onLoaded={onBundleLoaded}
-        onUseImported={onUseImportedBundle}
-        onKeepCurrent={onKeepCurrentBundle}
-      />
+      {/* Import is its own page now. The pointer stays, because someone who opened Create by
+          habit should not have to go home to find the other way in. */}
+      <p className="create-import-link">
+        {copy.create.importElsewhere} <Link to="/import">{copy.create.importTitle}</Link>
+      </p>
 
       <Disclosure title={copy.create.advanced} meta={copy.create.advancedDescription}>
         <p className="advanced-explainer">{copy.create.advancedDescription}</p>
