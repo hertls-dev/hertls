@@ -13,8 +13,9 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy": "pnpm build && node scripts/build-pages.mjs && wrangler pages deploy",
-    "server:dev": "cd server && wrangler dev"
+    "server:dev": "cd server && wrangler dev",
+    "release": "pnpm build && node scripts/build-pages.mjs && wrangler pages deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p server/tsconfig.json"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -64,5 +65,6 @@
     "typescript-eslint": "^8.70.0",
     "vitest": "^4.1.11",
     "wrangler": "^4.135.0"
-  }
+  },
+  "packageManager": "pnpm@10.33.0"
 }

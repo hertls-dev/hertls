@@ -104,7 +104,7 @@ npx wrangler secret put ADMIN_TOKEN
 npx wrangler secret put RESEND_API_KEY             # optional; no key means no reset mail
 npx wrangler secret put MAIL_FROM                  # e.g. Hertls <no-reply@example.com>
 
-pnpm deploy                                        # builds ../dist, then deploys
+pnpm run release                                   # build, bundle, deploy
 ```
 
 Production is a different database from the one `--local` uses, so the first operator has to be
