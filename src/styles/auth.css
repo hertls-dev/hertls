@@ -30,6 +30,32 @@
   text-decoration: none;
 }
 
+.auth-page__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.language-switch--compact {
+  margin: 0;
+  padding: 4px;
+  border-radius: var(--radius-md);
+}
+
+.language-switch--compact > span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.language-switch--compact .language-switch__button {
+  min-inline-size: 44px;
+}
+
 .auth-page__card h1 {
   margin: 0;
   font-size: var(--font-size-xl);

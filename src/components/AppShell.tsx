@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { Tabs as TabsPrimitive } from 'radix-ui';
 import type { AppCopy, Language } from '../i18n';
 import { AccountMenu } from './AccountMenu';
 import { ExpiryBanner } from './ExpiryBanner';
 import { BrandMark } from './BrandMark';
+import { LanguageSwitch } from './LanguageSwitch';
 
 interface AppShellProps {
   children: ReactNode;
@@ -29,25 +29,7 @@ export function AppShell({ children, language, copy, onLanguageChange }: AppShel
             </span>
           </a>
 
-          <TabsPrimitive.Root value={language} onValueChange={(value) => onLanguageChange(value as Language)}>
-            <div className="language-switch">
-              <span>{copy.language.label}</span>
-              <TabsPrimitive.List className="language-switch__options" aria-label={copy.language.label}>
-                <TabsPrimitive.Trigger
-                  value="en"
-                  className={language === 'en' ? 'language-switch__button language-switch__button--active' : 'language-switch__button'}
-                >
-                  {copy.language.english}
-                </TabsPrimitive.Trigger>
-                <TabsPrimitive.Trigger
-                  value="zh"
-                  className={language === 'zh' ? 'language-switch__button language-switch__button--active' : 'language-switch__button'}
-                >
-                  {copy.language.chinese}
-                </TabsPrimitive.Trigger>
-              </TabsPrimitive.List>
-            </div>
-          </TabsPrimitive.Root>
+          <LanguageSwitch language={language} copy={copy} onLanguageChange={onLanguageChange} />
 
             <AccountMenu copy={copy} />
         </header>

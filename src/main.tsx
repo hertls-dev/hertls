@@ -1,17 +1,18 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import App from './App';
 import { TooltipProvider } from './components/ui/tooltip';
 import { Toaster } from './components/ui/sonner';
 import { AuthProvider } from './lib/auth/AuthProvider';
 import { LanguageProvider, useLanguage } from './lib/language';
-import { ActivatePage } from './features/auth/ActivatePage';
-import { LoginPage } from './features/auth/LoginPage';
-import { AccountPage } from './features/auth/AccountPage';
-import { AdminPage } from './features/admin/AdminPage';
-import { ResetPage } from './features/auth/ResetPage';
 import './index.css';
+
+const App = lazy(() => import('./App'));
+const ActivatePage = lazy(() => import('./features/auth/ActivatePage').then((module) => ({ default: module.ActivatePage })));
+const LoginPage = lazy(() => import('./features/auth/LoginPage').then((module) => ({ default: module.LoginPage })));
+const ResetPage = lazy(() => import('./features/auth/ResetPage').then((module) => ({ default: module.ResetPage })));
+const AccountPage = lazy(() => import('./features/auth/AccountPage').then((module) => ({ default: module.AccountPage })));
+const AdminPage = lazy(() => import('./features/admin/AdminPage').then((module) => ({ default: module.AdminPage })));
 
 /**
  * Real paths rather than a view flag, because `/activate` is printed on the back of a card and a
@@ -21,15 +22,17 @@ import './index.css';
 function AppRoutes() {
   const { copy, language } = useLanguage();
   return (
-    <Routes>
-      <Route path="/" element={<App />} />
-      <Route path="/activate" element={<ActivatePage copy={copy} language={language} />} />
-      <Route path="/login" element={<LoginPage copy={copy} language={language} />} />
-      <Route path="/reset" element={<ResetPage copy={copy} />} />
-      <Route path="/account" element={<AccountPage copy={copy} language={language} />} />
-      <Route path="/admin" element={<AdminPage copy={copy} language={language} />} />
-      <Route path="*" element={<App />} />
-    </Routes>
+    <Suspense fallback={null}>
+      <Routes>
+        <Route path="/" element={<App />} />
+        <Route path="/activate" element={<ActivatePage copy={copy} language={language} />} />
+        <Route path="/login" element={<LoginPage copy={copy} language={language} />} />
+        <Route path="/reset" element={<ResetPage copy={copy} />} />
+        <Route path="/account" element={<AccountPage copy={copy} language={language} />} />
+        <Route path="/admin" element={<AdminPage copy={copy} language={language} />} />
+        <Route path="*" element={<App />} />
+      </Routes>
+    </Suspense>
   );
 }
 

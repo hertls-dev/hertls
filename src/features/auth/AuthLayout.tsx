@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import type { AppCopy } from '../../i18n';
 import { BrandMark } from '../../components/BrandMark';
+import { LanguageSwitch } from '../../components/LanguageSwitch';
+import { useLanguage } from '../../lib/language';
 
 interface AuthLayoutProps {
   copy: AppCopy;
@@ -19,13 +21,18 @@ interface AuthLayoutProps {
  * everything here is a step between wanting the product and having it.
  */
 export function AuthLayout({ copy, title, eyebrow, tone = 'default', onBack, children }: AuthLayoutProps) {
+  const { language, setLanguage } = useLanguage();
+
   return (
     <main className={`auth-page auth-page--${tone}`} id="main-workspace" tabIndex={-1}>
       <div className="auth-page__card">
-        <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
-          <BrandMark />
-          <strong>Hertls</strong>
-        </Link>
+        <div className="auth-page__topbar">
+          <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
+            <BrandMark />
+            <strong>Hertls</strong>
+          </Link>
+          <LanguageSwitch language={language} copy={copy} onLanguageChange={setLanguage} compact />
+        </div>
 
         {onBack ? (
           <Button type="button" variant="ghost" size="sm" className="auth-page__back" onClick={onBack}>

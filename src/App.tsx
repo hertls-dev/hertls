@@ -28,8 +28,11 @@ import type { ImportedFigmaBundle } from './lib/figmaBundle';
 export default function App() {
   const [restored] = useState(() => loadLibrary());
   const [library, setLibrary] = useState<TokenLibrary>(() => restored ?? buildSyncedLibrary(sampleLibrary));
-  const [restoredFrom, setRestoredFrom] = useState<string | null>(() => (restored ? savedAt() : null));
   const { language, copy, setLanguage } = useLanguage();
+  const [restoreAnnouncement] = useState(() => {
+    const when = restored ? savedAt() : null;
+    return when ? copy.overview.restored.replace('{when}', new Date(when).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US')) : null;
+  });
   const [colors, setColors] = useState<SystemColorInput[]>(() => deriveSystemColors(library));
   const [fontFamily, setFontFamily] = useState(() => deriveFontFamily(library));
   const [iconLibrary, setIconLibrary] = useState<IconLibrarySelection>(() => deriveIconLibrary(library));
@@ -46,18 +49,9 @@ export default function App() {
   const [importedBundle, setImportedBundle] = useState<ImportedFigmaBundle | null>(null);
 
   // One-shot: announces a restore at load rather than leaving a permanent note on the page.
-   
-  // restoredFrom/copy/language captured at first render, not whatever they become later (e.g.
-  // after "reset to demo library" clears restoredFrom).
   useEffect(() => {
-    if (restoredFrom) {
-      toast.info(copy.overview.restored.replace('{when}', new Date(restoredFrom).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US')));
-    }
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
-  }, [language]);
+    if (restoreAnnouncement) toast.info(restoreAnnouncement);
+  }, [restoreAnnouncement]);
 
   useEffect(() => {
     saveLibrary(library);
@@ -120,7 +114,6 @@ export default function App() {
     setColors(deriveSystemColors(fresh));
     setFontFamily(deriveFontFamily(fresh));
     setIconLibrary(deriveIconLibrary(fresh));
-    setRestoredFrom(null);
   }
 
   function jumpToStep(step: StepId): void {

@@ -6,6 +6,7 @@ import { LoginPage } from './LoginPage';
 import { AccountPage } from './AccountPage';
 import { AdminPage } from '../admin/AdminPage';
 import { AuthProvider } from '../../lib/auth/AuthProvider';
+import { LanguageProvider } from '../../lib/language';
 import { getCopy } from '../../i18n';
 
 /**
@@ -16,7 +17,9 @@ import { getCopy } from '../../i18n';
 function paint(node: React.ReactNode, route = '/'): string {
   return renderToString(
     <MemoryRouter initialEntries={[route]}>
-      <AuthProvider>{node}</AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>{node}</AuthProvider>
+      </LanguageProvider>
     </MemoryRouter>
   );
 }

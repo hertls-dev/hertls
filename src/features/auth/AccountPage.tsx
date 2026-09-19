@@ -20,6 +20,8 @@ import {
 import { useAuth } from '../../lib/auth/AuthProvider';
 import type { AppCopy, Language } from '../../i18n';
 import { BrandMark } from '../../components/BrandMark';
+import { LanguageSwitch } from '../../components/LanguageSwitch';
+import { useLanguage } from '../../lib/language';
 
 const MAX_DEVICES = 3;
 
@@ -33,6 +35,7 @@ function formatDay(iso: string, language: Language): string {
 
 export function AccountPage({ copy, language }: { copy: AppCopy; language: Language }) {
   const navigate = useNavigate();
+  const { setLanguage } = useLanguage();
   const { snapshot, access, loading, revokeSession, revokeOtherSessions, deleteAccount } = useAuth();
   const [confirmation, setConfirmation] = useState('');
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -50,10 +53,13 @@ export function AccountPage({ copy, language }: { copy: AppCopy; language: Langu
   return (
     <main className="account-page" id="main-workspace" tabIndex={-1}>
       <header className="account-page__header">
-        <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
-          <BrandMark />
-          <strong>Hertls</strong>
-        </Link>
+        <div className="auth-page__topbar">
+          <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
+            <BrandMark />
+            <strong>Hertls</strong>
+          </Link>
+          <LanguageSwitch language={language} copy={copy} onLanguageChange={setLanguage} compact />
+        </div>
         <h1>{copy.auth.account.title}</h1>
       </header>
 

@@ -38,6 +38,7 @@ import {
 const SESSION_DAYS_REMEMBERED = 90;
 const SESSION_DAYS_TRANSIENT = 1;
 const MAX_DEVICES = 3;
+const DUMMY_PASSWORD_HASH = 'pbkdf2$100000$U89mEixb5hK8ASqtMAnHeg==$bl3ucgwAryyEuCQVO/e+QKNrhW4i1OYMAr92/r6xIZc=';
 
 function iso(offsetDays = 0): string {
   return new Date(Date.now() + offsetDays * 86_400_000).toISOString();
@@ -342,7 +343,7 @@ async function route(request: Request, env: AdminEnv & MailEnv): Promise<Respons
     const row = await findByIdentifier(env, body.identifier);
     // Verified even when no account matched, so the response time does not answer "does this
     // username exist" for anyone who is watching the clock.
-    const ok = row ? await verifyPassword(body.password, row.password_hash) : await verifyPassword(body.password, await hashPassword(randomToken()));
+    const ok = await verifyPassword(body.password, row?.password_hash ?? DUMMY_PASSWORD_HASH);
     if (!row || !ok) {
       await recordFailure(env, 'POST /auth/login', address);
       throw new ApiError('badCredentials');

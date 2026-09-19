@@ -15,6 +15,8 @@ import { downloadBlob } from '../../lib/download';
 import { formatCode, inspectCode, normalizeCode } from '../../lib/activationCode';
 import type { AppCopy, Language } from '../../i18n';
 import { BrandMark } from '../../components/BrandMark';
+import { LanguageSwitch } from '../../components/LanguageSwitch';
+import { useLanguage } from '../../lib/language';
 
 const PLANS: Plan[] = ['month', 'year', 'lifetime'];
 
@@ -24,6 +26,7 @@ function formatMoment(iso: string, language: Language): string {
 
 export function AdminPage({ copy, language }: { copy: AppCopy; language: Language }) {
   const navigate = useNavigate();
+  const { setLanguage } = useLanguage();
   const { snapshot, loading } = useAuth();
 
   const [plan, setPlan] = useState<Plan>('year');
@@ -121,10 +124,13 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
   return (
     <main className="account-page" id="main-workspace" tabIndex={-1}>
       <header className="account-page__header">
-        <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
-          <BrandMark />
-          <strong>Hertls</strong>
-        </Link>
+        <div className="auth-page__topbar">
+          <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
+            <BrandMark />
+            <strong>Hertls</strong>
+          </Link>
+          <LanguageSwitch language={language} copy={copy} onLanguageChange={setLanguage} compact />
+        </div>
         <h1>{copy.auth.admin.title}</h1>
         <p className="account-block__meta">{copy.auth.admin.description}</p>
       </header>

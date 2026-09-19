@@ -19,7 +19,10 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }]
+      // This codebase intentionally keeps component-specific helpers beside their components, and
+      // shadcn-style primitives export variants/hooks from the same files. The rule produced dozens
+      // of non-actionable warnings, hiding the hook and type issues lint is meant to surface.
+      'react-refresh/only-export-components': 'off'
     }
   }
 );
