@@ -127,7 +127,6 @@ textarea):focus-visible {
     height: 36px;
     margin: 0;
     border-radius: var(--radius-lg);
-    font-size: var(--font-size-xs);
   }
   .sidebar h1 {
     margin: 0;

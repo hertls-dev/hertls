@@ -14,6 +14,7 @@ import { describeAuthError } from '../auth/messages';
 import { downloadBlob } from '../../lib/download';
 import { formatCode, inspectCode, normalizeCode } from '../../lib/activationCode';
 import type { AppCopy, Language } from '../../i18n';
+import { BrandMark } from '../../components/BrandMark';
 
 const PLANS: Plan[] = ['month', 'year', 'lifetime'];
 
@@ -121,9 +122,7 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
     <main className="account-page" id="main-workspace" tabIndex={-1}>
       <header className="account-page__header">
         <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
-          <span className="brand-mark" aria-hidden="true">
-            H
-          </span>
+          <BrandMark />
           <strong>Hertls</strong>
         </Link>
         <h1>{copy.auth.admin.title}</h1>

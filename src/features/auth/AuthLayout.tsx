@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import type { AppCopy } from '../../i18n';
+import { BrandMark } from '../../components/BrandMark';
 
 interface AuthLayoutProps {
   copy: AppCopy;
@@ -22,9 +23,7 @@ export function AuthLayout({ copy, title, eyebrow, tone = 'default', onBack, chi
     <main className={`auth-page auth-page--${tone}`} id="main-workspace" tabIndex={-1}>
       <div className="auth-page__card">
         <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
-          <span className="brand-mark" aria-hidden="true">
-            H
-          </span>
+          <BrandMark />
           <strong>Hertls</strong>
         </Link>
 

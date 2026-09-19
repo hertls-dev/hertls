@@ -42,6 +42,25 @@ describe('activation', () => {
   });
 });
 
+describe('the mark', () => {
+  const html = paint(<ActivatePage copy={en} language="en" />, '/activate');
+
+  it('is the logo rather than a letter on a coloured tile', () => {
+    expect(html).toContain('viewBox="0 0 400 400"');
+    expect(html).not.toMatch(/class="brand-mark"[^>]*>\s*H\s*</);
+  });
+
+  it('carries its own artwork, so the header does not wait on a request for it', () => {
+    // Both brand colours present means the paths came with it rather than being fetched.
+    expect(html).toContain('#8ECF65');
+    expect(html).toContain('#EC5F41');
+  });
+
+  it('is decorative, because the link around it already says where it goes', () => {
+    expect(html).toMatch(/<svg[^>]*aria-hidden="true"/);
+  });
+});
+
 describe('sign in', () => {
   it('says what registering is worth only when the export gate sent the person here', () => {
     expect(paint(<LoginPage copy={en} language="en" />, '/login?from=export')).toContain(en.auth.login.exportNotice);

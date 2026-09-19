@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useAuth } from '../../lib/auth/AuthProvider';
 import type { AppCopy, Language } from '../../i18n';
+import { BrandMark } from '../../components/BrandMark';
 
 const MAX_DEVICES = 3;
 
@@ -50,9 +51,7 @@ export function AccountPage({ copy, language }: { copy: AppCopy; language: Langu
     <main className="account-page" id="main-workspace" tabIndex={-1}>
       <header className="account-page__header">
         <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
-          <span className="brand-mark" aria-hidden="true">
-            H
-          </span>
+          <BrandMark />
           <strong>Hertls</strong>
         </Link>
         <h1>{copy.auth.account.title}</h1>

@@ -37,17 +37,15 @@
   font-size: var(--font-size-xs);
 }
 
+/* The mark carries its own artwork and its own background; the tile only crops it. */
 .brand-mark {
-  display: grid;
-  place-items: center;
+  display: block;
+  flex: none;
   width: 34px;
   height: 34px;
   margin: 0;
   border-radius: var(--radius-md);
-  background: var(--color-action-primary-bg);
-  color: var(--color-action-primary-fg);
-  font-weight: 700;
-  font-size: var(--font-size-md);
+  overflow: hidden;
   box-shadow: none;
 }
 
