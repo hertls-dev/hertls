@@ -44,16 +44,17 @@ export function CreateStep({
         <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={onReset}>{copy.overview.reset}</Button>
       </header>
 
-      <div className="create-grid">
+      <div className="create-brand-stage">
         <ColorRampGenerator
-          key={colors.find((color) => color.id === 'primary')?.base}
           colors={colors}
           onColorsChange={onColorsChange}
           onGenerate={onGenerate}
           copy={copy}
           simplified
         />
+      </div>
 
+      <div className="create-grid create-grid--supporting">
         <SectionCard title={copy.create.typography} description={copy.create.typographyDescription}>
           <FontFamilyEditor
             fontFamily={fontFamily}

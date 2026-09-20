@@ -6,21 +6,16 @@ import type { TokenLibrary } from './domain/types';
 import { AppShell } from './components/AppShell';
 import { StepBar, computeStepStatuses } from './components/StepBar';
 import { HealthBar } from './components/HealthBar';
-import { Disclosure } from './shared/ui/Disclosure';
-import { VariablesManager } from './features/variables/VariablesManager';
-import { StylesManager } from './features/styles/StylesManager';
-import { BindingsManager } from './features/bindings/BindingsManager';
-import { PayloadPreview } from './features/preview/PayloadPreview';
-import { SpecValidationPanel } from './features/spec-validation/SpecValidationPanel';
-import { CreateStep } from './features/workflow/CreateStep';
+import { BrandCreatePage } from './features/workflow/BrandCreatePage';
 import { PreviewStep } from './features/workflow/PreviewStep';
 import { DownloadStep } from './features/workflow/DownloadStep';
 import { deriveSystemColors, type SystemColorInput } from './features/variables/ColorRampGenerator';
 import { deriveFontFamily } from './features/variables/FontFamilyEditor';
-import { deriveIconLibrary, type IconLibrarySelection } from './features/variables/IconLibraryEditor';
+import { deriveIconLibrary } from './features/variables/IconLibraryEditor';
+import type { IconLibrarySelection } from './features/variables/IconLibraryEditor';
 import { useSearchParams } from 'react-router-dom';
 import { useLanguage } from './lib/language';
-import { clearLibrary, loadLibrary, saveLibrary, savedAt } from './lib/persistence';
+import { loadLibrary, saveLibrary, savedAt } from './lib/persistence';
 import { validateVariableSpec } from './lib/variableSpecRules';
 import { loadCurrentStep, saveCurrentStep, type StepId } from './lib/uiState';
 
@@ -43,9 +38,6 @@ export default function App() {
     if (requested === 'create' || requested === 'preview' || requested === 'download') return requested;
     return loadCurrentStep() ?? 'create';
   });
-  const [dirtyPanels, setDirtyPanels] = useState<Record<string, boolean>>({});
-  const [payloadOpen, setPayloadOpen] = useState(false);
-
   // One-shot: announces a restore at load rather than leaving a permanent note on the page.
   useEffect(() => {
     if (restoreAnnouncement) toast.info(restoreAnnouncement);
@@ -63,11 +55,6 @@ export default function App() {
   const errorCount = useMemo(() => checks.filter((check) => check.severity === 'error').length, [checks]);
   const warningCount = useMemo(() => checks.filter((check) => check.severity === 'warning').length, [checks]);
   const reviewCount = useMemo(() => checks.filter((check) => check.severity === 'review').length, [checks]);
-  const unsyncedCount = useMemo(() => Object.values(dirtyPanels).filter(Boolean).length, [dirtyPanels]);
-
-  const handleDirtyChange = useCallback((panelId: string, dirty: boolean) => {
-    setDirtyPanels((current) => current[panelId] === dirty ? current : { ...current, [panelId]: dirty });
-  }, []);
 
   const regenerate = useCallback((nextColors: SystemColorInput[], nextFont = fontFamily, nextIcons = iconLibrary) => {
     setLibrary((current) => buildSyncedLibrary(current, nextColors, nextFont, nextIcons));
@@ -82,25 +69,23 @@ export default function App() {
     regenerate(nextColors);
   }, [regenerate]);
 
-  const handleFontFamilyChange = useCallback((nextFont: string) => {
-    setFontFamily(nextFont);
-    regenerate(colors, nextFont, iconLibrary);
+  const handleFontFamilyChange = useCallback((nextFontFamily: string) => {
+    setFontFamily(nextFontFamily);
+    regenerate(colors, nextFontFamily, iconLibrary);
   }, [colors, iconLibrary, regenerate]);
 
-  const handleIconLibraryChange = useCallback((nextIcons: IconLibrarySelection) => {
-    setIconLibrary(nextIcons);
-    regenerate(colors, fontFamily, nextIcons);
+  const handleIconLibraryChange = useCallback((nextIconLibrary: IconLibrarySelection) => {
+    setIconLibrary(nextIconLibrary);
+    regenerate(colors, fontFamily, nextIconLibrary);
   }, [colors, fontFamily, regenerate]);
 
-  function resetLibrary(): void {
-    if (!window.confirm(copy.overview.confirmReset)) return;
-    clearLibrary();
-    const fresh = buildSyncedLibrary(sampleLibrary);
-    setLibrary(fresh);
-    setColors(deriveSystemColors(fresh));
-    setFontFamily(deriveFontFamily(fresh));
-    setIconLibrary(deriveIconLibrary(fresh));
-  }
+  const resetCreate = useCallback(() => {
+    const nextLibrary = buildSyncedLibrary(sampleLibrary);
+    setLibrary(nextLibrary);
+    setColors(deriveSystemColors(nextLibrary));
+    setFontFamily(deriveFontFamily(nextLibrary));
+    setIconLibrary(deriveIconLibrary(nextLibrary));
+  }, []);
 
   function jumpToStep(step: StepId): void {
     setCurrentStep(step);
@@ -108,42 +93,30 @@ export default function App() {
   }
 
   const stepStatuses = useMemo(() => computeStepStatuses(currentStep), [currentStep]);
-  const advancedContent = (
-    <div className="advanced-workspace">
-      <VariablesManager library={library} onLibraryChange={setLibrary} copy={copy} colors={colors} onDirtyChange={handleDirtyChange} />
-      <StylesManager library={library} onLibraryChange={setLibrary} copy={copy} onDirtyChange={handleDirtyChange} />
-      <BindingsManager library={library} copy={copy} />
-      <Disclosure title={copy.validation.title} meta={copy.validation.summary.errors}>
-        <SpecValidationPanel checks={checks} copy={copy} library={library} />
-      </Disclosure>
-      <Disclosure title={copy.disclosure.developerPayloads} meta={copy.disclosure.advanced} onToggle={setPayloadOpen}>
-        {payloadOpen ? <PayloadPreview library={library} copy={copy} /> : null}
-      </Disclosure>
-    </div>
-  );
+
+  if (currentStep === 'create') {
+    return (
+      <BrandCreatePage
+        colors={colors}
+        fontFamily={fontFamily}
+        iconLibrary={iconLibrary}
+        copy={copy}
+        onColorsChange={handleColorsChange}
+        onGenerate={handleGeneratedColors}
+        onFontFamilyChange={handleFontFamilyChange}
+        onIconLibraryChange={handleIconLibraryChange}
+        onReset={resetCreate}
+        onNext={() => jumpToStep('preview')}
+      />
+    );
+  }
 
   return (
     <AppShell language={language} copy={copy} onLanguageChange={setLanguage}>
       <div className="workspace-toolbar">
         <StepBar copy={copy} current={currentStep} statuses={stepStatuses} onSelect={jumpToStep} />
-        <HealthBar copy={copy} library={library} checks={checks} errors={errorCount} warnings={warningCount} unsynced={unsyncedCount} onJump={jumpToStep} />
+        <HealthBar copy={copy} library={library} checks={checks} errors={errorCount} warnings={warningCount} unsynced={0} onJump={jumpToStep} />
       </div>
-
-      {currentStep === 'create' ? (
-        <CreateStep
-          colors={colors}
-          fontFamily={fontFamily}
-          iconLibrary={iconLibrary}
-          copy={copy}
-          onColorsChange={handleColorsChange}
-          onGenerate={handleGeneratedColors}
-          onFontFamilyChange={handleFontFamilyChange}
-          onIconLibraryChange={handleIconLibraryChange}
-          onContinue={() => jumpToStep('preview')}
-          onReset={resetLibrary}
-          advancedContent={advancedContent}
-        />
-      ) : null}
 
       {currentStep === 'preview' ? (
         <PreviewStep

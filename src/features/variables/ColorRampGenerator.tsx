@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { toast } from 'sonner';
 import type { AppCopy } from '../../i18n';
 import type { TokenLibrary } from '../../domain/types';
@@ -80,6 +80,81 @@ function toOklchNotation(input: string): string | null {
  */
 function compactOklch(coords: { l: number; c: number; h: number }): string {
   return `L ${(coords.l * 100).toFixed(0)} C ${coords.c.toFixed(3).replace(/^0/, '')} H ${coords.h.toFixed(0)}`;
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}
+
+interface HsvColor {
+  h: number;
+  s: number;
+  v: number;
+}
+
+function rgbToHsv(color: { r: number; g: number; b: number }): HsvColor {
+  const r = color.r;
+  const g = color.g;
+  const b = color.b;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  let h = 0;
+
+  if (delta !== 0) {
+    if (max === r) h = ((g - b) / delta) % 6;
+    else if (max === g) h = (b - r) / delta + 2;
+    else h = (r - g) / delta + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+
+  return {
+    h,
+    s: max === 0 ? 0 : delta / max,
+    v: max
+  };
+}
+
+function hsvToRgb({ h, s, v }: HsvColor): { r: number; g: number; b: number; a: number } {
+  const c = v * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = v - c;
+  let rgb: [number, number, number];
+
+  if (h < 60) rgb = [c, x, 0];
+  else if (h < 120) rgb = [x, c, 0];
+  else if (h < 180) rgb = [0, c, x];
+  else if (h < 240) rgb = [0, x, c];
+  else if (h < 300) rgb = [x, 0, c];
+  else rgb = [c, 0, x];
+
+  return { r: rgb[0] + m, g: rgb[1] + m, b: rgb[2] + m, a: 1 };
+}
+
+function hsvToHex(color: HsvColor): string {
+  return rgbaToHex(hsvToRgb(color));
+}
+
+function hexToHsv(input: string): HsvColor {
+  const color = parseColorInput(input);
+  return color ? rgbToHsv(color) : { h: 96, s: 0.52, v: 0.91 };
+}
+
+function mixHex(input: string, target: '#FFFFFF' | '#000000', amount: number): string {
+  const source = parseColorInput(input);
+  const goal = parseColorInput(target);
+  if (!source || !goal) return input;
+  return rgbaToHex({
+    r: source.r + (goal.r - source.r) * amount,
+    g: source.g + (goal.g - source.g) * amount,
+    b: source.b + (goal.b - source.b) * amount,
+    a: 1
+  });
+}
+
+function colorSteps(input: string, target: '#FFFFFF' | '#000000'): string[] {
+  return Array.from({ length: 9 }, (_, index) => mixHex(input, target, (index + 1) / 10));
 }
 
 /**
@@ -261,6 +336,18 @@ const SEED_FOR_ROLE: Record<string, (seeds: NonNullable<ReturnType<typeof derive
   )
 };
 
+const SIMPLIFIED_PALETTE_ROLE_ORDER = [
+  'primary',
+  'neutral',
+  'success',
+  'danger',
+  'warning',
+  'info',
+  'accent',
+  'secondary',
+  ...CHART_SERIES.map((series) => `chart-${series}`)
+] as const;
+
 /**
  * Overwrite every role a generated system covers, and leave anything it does not alone. A role
  * the engine has no opinion about keeps whatever the designer put there.
@@ -295,7 +382,8 @@ export function ColorRampGenerator({
   onColorsChange,
   onGenerate,
   copy,
-  simplified = false
+  simplified = false,
+  onSimplifiedPaletteChange
 }: {
   colors: SystemColorInput[];
   onColorsChange: (colors: SystemColorInput[]) => void;
@@ -307,6 +395,7 @@ export function ColorRampGenerator({
   onGenerate?: (colors: SystemColorInput[]) => void;
   copy: AppCopy;
   simplified?: boolean;
+  onSimplifiedPaletteChange?: (visible: boolean) => void;
 }) {
   /**
    * Editor state, not token state. Which mode the designer is working in and which strategy
@@ -318,7 +407,11 @@ export function ColorRampGenerator({
     () => colors.find((color) => color.id === 'primary')?.base ?? '#381E72'
   );
   const [strategy, setStrategy] = useState<ColorGenerationStrategy>('balanced');
-  const [simplifiedTouched, setSimplifiedTouched] = useState(false);
+  const [simplifiedGenerated, setSimplifiedGenerated] = useState(false);
+  const [colorPickerOpen, setColorPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const saturationRef = useRef<HTMLDivElement | null>(null);
+  const hueRef = useRef<HTMLDivElement | null>(null);
   // The full 12-step Light/Dark visualization for all sixteen roles is the single largest
   // thing this page can render — closed by default so a fresh Brand screen is one screen, not
   // eleven. Nothing here is a Spec Gate Locate target, unlike the row table above it, so it is
@@ -333,6 +426,25 @@ export function ColorRampGenerator({
     const timer = window.setTimeout(() => setDebouncedPrimarySeed(primarySeed), 300);
     return () => window.clearTimeout(timer);
   }, [primarySeed]);
+
+  useEffect(() => {
+    if (!colorPickerOpen) return;
+
+    function closeOnOutsideClick(event: MouseEvent): void {
+      if (!pickerRef.current?.contains(event.target as Node)) setColorPickerOpen(false);
+    }
+
+    function closeOnEscape(event: KeyboardEvent): void {
+      if (event.key === 'Escape') setColorPickerOpen(false);
+    }
+
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [colorPickerOpen]);
 
   const seedPreview = useMemo(
     () => deriveSystemColorSeeds(debouncedPrimarySeed, { strategy }),
@@ -352,13 +464,6 @@ export function ColorRampGenerator({
     [colors, debouncedPrimarySeed, seedPreview, strategy]
   );
 
-  useEffect(() => {
-    if (!simplified || !simplifiedTouched || !simplifiedColors) return;
-    if (JSON.stringify(simplifiedColors) === JSON.stringify(colors)) return;
-    onColorsChange(simplifiedColors);
-    onGenerate?.(simplifiedColors);
-  }, [colors, onColorsChange, onGenerate, simplified, simplifiedColors, simplifiedTouched]);
-
   /**
    * Generating is a button, never a side effect of typing.
    *
@@ -372,6 +477,15 @@ export function ColorRampGenerator({
     onColorsChange(next);
     onGenerate?.(next);
     toast.success(copy.variables.ramp.generate.generated);
+  }
+
+  function generateSimplifiedSystem(): void {
+    const next = applyGeneratedSeeds(colors, primarySeed, strategy);
+    if (!next) return;
+    setSimplifiedGenerated(true);
+    onColorsChange(next);
+    onGenerate?.(next);
+    onSimplifiedPaletteChange?.(true);
   }
 
   /**
@@ -439,6 +553,80 @@ export function ColorRampGenerator({
     [copy, generated]
   );
 
+  const simplifiedPaletteRows = useMemo(() => {
+    const sourceColors = simplifiedGenerated ? colors : simplifiedColors;
+    if (!sourceColors) return [];
+    return SIMPLIFIED_PALETTE_ROLE_ORDER
+      .map((id) => {
+        const color = sourceColors.find((item) => item.id === id);
+        if (!color) return null;
+
+        const ramp = generateColorRamp(color.name, color.base, 'light');
+        if (!ramp) return null;
+
+        return {
+          id,
+          label: roleLabel(copy, id),
+          swatches: ramp.map((step) => step.hex)
+        };
+      })
+      .filter((row): row is { id: string; label: string; swatches: string[] } => row !== null);
+  }, [colors, copy, simplifiedColors, simplifiedGenerated]);
+
+  const pickerHsv = useMemo(() => hexToHsv(primarySeed), [primarySeed]);
+  const pickerHex = useMemo(() => {
+    const color = parseColorInput(primarySeed);
+    return color ? rgbaToHex(color) : primarySeed;
+  }, [primarySeed]);
+  const pickerHueHex = useMemo(() => hsvToHex({ h: pickerHsv.h, s: 1, v: 1 }), [pickerHsv.h]);
+  const pickerTints = useMemo(() => colorSteps(pickerHex, '#FFFFFF'), [pickerHex]);
+  const pickerShades = useMemo(() => colorSteps(pickerHex, '#000000'), [pickerHex]);
+
+  function updateSimplifiedSeed(next: string): void {
+    setSimplifiedGenerated(false);
+    onSimplifiedPaletteChange?.(false);
+    setPrimarySeed(next);
+  }
+
+  function updatePickerFromSaturation(clientX: number, clientY: number): void {
+    const rect = saturationRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const nextS = clamp01((clientX - rect.left) / rect.width);
+    const nextV = clamp01(1 - (clientY - rect.top) / rect.height);
+    updateSimplifiedSeed(hsvToHex({ h: pickerHsv.h, s: nextS, v: nextV }));
+  }
+
+  function updatePickerFromHue(clientX: number): void {
+    const rect = hueRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    updateSimplifiedSeed(hsvToHex({ h: clamp01((clientX - rect.left) / rect.width) * 360, s: pickerHsv.s, v: pickerHsv.v }));
+  }
+
+  function beginPickerDrag(kind: 'saturation' | 'hue', event: PointerEvent<HTMLDivElement>): void {
+    event.preventDefault();
+    const move = (moveEvent: globalThis.PointerEvent) => {
+      if (kind === 'saturation') updatePickerFromSaturation(moveEvent.clientX, moveEvent.clientY);
+      else updatePickerFromHue(moveEvent.clientX);
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+    };
+
+    if (kind === 'saturation') updatePickerFromSaturation(event.clientX, event.clientY);
+    else updatePickerFromHue(event.clientX);
+
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+  }
+
+  async function pickFromEyeDropper(): Promise<void> {
+    const EyeDropper = (window as unknown as { EyeDropper?: new () => { open: () => Promise<{ sRGBHex: string }> } }).EyeDropper;
+    if (!EyeDropper) return;
+    const result = await new EyeDropper().open();
+    updateSimplifiedSeed(result.sRGBHex.toUpperCase());
+  }
+
   function updateColor(id: string, field: 'name' | 'base', value: string): void {
     onColorsChange(colors.map((color) => (color.id === id ? { ...color, [field]: value } : color)));
   }
@@ -456,47 +644,197 @@ export function ColorRampGenerator({
   if (simplified) {
     return (
       <section className="create-card create-card--brand">
-        <div className="create-card__heading">
-          <div>
-            <p className="eyebrow">{copy.create.brand}</p>
-            <h3>{copy.create.brand}</h3>
-            <p>{copy.create.brandDescription}</p>
-          </div>
+        <div className="brand-create__intro motion-group" data-motion-group="blur">
+          <p className="sr-only">{copy.create.brand}</p>
+          <h1>{copy.create.brandTitle}</h1>
+          <p>{copy.create.brandSubtitle}</p>
         </div>
-        <label className="create-field">
-          <span>{copy.create.colorLabel}</span>
-          <div className="color-input-wrap">
-            <span className="color-input-swatch" style={{ background: seedPreview?.primary ?? '#381E72' }} aria-hidden="true" />
+
+        <div className="create-field brand-create__field motion" data-motion="pop" ref={pickerRef}>
+          <span className="sr-only">{copy.create.colorLabel}</span>
+          <div className="color-input-wrap brand-create__input">
+            <button
+              className="brand-create__swatch-button"
+              type="button"
+              aria-label={copy.create.colorLabel}
+              aria-expanded={colorPickerOpen}
+              onClick={() => setColorPickerOpen((open) => !open)}
+            >
+              <span
+                className="color-input-swatch brand-create__swatch"
+                style={{ background: seedPreview?.primary ?? pickerHex }}
+                aria-hidden="true"
+              />
+            </button>
             <input
               value={primarySeed}
-              onChange={(event) => {
-                setSimplifiedTouched(true);
-                setPrimarySeed(event.target.value);
+              onChange={(event) => updateSimplifiedSeed(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  generateSimplifiedSystem();
+                }
               }}
               aria-invalid={seedPreview === null}
               aria-describedby="create-color-error"
+              aria-label={copy.create.colorLabel}
             />
           </div>
-        </label>
+
+          {colorPickerOpen ? (
+            <section className="brand-color-popover" role="dialog" aria-label={copy.create.colorLabel}>
+              <div className="brand-color-popover__panel">
+                <div className="brand-color-picker">
+                  <div
+                    className="brand-color-picker__saturation"
+                    ref={saturationRef}
+                    role="slider"
+                    tabIndex={0}
+                    aria-label="Color"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(pickerHsv.s * 100)}
+                    aria-valuetext={`Saturation ${Math.round(pickerHsv.s * 100)}%, Brightness ${Math.round(pickerHsv.v * 100)}%`}
+                    onPointerDown={(event) => beginPickerDrag('saturation', event)}
+                    style={{ '--picker-hue': pickerHueHex } as CSSProperties}
+                  >
+                    <span
+                      className="brand-color-picker__pointer brand-color-picker__saturation-pointer"
+                      style={
+                        {
+                          left: `${pickerHsv.s * 100}%`,
+                          top: `${(1 - pickerHsv.v) * 100}%`,
+                          '--picker-color': pickerHex
+                        } as CSSProperties
+                      }
+                    >
+                      <span />
+                    </span>
+                  </div>
+                  <div
+                    className="brand-color-picker__hue"
+                    ref={hueRef}
+                    role="slider"
+                    tabIndex={0}
+                    aria-label="Hue"
+                    aria-valuemin={0}
+                    aria-valuemax={360}
+                    aria-valuenow={Math.round(pickerHsv.h)}
+                    aria-valuetext={String(Math.round(pickerHsv.h))}
+                    onPointerDown={(event) => beginPickerDrag('hue', event)}
+                  >
+                    <span
+                      className="brand-color-picker__pointer brand-color-picker__hue-pointer"
+                      style={
+                        {
+                          left: `${(pickerHsv.h / 360) * 100}%`,
+                          '--picker-color': pickerHueHex
+                        } as CSSProperties
+                      }
+                    >
+                      <span />
+                    </span>
+                  </div>
+                </div>
+
+                <div className="brand-color-popover__hex-row">
+                  <span>HEX</span>
+                  <input
+                    id="hex-color-input"
+                    spellCheck={false}
+                    value={pickerHex.replace('#', '')}
+                    onChange={(event) => {
+                      const next = event.target.value.replace(/[^0-9a-f]/gi, '').slice(0, 6).toUpperCase();
+                      updateSimplifiedSeed(`#${next}`);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        generateSimplifiedSystem();
+                        setColorPickerOpen(false);
+                      }
+                    }}
+                    aria-label="HEX"
+                  />
+                  <button
+                    className="brand-color-popover__eyedropper"
+                    type="button"
+                    aria-label="Pick color from screen"
+                    onClick={() => void pickFromEyeDropper()}
+                    disabled={!('EyeDropper' in window)}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                      <path d="M14.7 4.3a3 3 0 0 1 4.24 4.24l-1.47 1.47 1.05 1.05-1.41 1.41-1.05-1.05-7.78 7.78H5.1v-3.18l7.78-7.78-1.05-1.05 1.41-1.41 1.05 1.05 1.47-1.47Zm-.4 5.36-7.2 7.2v.34h.34l7.2-7.2-1.34-1.34Z" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="brand-color-popover__steps">
+                  <div className="brand-color-popover__step-row">
+                    <span>Tints:</span>
+                    <div>
+                      {pickerTints.map((hex) => (
+                        <button
+                          key={`tint-${hex}`}
+                          type="button"
+                          aria-label={`Use ${hex}`}
+                          title={hex}
+                          style={{ background: hex }}
+                          onClick={() => updateSimplifiedSeed(hex)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="brand-color-popover__step-row">
+                    <span>Shades:</span>
+                    <div>
+                      {pickerShades.map((hex) => (
+                        <button
+                          key={`shade-${hex}`}
+                          type="button"
+                          aria-label={`Use ${hex}`}
+                          title={hex}
+                          style={{ background: hex }}
+                          onClick={() => updateSimplifiedSeed(hex)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          ) : null}
+        </div>
         <p className="create-field__error" id="create-color-error" role="alert">
           {seedPreview === null ? copy.create.invalidColor : ''}
         </p>
-        {seedPreview ? (
-          <div className="palette-preview" aria-label={copy.create.palette}>
-            {[
-              seedPreview.neutral,
-              seedPreview.primary,
-              seedPreview.danger,
-              seedPreview.success,
-              seedPreview.warning,
-              seedPreview.info,
-              seedPreview.accent,
-              seedPreview.secondary,
-              ...seedPreview.charts.slice(0, 4)
-            ].map((hex, index) => <span key={`${hex}-${index}`} style={{ background: hex }} title={hex} />)}
+
+        {simplifiedGenerated && seedPreview && simplifiedPaletteRows.length > 0 ? (
+          <div className="brand-palette motion-group" data-motion-group="slide-up" aria-label={copy.create.palette}>
+            {simplifiedPaletteRows.map((row, rowIndex) => (
+              <section
+                className="brand-palette__group"
+                key={row.id}
+                aria-labelledby={`brand-palette-${row.id}`}
+                style={{ '--palette-row-index': rowIndex } as CSSProperties}
+              >
+                <h4 id={`brand-palette-${row.id}`}>{row.label}</h4>
+                <div className="brand-palette__swatches motion-group" data-motion-group="pop">
+                  {row.swatches.map((hex, index) => (
+                    <span
+                      className="brand-palette__swatch"
+                      key={`${row.id}-${hex}-${index}`}
+                      style={{ background: hex, '--palette-swatch-index': index } as CSSProperties}
+                      title={hex}
+                    >
+                      <code>{hex}</code>
+                    </span>
+                  ))}
+                </div>
+              </section>
+            ))}
           </div>
         ) : null}
-        <small className="create-card__hint">{copy.create.palette}</small>
       </section>
     );
   }

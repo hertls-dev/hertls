@@ -42,12 +42,16 @@ describe('the first paint stays small', () => {
     expect(options).toBeLessThan(200);
   });
 
-  it('leaves the passing checks unbuilt, since they are the ones nobody reads', () => {
+  it('keeps the create first paint focused on the brand flow', () => {
     // ~7,400 of the gate's checks pass. They are collapsed for that reason, and were built
     // anyway: 32,000 elements to report that nothing is wrong.
     expect(page).not.toContain('rule-item--pass');
-    // The gate's summary and its actual findings still have to be there.
-    expect(page).toContain('check-queue-item--warning');
+    // Create now opens as a dedicated Brand flow, with the remaining Create modules kept after it
+    // rather than mixed into the same grid.
+    expect(page).toContain('brand-create-page__stage');
+    expect(page).toContain('create-supporting-page');
+    expect(page).toContain('font-family-editor');
+    expect(page).toContain('iconlib-editor');
   });
 });
 
