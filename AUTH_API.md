@@ -47,6 +47,7 @@ three.
 | `POST` | `/admin/batches` | `mintRequest` → `text/csv` | Mints a batch. The CSV is the only copy. |
 | `GET` | `/admin/batches` | — → `{ batches }` | Redeemed counts are computed, not stored. |
 | `GET` | `/admin/codes/:code` | — → status | Masked code in the reply. |
+| `DELETE` | `/admin/codes/:code` | — → `{ deleted }` | Permanently removes an unused card only. |
 | `POST` | `/admin/codes/:code/revoke` | — → `{ revoked }` | Stops redemption; keeps entitlements. |
 | `POST` | `/admin/accounts/:username/role` | `roleRequest` → `{ username, role }` | **Bearer token only.** |
 

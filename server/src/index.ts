@@ -21,7 +21,7 @@ import { createComponentsExportFile } from '../../src/lib/figmaComponents';
 import { createIconsExportFile, type LoadIconArtwork } from '../../src/lib/figmaIcons';
 import { buildZip, jsonEntries } from '../../src/lib/zip';
 import { hashCode, hashPassword, hashToken, randomToken, verifyPassword } from './crypto';
-import { batches, lookup, mint, revoke, setRole, type AdminEnv } from './admin';
+import { batches, deleteUnused, lookup, mint, revoke, setRole, type AdminEnv } from './admin';
 import { sendPasswordReset, type MailEnv } from './mail';
 import { ApiError, clearedCookie, clientAddress, failure, json, readCookie, sessionCookie } from './http';
 import {
@@ -439,6 +439,9 @@ async function route(request: Request, env: AdminEnv & MailEnv): Promise<Respons
   if (method === 'POST' && path === '/api/admin/batches') return mint(request, env);
   if (method === 'GET' && path === '/api/admin/batches') return batches(request, env);
   if (method === 'GET' && path.startsWith('/api/admin/codes/')) return lookup(request, env, path.slice('/api/admin/codes/'.length));
+  if (method === 'DELETE' && /^\/api\/admin\/codes\/[^/]+$/.test(path)) {
+    return deleteUnused(request, env, path.slice('/api/admin/codes/'.length));
+  }
   if (method === 'POST' && /^\/api\/admin\/codes\/[^/]+\/revoke$/.test(path)) {
     return revoke(request, env, path.split('/')[4]);
   }

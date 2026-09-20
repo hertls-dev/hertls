@@ -8,6 +8,7 @@
  *     mint --plan year --quantity 100 --origin https://hertls.app --channel taobao > batch.csv
  *
  *   … admin.mjs lookup 7K3M-9QRT-2XHV-8N4F
+ *   … admin.mjs delete 7K3M-9QRT-2XHV-8N4F
  *   … admin.mjs revoke 7K3M-9QRT-2XHV-8N4F
  *
  *   … admin.mjs grant <username>     promote an existing account to operator
@@ -70,6 +71,11 @@ switch (command) {
     console.log('Revoked. Entitlements already granted by this card are untouched.');
     break;
   }
+  case 'delete': {
+    await send(`/api/admin/codes/${encodeURIComponent(rest[0] ?? '')}`, { method: 'DELETE' });
+    console.log('Deleted. Only an unused card can be deleted.');
+    break;
+  }
   case 'grant':
   case 'demote': {
     const username = rest[0];
@@ -91,6 +97,6 @@ switch (command) {
     break;
   }
   default:
-    console.error('Usage: admin.mjs mint|lookup|revoke|grant|demote …');
+    console.error('Usage: admin.mjs mint|lookup|delete|revoke|grant|demote …');
     process.exit(2);
 }

@@ -23,6 +23,9 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
   });
 
   if (response.ok) {
+    // Logout and account deletion intentionally return 204 with no body. Treat that as a
+    // complete response before validating the content type used by JSON and ZIP endpoints.
+    if (response.status === 204) return response;
     /**
      * A 200 is not proof the API answered. With no dev proxy in front of it, Vite serves the
      * SPA's own index.html for `/api/...` at status 200, and parsing that as a snapshot fails far

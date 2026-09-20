@@ -91,5 +91,9 @@ export const adminClient = {
 
   async revoke(code: string): Promise<void> {
     await call(`/codes/${encodeURIComponent(code)}/revoke`, { method: 'POST' });
+  },
+
+  async deleteUnused(code: string): Promise<void> {
+    await call(`/codes/${encodeURIComponent(code)}`, { method: 'DELETE' });
   }
 };

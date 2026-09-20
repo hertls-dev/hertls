@@ -6,7 +6,8 @@ import { ApiError, json, readCookie } from './http';
 import type { Env } from './store';
 
 /**
- * The operator's side: minting cards, looking one up, and taking one back.
+ * The operator's side: minting cards, looking one up, and taking one back or deleting one before
+ * it is used.
  *
  * It is deliberately an API rather than a console. The console can come later and call this; what
  * cannot come later is the rule that the pepper never leaves the Worker, and a minting script run
@@ -158,4 +159,23 @@ export async function revoke(request: Request, env: AdminEnv, rawCode: string): 
     .run();
   if (result.meta.changes === 0) throw new ApiError('notFound');
   return json({ revoked: true });
+}
+
+/**
+ * Permanently removes a card that has never been redeemed. The conditions live in the DELETE so
+ * an in-flight redemption wins over an operator click rather than leaving a redeemed entitlement
+ * without its source card.
+ */
+export async function deleteUnused(request: Request, env: AdminEnv, rawCode: string): Promise<Response> {
+  await requireAdmin(request, env);
+  const codeHash = await hashCode(normalizeCode(rawCode), env.CODE_PEPPER);
+  const result = await env.DB.prepare("DELETE FROM codes WHERE code_hash = ? AND status = 'unused' AND used_count = 0")
+    .bind(codeHash)
+    .run();
+  if (result.meta.changes === 0) {
+    const row = await env.DB.prepare('SELECT id FROM codes WHERE code_hash = ?').bind(codeHash).first();
+    if (!row) throw new ApiError('notFound');
+    throw new ApiError('alreadyRedeemed');
+  }
+  return json({ deleted: true });
 }

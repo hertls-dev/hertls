@@ -1,4 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAuth } from '../lib/auth/AuthProvider';
 import type { AppCopy } from '../i18n';
@@ -10,6 +12,7 @@ import type { AppCopy } from '../i18n';
 export function AccountMenu({ copy }: { copy: AppCopy }) {
   const { snapshot, access, logout } = useAuth();
   const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
 
   if (!snapshot) {
     return (
@@ -22,6 +25,19 @@ export function AccountMenu({ copy }: { copy: AppCopy }) {
   // A dot rather than a number or a colour name: it says "there is something about your account"
   // without pricing the product in the header.
   const flagged = access?.state === 'read_only';
+
+  async function handleSignOut(): Promise<void> {
+    setSigningOut(true);
+    try {
+      await logout();
+      // A full navigation clears any protected page state and makes the next auth check the
+      // source of truth. This matters most for an operator leaving /admin with a stale batch open.
+      window.location.assign('/');
+    } catch {
+      setSigningOut(false);
+      toast.error(copy.auth.nav.signOutError);
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -38,7 +54,9 @@ export function AccountMenu({ copy }: { copy: AppCopy }) {
         {snapshot.account.role === 'admin' ? (
           <DropdownMenuItem onSelect={() => navigate('/admin')}>{copy.auth.admin.navEntry}</DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem onSelect={() => void logout()}>{copy.auth.nav.signOut}</DropdownMenuItem>
+        <DropdownMenuItem disabled={signingOut} onSelect={() => void handleSignOut()}>
+          {signingOut ? copy.auth.shared.working : copy.auth.nav.signOut}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

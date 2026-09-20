@@ -5,6 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
 import { useAuth } from '../../lib/auth/AuthProvider';
 import { adminClient, type BatchSummary, type CardStatus } from '../../lib/auth/adminClient';
 import { CardQr } from './CardQr';
@@ -45,6 +55,8 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
   const [card, setCard] = useState<CardStatus | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cardAction, setCardAction] = useState<'delete' | 'revoke' | null>(null);
+  const [cardActionError, setCardActionError] = useState<string | null>(null);
   const usingStandIn = import.meta.env.DEV && import.meta.env.VITE_AUTH !== 'live';
 
   /**
@@ -107,18 +119,33 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
     }
   }
 
-  async function submitRevoke(): Promise<void> {
-    if (!window.confirm(copy.auth.admin.revokeConfirm)) return;
+  async function submitCardAction(): Promise<void> {
+    if (!cardAction) return;
+    const action = cardAction;
     setBusy(true);
+    setCardActionError(null);
     try {
-      await adminClient.revoke(normalizeCode(query));
-      toast.success(copy.auth.admin.revoked);
-      setCard(await adminClient.lookup(normalizeCode(query)));
+      if (action === 'revoke') {
+        await adminClient.revoke(normalizeCode(query));
+        toast.success(copy.auth.admin.revoked);
+        setCard(await adminClient.lookup(normalizeCode(query)));
+      } else {
+        await adminClient.deleteUnused(normalizeCode(query));
+        toast.success(copy.auth.admin.deleted);
+        setCard(null);
+        void adminClient.batches().then(setBatches).catch(() => undefined);
+      }
+      setCardAction(null);
     } catch (failure) {
-      toast.error(describeAuthError(failure, copy));
+      setCardActionError(describeAuthError(failure, copy));
     } finally {
       setBusy(false);
     }
+  }
+
+  function openCardAction(action: 'delete' | 'revoke'): void {
+    setCardActionError(null);
+    setCardAction(action);
   }
 
   return (
@@ -333,14 +360,60 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
                 </div>
               ) : null}
             </dl>
-            {card.status === 'revoked' ? null : (
-              <Button variant="destructive" size="sm" onClick={() => void submitRevoke()} disabled={busy}>
-                {copy.auth.admin.revoke}
-              </Button>
-            )}
+            <span className="account-block__actions">
+              {card.status === 'unused' && card.used_count === 0 ? (
+                <Button variant="destructive" size="sm" onClick={() => openCardAction('delete')} disabled={busy}>
+                  {copy.auth.admin.delete}
+                </Button>
+              ) : null}
+              {card.status === 'revoked' ? null : (
+                <Button variant="destructive" size="sm" onClick={() => openCardAction('revoke')} disabled={busy}>
+                  {copy.auth.admin.revoke}
+                </Button>
+              )}
+            </span>
           </>
         ) : null}
       </section>
+
+      <AlertDialog
+        open={cardAction !== null}
+        onOpenChange={(open) => {
+          if (!busy) {
+            if (!open) setCardAction(null);
+            setCardActionError(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {cardAction === 'delete' ? copy.auth.admin.deleteDialogTitle : copy.auth.admin.revokeDialogTitle}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {cardAction === 'delete' ? copy.auth.admin.deleteConfirm : copy.auth.admin.revokeConfirm}
+            </AlertDialogDescription>
+            {cardActionError ? (
+              <p className="auth-page__error" role="alert">
+                {cardActionError}
+              </p>
+            ) : null}
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>{copy.auth.shared.cancel}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault();
+                void submitCardAction();
+              }}
+            >
+              {busy ? copy.auth.shared.working : cardAction === 'delete' ? copy.auth.admin.delete : copy.auth.admin.revoke}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

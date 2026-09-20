@@ -23,6 +23,7 @@ export const translations = {
         signIn: 'Sign in',
         account: 'Account settings',
         signOut: 'Sign out',
+        signOutError: 'Could not sign out. Check your connection and try again.',
         menu: 'Account'
       },
       code: {
@@ -164,7 +165,12 @@ export const translations = {
         onceWarning: 'These codes exist here and in that CSV, and nowhere else. The server keeps only a hash — no one can read them back, including you.',
         lookupTitle: 'Look up a card',
         lookupSubmit: 'Look up',
+        delete: 'Delete',
+        deleteDialogTitle: 'Delete this unused card?',
+        deleteConfirm: 'Delete this unused card permanently? It cannot be recovered or redeemed afterward.',
+        deleted: 'Card deleted.',
         revoke: 'Revoke',
+        revokeDialogTitle: 'Revoke this card?',
         revokeConfirm: 'Revoke this card? It can no longer be redeemed. Entitlements already granted by it are not withdrawn.',
         revoked: 'Revoked.',
         statusLabel: 'Status',
@@ -873,6 +879,7 @@ export const translations = {
         signIn: '登录',
         account: '账号设置',
         signOut: '退出登录',
+        signOutError: '退出登录失败，请检查网络后重试。',
         menu: '账号'
       },
       code: {
@@ -1014,7 +1021,12 @@ export const translations = {
         onceWarning: '这些码只存在于这里和那份 CSV 里。服务端只保存哈希，没有人能把它们读回来，包括你。',
         lookupTitle: '查一张卡',
         lookupSubmit: '查询',
+        delete: '删除',
+        deleteDialogTitle: '确认删除这张未核销卡？',
+        deleteConfirm: '永久删除这张未核销卡？删除后无法恢复，也不能再兑换。',
+        deleted: '卡片已删除。',
         revoke: '吊销',
+        revokeDialogTitle: '确认吊销这张卡？',
         revokeConfirm: '吊销这张卡？它将无法再被兑换。已经由它发放出去的权益不会被收回。',
         revoked: '已吊销。',
         statusLabel: '状态',

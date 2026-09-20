@@ -65,6 +65,7 @@ node scripts/admin.mjs mint --plan year --quantity 100 --origin https://hertls.a
   --channel taobao > batches/2026-09-year-100.csv
 
 node scripts/admin.mjs lookup 7K3M-9QRT-2XHV-8N4F
+node scripts/admin.mjs delete 7K3M-9QRT-2XHV-8N4F
 node scripts/admin.mjs revoke 7K3M-9QRT-2XHV-8N4F
 ```
 
@@ -85,6 +86,9 @@ code already filled in.
 Revoking a card stops it being redeemed. It does **not** withdraw an entitlement already granted by
 it — that is a decision about a customer, not about a card, and joining the two would let a revoked
 batch silently cut off people who paid.
+
+Deleting a card is allowed only while it is unused (`status = 'unused'` and `used_count = 0`). It
+removes the card permanently; a redeemed or already revoked card cannot be deleted.
 
 `src/lib/activationCode.ts` is shared with the frontend so the check symbol means the same thing on
 both sides. A server that minted with a different rule would issue cards the input rejects.

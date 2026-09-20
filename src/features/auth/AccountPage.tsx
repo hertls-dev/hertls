@@ -22,6 +22,7 @@ import type { AppCopy, Language } from '../../i18n';
 import { BrandMark } from '../../components/BrandMark';
 import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { useLanguage } from '../../lib/language';
+import { describeAuthError } from './messages';
 
 const MAX_DEVICES = 3;
 
@@ -41,12 +42,28 @@ export function AccountPage({ copy, language }: { copy: AppCopy; language: Langu
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && !snapshot) navigate('/login?next=/account', { replace: true });
   }, [loading, snapshot, navigate]);
 
   if (!snapshot || !access) return null;
+
+  async function confirmDeleteAccount(): Promise<void> {
+    setDeletePending(true);
+    setDeleteError(null);
+    try {
+      await deleteAccount();
+      toast.success(copy.auth.account.deleted);
+      navigate('/', { replace: true });
+    } catch (failure) {
+      setDeleteError(describeAuthError(failure, copy));
+    } finally {
+      setDeletePending(false);
+    }
+  }
 
   const { account, sessions, redemptions } = snapshot;
 
@@ -172,23 +189,36 @@ export function AccountPage({ copy, language }: { copy: AppCopy; language: Langu
       {/* Two gates, not one: the username has to be typed to arm the button, and the dialog then
           states plainly what is not coming back. Deleting an account is the one action here that
           no support ticket can undo. */}
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+      <AlertDialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          if (!deletePending) {
+            setDeleteOpen(open);
+            if (!open) setDeleteError(null);
+          }
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{copy.auth.account.deleteDialogTitle}</AlertDialogTitle>
             <AlertDialogDescription>{copy.auth.account.deleteDialogBody}</AlertDialogDescription>
+            {deleteError ? (
+              <p className="auth-page__error" role="alert">
+                {deleteError}
+              </p>
+            ) : null}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{copy.auth.shared.cancel}</AlertDialogCancel>
+            <AlertDialogCancel disabled={deletePending}>{copy.auth.shared.cancel}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
-                void deleteAccount().then(() => {
-                  toast.success(copy.auth.account.deleted);
-                  navigate('/');
-                });
+              variant="destructive"
+              disabled={deletePending}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmDeleteAccount();
               }}
             >
-              {copy.auth.account.dangerDelete}
+              {deletePending ? copy.auth.shared.working : copy.auth.account.dangerDelete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

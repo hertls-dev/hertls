@@ -57,6 +57,11 @@ describe('the reset link', () => {
 });
 
 describe('sessions', () => {
+  it('accepts an empty success response when signing out', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 204 })) as typeof fetch;
+    await expect(httpAuthClient.logout()).resolves.toBeUndefined();
+  });
+
   it('reads no session as nobody being signed in, rather than as an error', async () => {
     serve(401, { error: 'badCredentials' });
     await expect(httpAuthClient.current()).resolves.toBeNull();
