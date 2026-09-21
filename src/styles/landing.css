@@ -401,6 +401,167 @@ button.landing__icon-button:active {
   outline-offset: 2px;
 }
 
+.landing__seo {
+  inline-size: 100%;
+  max-inline-size: 1120px;
+  margin: var(--space-12) auto 0;
+  padding-block: var(--space-12) var(--space-8);
+  color: var(--color-content-primary);
+}
+
+.landing__seo-eyebrow {
+  margin: 0 0 var(--space-3);
+  color: var(--color-primary-11);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.landing__seo h2 {
+  max-inline-size: 760px;
+  margin: 0;
+  font-size: clamp(28px, 4vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.landing__seo-intro,
+.landing__seo-workflow p,
+.landing__seo-card p,
+.landing__seo-faq p {
+  color: var(--color-content-secondary);
+  line-height: var(--leading-relaxed);
+}
+
+.landing__seo-intro {
+  max-inline-size: 760px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-lg);
+}
+
+.landing__seo-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-12);
+}
+
+.landing__seo-card {
+  min-block-size: 150px;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.landing__seo-card h3 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: 1.25;
+}
+
+.landing__seo-card p {
+  margin: var(--space-3) 0 0;
+}
+
+.landing__seo-workflow {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: var(--space-12);
+  padding-block: var(--space-12);
+  border-block: 1px solid var(--color-border-default);
+}
+
+.landing__seo-workflow p {
+  margin: var(--space-4) 0 0;
+}
+
+.landing__seo-workflow ol {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: workflow;
+}
+
+.landing__seo-workflow li {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: var(--space-3);
+  counter-increment: workflow;
+}
+
+.landing__seo-workflow li::before {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+  content: counter(workflow);
+  font-weight: 700;
+}
+
+.landing__seo-workflow li span {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--color-content-secondary);
+  line-height: var(--leading-relaxed);
+}
+
+.landing__seo-faq {
+  max-inline-size: 850px;
+  padding-block: var(--space-12) var(--space-8);
+}
+
+.landing__seo-faq h2 {
+  font-size: clamp(26px, 3vw, 40px);
+}
+
+.landing__seo-faq details {
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.landing__seo-faq summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.landing__seo-faq p {
+  max-inline-size: 720px;
+  margin: var(--space-3) 0 0;
+}
+
+.seo-page {
+  position: relative;
+  isolation: isolate;
+  min-block-size: 100dvh;
+  padding: 0 var(--space-12) var(--space-12);
+  overflow-x: clip;
+  background: var(--color-primary-2);
+}
+
+.seo-page__container {
+  max-inline-size: 1120px;
+  margin-inline: auto;
+}
+
+.seo-page .landing__seo {
+  margin-top: var(--space-8);
+}
+
+.seo-page .landing__seo > h1 {
+  max-inline-size: 760px;
+  margin: 0;
+  font-size: clamp(36px, 5vw, 72px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
 @media (max-width: 720px) {
   .landing {
     padding: 0 var(--space-4) var(--space-8);
@@ -425,6 +586,19 @@ button.landing__icon-button:active {
 
   .landing__actions {
     flex-wrap: wrap;
+  }
+
+  .landing__seo {
+    margin-top: var(--space-12);
+  }
+
+  .seo-page {
+    padding-inline: var(--space-4);
+  }
+
+  .landing__seo-features,
+  .landing__seo-workflow {
+    grid-template-columns: 1fr;
   }
 }
 

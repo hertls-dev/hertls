@@ -50,7 +50,7 @@ export function LandingPage({ copy }: { copy: AppCopy }) {
             {copy.landing.import}
             <span className="sr-only"> — {copy.landing.importHint}</span>
           </Link>
-          <Link className="landing__action landing__action--primary" to="/create">
+          <Link className="landing__action landing__action--primary" to="/create?step=create">
             <span>{copy.landing.create}</span>
             <svg
               aria-hidden="true"
@@ -70,6 +70,7 @@ export function LandingPage({ copy }: { copy: AppCopy }) {
             <span className="sr-only"> — {copy.landing.createHint}</span>
           </Link>
         </nav>
+
       </div>
     </main>
   );

@@ -244,7 +244,57 @@ export const translations = {
       createHint: 'Start from a brand color and let Hertls generate the system.',
       import: 'Import',
       importHint: 'Bring back a Bundle you exported from Figma.',
-      importAlternative: 'Nothing to import yet?'
+      importAlternative: 'Nothing to import yet?',
+      seo: {
+        locale: 'en',
+        eyebrow: 'Figma design system token studio',
+        title: 'Hertls — Figma Design System Token Studio',
+        pageTitle: 'Figma Design System Token Studio | Hertls',
+        noIndexTitle: 'Hertls app',
+        description:
+          'Hertls is a browser-based Figma design system token studio for generating, validating, previewing and exporting Variables, Styles, bindings, component tokens and icons.',
+        pageDescription:
+          'Learn how Hertls generates, validates and exports Figma Variables, Styles, bindings, component tokens and icon libraries from one design system workflow.',
+        noIndexDescription: 'Hertls workspace and account page.',
+        lead: 'Turn Figma design system tokens into a repeatable workflow.',
+        features: [
+          {
+            title: 'Generate Figma Variables',
+            description: 'Start with a brand color and derive theme, scale, semantic, brand and component tokens from one source of truth.'
+          },
+          {
+            title: 'Validate before import',
+            description: 'Check aliases, modes, scopes, Web Code Syntax, contrast and Style bindings before anything reaches Figma.'
+          },
+          {
+            title: 'Export a complete library',
+            description: 'Download a Figma import bundle, portable tokens, Styles, Bindings, components and icon library assets.'
+          }
+        ],
+        workflowTitle: 'From brand input to Figma library',
+        workflowDescription: 'Hertls connects the authoring, quality check and import steps that are usually split across design and engineering tools.',
+        workflow: [
+          { title: 'Set the foundation', description: 'Choose a brand color, typeface and optional icon set.' },
+          { title: 'Shape the token system', description: 'Tune Variables, Styles and component roles in the generated library.' },
+          { title: 'Review the spec', description: 'Resolve structural, aliasing, contrast and binding issues.' },
+          { title: 'Export and import', description: 'Download the bundle and run the Hertls plugin in Figma Desktop.' }
+        ],
+        faqTitle: 'Figma design system token FAQ',
+        faq: [
+          {
+            question: 'What does Hertls generate for Figma?',
+            answer: 'Hertls generates Figma Variables, right-panel Styles, Style-to-Variable bindings, component tokens and optional icon library assets from one token library.'
+          },
+          {
+            question: 'Can Hertls check a design system before importing it?',
+            answer: 'Yes. Spec Gate checks collection structure, modes, aliases, scopes, Web Code Syntax, color contrast and binding references before export.'
+          },
+          {
+            question: 'How does Hertls put tokens into Figma?',
+            answer: 'Export a Figma import bundle from the browser, then run the local Hertls Design Import plugin in Figma Desktop. The plugin creates or updates the resources in order.'
+          }
+        ]
+      }
     },
     create: {
       eyebrow: 'Create',
@@ -1103,7 +1153,57 @@ export const translations = {
       createHint: '从一个品牌主色开始，由 Hertls 生成整套系统。',
       import: '导入',
       importHint: '把从 Figma 导出的 Bundle 带回来。',
-      importAlternative: '还没有可导入的内容？'
+      importAlternative: '还没有可导入的内容？',
+      seo: {
+        locale: 'zh-CN',
+        eyebrow: 'Figma 设计系统 Token 工作台',
+        title: 'Hertls — Figma 设计系统 Token Studio',
+        pageTitle: 'Figma 设计系统 Token 工作台 | Hertls',
+        noIndexTitle: 'Hertls 应用',
+        description:
+          'Hertls 是面向 Figma 的浏览器端设计系统 Token 工作台，可生成、校验、预览并导出 Variables、Styles、绑定关系、组件 Token 和图标资源。',
+        pageDescription:
+          '了解 Hertls 如何在一套工作流中生成、校验并导出 Figma Variables、Styles、绑定关系、组件 Token 和图标库。',
+        noIndexDescription: 'Hertls 工作区与账号页面。',
+        lead: '把 Figma 设计系统 Token 变成可重复的生产流程。',
+        features: [
+          {
+            title: '生成 Figma Variables',
+            description: '从一个品牌主色开始，基于同一数据源生成 Theme、Scale、Semantic、Brand 和 Component Token。'
+          },
+          {
+            title: '导入前自动校验',
+            description: '在写入 Figma 前检查 Alias、Mode、Scope、Web Code Syntax、对比度和 Style 绑定关系。'
+          },
+          {
+            title: '导出完整设计系统',
+            description: '下载 Figma import bundle、Portable Tokens、Styles、Bindings、组件和图标库资源。'
+          }
+        ],
+        workflowTitle: '从品牌输入到 Figma 设计系统',
+        workflowDescription: 'Hertls 把通常分散在设计工具和工程流程中的创建、质量检查和导入连接起来。',
+        workflow: [
+          { title: '设置基础信息', description: '选择品牌色、字体和可选的图标集。' },
+          { title: '构建设计系统 Token', description: '在生成的库中调整 Variables、Styles 和组件角色。' },
+          { title: '检查规范', description: '处理结构、Alias、对比度和绑定关系问题。' },
+          { title: '导出并导入', description: '下载 Bundle，再在 Figma Desktop 中运行 Hertls 插件。' }
+        ],
+        faqTitle: 'Figma 设计系统 Token 常见问题',
+        faq: [
+          {
+            question: 'Hertls 可以为 Figma 生成什么？',
+            answer: 'Hertls 可以从同一个 Token 库生成 Figma Variables、右侧面板 Styles、Style 到 Variable 的绑定、组件 Token 和可选的图标库资源。'
+          },
+          {
+            question: 'Hertls 能在导入前检查设计系统吗？',
+            answer: '可以。Spec Gate 会在导出前检查集合结构、Mode、Alias、Scope、Web Code Syntax、颜色对比度和绑定引用。'
+          },
+          {
+            question: 'Hertls 如何把 Token 写入 Figma？',
+            answer: '先在浏览器中导出 Figma import bundle，再在 Figma Desktop 中运行本地 Hertls Design Import 插件。插件会按顺序创建或更新资源。'
+          }
+        ]
+      }
     },
     create: {
       eyebrow: '创建',

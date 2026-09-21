@@ -5,10 +5,12 @@ import { TooltipProvider } from './components/ui/tooltip';
 import { Toaster } from './components/ui/sonner';
 import { AuthProvider } from './lib/auth/AuthProvider';
 import { LanguageProvider, useLanguage } from './lib/language';
+import { Seo } from './components/Seo';
 import './index.css';
 
 const App = lazy(() => import('./App'));
 const LandingPage = lazy(() => import('./features/landing/LandingPage').then((module) => ({ default: module.LandingPage })));
+const SeoLandingPage = lazy(() => import('./features/landing/SeoLandingPage').then((module) => ({ default: module.SeoLandingPage })));
 const ImportPage = lazy(() => import('./features/import-export/ImportPage').then((module) => ({ default: module.ImportPage })));
 const ActivatePage = lazy(() => import('./features/auth/ActivatePage').then((module) => ({ default: module.ActivatePage })));
 const LoginPage = lazy(() => import('./features/auth/LoginPage').then((module) => ({ default: module.LoginPage })));
@@ -28,8 +30,10 @@ function AppRoutes() {
   const { copy, language } = useLanguage();
   return (
     <Suspense fallback={null}>
+      <Seo copy={copy} />
       <Routes>
         <Route path="/" element={<LandingPage copy={copy} />} />
+        <Route path="/design-system" element={<SeoLandingPage copy={copy} />} />
         <Route path="/create" element={<App />} />
         <Route path="/import" element={<ImportPage copy={copy} />} />
         <Route path="/activate" element={<ActivatePage copy={copy} language={language} />} />

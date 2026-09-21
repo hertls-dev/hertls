@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /create
+Disallow: /activate
+Disallow: /login
+Disallow: /reset
+Disallow: /account
+Disallow: /admin
+
+Sitemap: https://variables.ccwu.cc/sitemap.xml
+
+# Public product content remains available to search and AI crawlers.
+# Private workflow and account routes are not search landing pages.
