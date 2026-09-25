@@ -215,6 +215,9 @@ export const translations = {
         emailTaken: 'That email is already in use on another account.',
         weakPassword: 'Use at least 8 characters.',
         malformedLibrary: 'That token library could not be read. Reload the page and try again.',
+        paymentMethodDisabled: 'This payment method is currently unavailable.',
+        paymentProviderNotConfigured: 'This payment provider still needs setup before it can accept payments.',
+        paymentPriceInvalid: 'This price is not available.',
         resetInvalid: 'This link has already been used. If you just set a new password, sign in with it — otherwise ask for a new link.',
         network: 'Could not reach the server. Check your connection and try again.'
       }
@@ -1124,6 +1127,9 @@ export const translations = {
         emailTaken: '这个邮箱已经绑定在另一个账号上。',
         weakPassword: '请至少使用 8 位字符。',
         malformedLibrary: '这份 Token 库无法读取，请刷新页面后重试。',
+        paymentMethodDisabled: '这个支付方式当前不可用。',
+        paymentProviderNotConfigured: '这个支付渠道还没有完成配置，暂时不能收款。',
+        paymentPriceInvalid: '这个价格当前不可用。',
         resetInvalid: '这个链接已经用过了。如果你刚刚设置了新密码，直接用新密码登录即可；否则请重新申请一次。',
         network: '无法连接服务器，请检查网络后重试。'
       }

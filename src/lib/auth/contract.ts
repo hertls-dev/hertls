@@ -157,6 +157,9 @@ export const ERROR_STATUS = {
   emailTaken: 409,
   weakPassword: 422,
   malformedLibrary: 422,
+  paymentMethodDisabled: 409,
+  paymentProviderNotConfigured: 424,
+  paymentPriceInvalid: 422,
   /** The reset link was already used, has expired, or never existed. One answer for all three. */
   resetInvalid: 410,
   /** Also the status for an export refused for want of quota: the fix is payment, not retry. */

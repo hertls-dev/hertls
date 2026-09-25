@@ -84,6 +84,9 @@ export type AuthFailure =
   | 'weakPassword'
   /** The posted token library is not one. */
   | 'malformedLibrary'
+  | 'paymentMethodDisabled'
+  | 'paymentProviderNotConfigured'
+  | 'paymentPriceInvalid'
   /**
    * The reset link is spent, expired or unknown — deliberately one code for all three, so the
    * endpoint cannot be used to tell a real token from a fabricated one.

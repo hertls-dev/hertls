@@ -23,6 +23,7 @@ import { buildZip, jsonEntries } from '../../src/lib/zip';
 import { hashCode, hashPassword, hashToken, randomToken, verifyPassword } from './crypto';
 import { batches, deleteUnused, lookup, mint, revoke, setRole, type AdminEnv } from './admin';
 import { sendPasswordReset, type MailEnv } from './mail';
+import { adminPaymentChannels, createPayment, paymentMethods, updatePaymentChannel, type PaymentEnv } from './payment';
 import { ApiError, clearedCookie, clientAddress, failure, json, readCookie, sessionCookie } from './http';
 import {
   clearFailures,
@@ -303,7 +304,7 @@ async function completeReset(env: Env, request: Request): Promise<Response> {
   return new Response(null, { status: 204, headers: { 'set-cookie': clearedCookie() } });
 }
 
-async function route(request: Request, env: AdminEnv & MailEnv): Promise<Response> {
+async function route(request: Request, env: AdminEnv & MailEnv & PaymentEnv): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method;
@@ -316,6 +317,8 @@ async function route(request: Request, env: AdminEnv & MailEnv): Promise<Respons
     const taken = await env.DB.prepare('SELECT 1 FROM accounts WHERE lower(username) = lower(?)').bind(parsed.data).first();
     return json({ available: taken === null });
   }
+
+  if (method === 'GET' && path === '/api/payment-methods') return paymentMethods(request, env);
 
   if (method === 'POST' && path === '/api/auth/register') {
     const body = registerRequest.parse(await request.json());
@@ -435,7 +438,16 @@ async function route(request: Request, env: AdminEnv & MailEnv): Promise<Respons
 
   if (method === 'POST' && path === '/api/export/bundle') return exportBundle(env, request);
 
+  if (method === 'POST' && path === '/api/payments') {
+    const { row } = await requireSession(env, request);
+    return createPayment(request, env, row.id);
+  }
+
   // The operator's surface. Bearer token, and absent entirely when no token is configured.
+  if (method === 'GET' && path === '/api/admin/payment-channels') return adminPaymentChannels(request, env);
+  if (method === 'PATCH' && /^\/api\/admin\/payment-channels\/[^/]+$/.test(path)) {
+    return updatePaymentChannel(request, env, decodeURIComponent(path.split('/')[4]));
+  }
   if (method === 'POST' && path === '/api/admin/batches') return mint(request, env);
   if (method === 'GET' && path === '/api/admin/batches') return batches(request, env);
   if (method === 'GET' && path.startsWith('/api/admin/codes/')) return lookup(request, env, path.slice('/api/admin/codes/'.length));
@@ -461,7 +473,7 @@ async function route(request: Request, env: AdminEnv & MailEnv): Promise<Respons
 }
 
 export default {
-  async fetch(request: Request, env: AdminEnv & MailEnv): Promise<Response> {
+  async fetch(request: Request, env: AdminEnv & MailEnv & PaymentEnv): Promise<Response> {
     try {
       return await route(request, env);
     } catch (error) {

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +28,8 @@ import type { AppCopy, Language } from '../../i18n';
 import { BrandMark } from '../../components/BrandMark';
 import { LanguageSwitch } from '../../components/LanguageSwitch';
 import { useLanguage } from '../../lib/language';
+import { paymentAdminClient } from '../../lib/payment/client';
+import type { PaymentChannel } from '../../lib/payment/contract';
 
 const PLANS: Plan[] = ['month', 'year', 'lifetime'];
 
@@ -57,6 +60,8 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
   const [busy, setBusy] = useState(false);
   const [cardAction, setCardAction] = useState<'delete' | 'revoke' | null>(null);
   const [cardActionError, setCardActionError] = useState<string | null>(null);
+  const [paymentChannels, setPaymentChannels] = useState<PaymentChannel[] | null>(null);
+  const [paymentBusy, setPaymentBusy] = useState<string | null>(null);
   const usingStandIn = import.meta.env.DEV && import.meta.env.VITE_AUTH !== 'live';
 
   /**
@@ -76,6 +81,11 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
     if (snapshot?.account.role !== 'admin' || usingStandIn) return;
     adminClient.batches().then(setBatches).catch(() => setBatches([]));
   }, [snapshot, usingStandIn, batch]);
+
+  useEffect(() => {
+    if (snapshot?.account.role !== 'admin' || usingStandIn) return;
+    paymentAdminClient.channels().then(setPaymentChannels).catch(() => setPaymentChannels([]));
+  }, [snapshot, usingStandIn]);
 
   if (!snapshot || snapshot.account.role !== 'admin') return null;
 
@@ -148,6 +158,19 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
     setCardAction(action);
   }
 
+  async function togglePaymentChannel(channel: PaymentChannel, enabled: boolean): Promise<void> {
+    setPaymentBusy(channel.id);
+    try {
+      const updated = await paymentAdminClient.updateChannel(channel.id, { enabled });
+      setPaymentChannels((current) => current?.map((entry) => (entry.id === updated.id ? updated : entry)) ?? [updated]);
+      toast.success(`${updated.displayName} ${enabled ? 'enabled' : 'disabled'}.`);
+    } catch (failure) {
+      toast.error(describeAuthError(failure, copy));
+    } finally {
+      setPaymentBusy(null);
+    }
+  }
+
   return (
     <main className="account-page" id="main-workspace" tabIndex={-1}>
       <header className="account-page__header">
@@ -167,6 +190,41 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
           {copy.auth.admin.mockNotice}
         </p>
       ) : null}
+
+      <section className="account-block payment-admin" aria-labelledby="payment-channels-title">
+        <div className="account-block__head">
+          <h2 id="payment-channels-title">Payment channels</h2>
+          <span className="account-block__meta">V1 routing switches</span>
+        </div>
+        <p className="account-block__meta">
+          Enable only channels whose provider setup is ready. A disabled channel is hidden from checkout and cannot create new payments.
+        </p>
+        {paymentChannels === null ? null : paymentChannels.length === 0 ? (
+          <p className="account-block__empty">No payment channels found. Run the latest D1 migrations.</p>
+        ) : (
+          <ul className="payment-channel-list">
+            {paymentChannels.map((channel) => (
+              <li key={channel.id}>
+                <div className="payment-channel-list__main">
+                  <strong>{channel.displayName}</strong>
+                  <span>
+                    {channel.provider} · {channel.method} · {channel.market} · {channel.currency}
+                  </span>
+                </div>
+                <span className={channel.configured ? 'payment-channel-list__status is-ready' : 'payment-channel-list__status'}>
+                  {channel.configured ? 'Configured' : 'Needs provider setup'}
+                </span>
+                <Switch
+                  checked={channel.enabled}
+                  disabled={paymentBusy === channel.id}
+                  aria-label={`Toggle ${channel.displayName}`}
+                  onCheckedChange={(checked) => void togglePaymentChannel(channel, checked)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="account-block" aria-labelledby="mint-title">
         <h2 id="mint-title">{copy.auth.admin.mintTitle}</h2>
