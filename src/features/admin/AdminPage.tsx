@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { CreditCard, KeyRound, Layers3, Search, ShieldCheck, TicketPlus, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +33,7 @@ import { paymentAdminClient } from '../../lib/payment/client';
 import type { PaymentChannel } from '../../lib/payment/contract';
 
 const PLANS: Plan[] = ['month', 'year', 'lifetime'];
+type AdminSection = 'permissions' | 'cards' | 'payments' | 'batches' | 'lookup';
 
 function formatMoment(iso: string, language: Language): string {
   return new Date(iso).toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
@@ -62,7 +64,13 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
   const [cardActionError, setCardActionError] = useState<string | null>(null);
   const [paymentChannels, setPaymentChannels] = useState<PaymentChannel[] | null>(null);
   const [paymentBusy, setPaymentBusy] = useState<string | null>(null);
+  const [activeSection, setActiveSection] = useState<AdminSection>('permissions');
+  const [roleUsername, setRoleUsername] = useState('');
+  const [role, setRole] = useState<'user' | 'admin'>('admin');
+  const [adminToken, setAdminToken] = useState('');
+  const [roleBusy, setRoleBusy] = useState(false);
   const usingStandIn = import.meta.env.DEV && import.meta.env.VITE_AUTH !== 'live';
+  const adminCopy = copy.auth.admin;
 
   /**
    * The page is for one person, so the guard is the routing rather than a feature flag: anyone
@@ -89,7 +97,31 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
 
   if (!snapshot || snapshot.account.role !== 'admin') return null;
 
+  const redeemedCount = batches?.reduce((sum, entry) => sum + entry.redeemed, 0) ?? 0;
+  const mintedCount = batches?.reduce((sum, entry) => sum + entry.minted, 0) ?? 0;
+  const enabledChannels = paymentChannels?.filter((entry) => entry.enabled).length ?? 0;
+  const configuredChannels = paymentChannels?.filter((entry) => entry.configured).length ?? 0;
+  const navItems = [
+    { id: 'permissions', label: adminCopy.permissionsTitle, icon: ShieldCheck },
+    { id: 'cards', label: adminCopy.mintTitle, icon: TicketPlus },
+    { id: 'payments', label: adminCopy.paymentTitle, icon: CreditCard },
+    { id: 'batches', label: adminCopy.batchesTitle, icon: Layers3 },
+    { id: 'lookup', label: adminCopy.lookupTitle, icon: Search }
+  ] satisfies { id: AdminSection; label: string; icon: LucideIcon }[];
 
+  async function submitRole(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    setRoleBusy(true);
+    try {
+      const result = await adminClient.setRole(roleUsername.trim(), role, adminToken.trim());
+      toast.success(adminCopy.roleSaved.replace('{username}', result.username).replace('{role}', result.role));
+      setRoleUsername('');
+    } catch (failure) {
+      toast.error(describeAuthError(failure, copy));
+    } finally {
+      setRoleBusy(false);
+    }
+  }
 
   async function submitMint(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -163,7 +195,11 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
     try {
       const updated = await paymentAdminClient.updateChannel(channel.id, { enabled });
       setPaymentChannels((current) => current?.map((entry) => (entry.id === updated.id ? updated : entry)) ?? [updated]);
-      toast.success(`${updated.displayName} ${enabled ? 'enabled' : 'disabled'}.`);
+      toast.success(
+        enabled
+          ? adminCopy.paymentEnabled.replace('{channel}', updated.displayName)
+          : adminCopy.paymentDisabled.replace('{channel}', updated.displayName)
+      );
     } catch (failure) {
       toast.error(describeAuthError(failure, copy));
     } finally {
@@ -172,35 +208,126 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
   }
 
   return (
-    <main className="account-page" id="main-workspace" tabIndex={-1}>
-      <header className="account-page__header">
-        <div className="auth-page__topbar">
-          <Link className="auth-page__brand" to="/" aria-label={copy.sidebar.title}>
-            <BrandMark />
+    <main className="admin-console" id="main-workspace" tabIndex={-1}>
+      <aside className="admin-console__sidebar" aria-label={adminCopy.navEntry}>
+        <div className="admin-console__brand" aria-label={copy.sidebar.title}>
+          <BrandMark />
+          <span>
             <strong>Hertls</strong>
-          </Link>
+            <small>{adminCopy.systemLabel}</small>
+          </span>
+        </div>
+        <nav className="admin-console__nav">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button key={item.id} type="button" className={activeSection === item.id ? 'is-active' : ''} onClick={() => setActiveSection(item.id)}>
+                <Icon aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+        <div className="admin-console__operator">
+          <KeyRound aria-hidden="true" />
+          <span>
+            <strong>{snapshot.account.username}</strong>
+            <small>{adminCopy.operatorLabel}</small>
+          </span>
+        </div>
+      </aside>
+
+      <div className="admin-console__workspace">
+        <header className="admin-console__header">
+          <div>
+            <p className="admin-console__eyebrow">{adminCopy.eyebrow}</p>
+            <h1>{adminCopy.title}</h1>
+            <p className="account-block__meta">{adminCopy.description}</p>
+          </div>
           <LanguageSwitch language={language} copy={copy} onLanguageChange={setLanguage} compact />
-        </div>
-        <h1>{copy.auth.admin.title}</h1>
-        <p className="account-block__meta">{copy.auth.admin.description}</p>
-      </header>
+        </header>
 
-      {usingStandIn ? (
-        <p className="auth-page__error" role="alert">
-          {copy.auth.admin.mockNotice}
-        </p>
-      ) : null}
+        <section className="admin-console__metrics" aria-label={adminCopy.metricsLabel}>
+          <div>
+            <span>{adminCopy.metricRole}</span>
+            <strong>{adminCopy.roleAdmin}</strong>
+          </div>
+          <div>
+            <span>{adminCopy.metricCards}</span>
+            <strong>{mintedCount}</strong>
+          </div>
+          <div>
+            <span>{adminCopy.metricRedeemed}</span>
+            <strong>{redeemedCount}</strong>
+          </div>
+          <div>
+            <span>{adminCopy.metricChannels}</span>
+            <strong>
+              {enabledChannels}/{configuredChannels || paymentChannels?.length || 0}
+            </strong>
+          </div>
+        </section>
 
-      <section className="account-block payment-admin" aria-labelledby="payment-channels-title">
-        <div className="account-block__head">
-          <h2 id="payment-channels-title">Payment channels</h2>
-          <span className="account-block__meta">V1 routing switches</span>
-        </div>
-        <p className="account-block__meta">
-          Enable only channels whose provider setup is ready. A disabled channel is hidden from checkout and cannot create new payments.
-        </p>
+        {usingStandIn ? (
+          <p className="auth-page__error" role="alert">
+            {adminCopy.mockNotice}
+          </p>
+        ) : null}
+
+        <section className="account-block admin-console__panel" aria-labelledby="permissions-title" hidden={activeSection !== 'permissions'}>
+          <div className="account-block__head">
+            <div>
+              <h2 id="permissions-title">{adminCopy.permissionsTitle}</h2>
+              <p className="account-block__meta">{adminCopy.permissionsDescription}</p>
+            </div>
+          </div>
+          <form className="auth-form admin-form" onSubmit={submitRole}>
+            <div className="admin-form__row">
+              <div className="auth-field">
+                <Label htmlFor="role-username">{adminCopy.username}</Label>
+                <Input id="role-username" value={roleUsername} onChange={(event) => setRoleUsername(event.target.value)} required />
+              </div>
+              <div className="auth-field">
+                <Label htmlFor="role-select">{adminCopy.role}</Label>
+                <Select value={role} onValueChange={(value) => setRole(value as 'user' | 'admin')}>
+                  <SelectTrigger id="role-select">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="admin">{adminCopy.roleAdmin}</SelectItem>
+                    <SelectItem value="user">{adminCopy.roleUser}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="auth-field">
+              <Label htmlFor="admin-token">{adminCopy.adminToken}</Label>
+              <Input
+                id="admin-token"
+                type="password"
+                value={adminToken}
+                onChange={(event) => setAdminToken(event.target.value)}
+                autoComplete="off"
+                required
+              />
+              <p className="auth-field__hint">{adminCopy.adminTokenHint}</p>
+            </div>
+            <Button type="submit" disabled={roleBusy || !roleUsername.trim() || !adminToken.trim()}>
+              {roleBusy ? copy.auth.shared.working : adminCopy.roleSubmit}
+            </Button>
+          </form>
+        </section>
+
+        <section className="account-block payment-admin admin-console__panel" aria-labelledby="payment-channels-title" hidden={activeSection !== 'payments'}>
+          <div className="account-block__head">
+            <div>
+              <h2 id="payment-channels-title">{adminCopy.paymentTitle}</h2>
+              <p className="account-block__meta">{adminCopy.paymentDescription}</p>
+            </div>
+            <span className="account-block__meta">{adminCopy.paymentSwitches}</span>
+          </div>
         {paymentChannels === null ? null : paymentChannels.length === 0 ? (
-          <p className="account-block__empty">No payment channels found. Run the latest D1 migrations.</p>
+          <p className="account-block__empty">{adminCopy.paymentEmpty}</p>
         ) : (
           <ul className="payment-channel-list">
             {paymentChannels.map((channel) => (
@@ -212,26 +339,26 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
                   </span>
                 </div>
                 <span className={channel.configured ? 'payment-channel-list__status is-ready' : 'payment-channel-list__status'}>
-                  {channel.configured ? 'Configured' : 'Needs provider setup'}
+                  {channel.configured ? adminCopy.paymentConfigured : adminCopy.paymentNeedsSetup}
                 </span>
                 <Switch
                   checked={channel.enabled}
                   disabled={paymentBusy === channel.id}
-                  aria-label={`Toggle ${channel.displayName}`}
+                  aria-label={adminCopy.paymentToggle.replace('{channel}', channel.displayName)}
                   onCheckedChange={(checked) => void togglePaymentChannel(channel, checked)}
                 />
               </li>
             ))}
           </ul>
         )}
-      </section>
+        </section>
 
-      <section className="account-block" aria-labelledby="mint-title">
-        <h2 id="mint-title">{copy.auth.admin.mintTitle}</h2>
+        <section className="account-block admin-console__panel" aria-labelledby="mint-title" hidden={activeSection !== 'cards'}>
+        <h2 id="mint-title">{adminCopy.mintTitle}</h2>
         <form className="auth-form admin-form" onSubmit={submitMint}>
           <div className="admin-form__row">
             <div className="auth-field">
-              <Label htmlFor="mint-plan">{copy.auth.admin.plan}</Label>
+              <Label htmlFor="mint-plan">{adminCopy.plan}</Label>
               <Select value={plan} onValueChange={(value) => setPlan(value as Plan)}>
                 <SelectTrigger id="mint-plan">
                   <SelectValue />
@@ -247,7 +374,7 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
             </div>
 
             <div className="auth-field">
-              <Label htmlFor="mint-quantity">{copy.auth.admin.quantity}</Label>
+              <Label htmlFor="mint-quantity">{adminCopy.quantity}</Label>
               <Input
                 id="mint-quantity"
                 type="number"
@@ -260,54 +387,54 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
           </div>
 
           <div className="auth-field">
-            <Label htmlFor="mint-origin">{copy.auth.admin.origin}</Label>
+            <Label htmlFor="mint-origin">{adminCopy.origin}</Label>
             <Input id="mint-origin" value={origin} onChange={(event) => setOrigin(event.target.value)} required />
-            <p className="auth-field__hint">{copy.auth.admin.originHint}</p>
+            <p className="auth-field__hint">{adminCopy.originHint}</p>
           </div>
 
           <div className="admin-form__row">
             <div className="auth-field">
-              <Label htmlFor="mint-channel">{copy.auth.admin.channel}</Label>
+              <Label htmlFor="mint-channel">{adminCopy.channel}</Label>
               <Input id="mint-channel" value={channel} onChange={(event) => setChannel(event.target.value)} />
             </div>
             <div className="auth-field">
-              <Label htmlFor="mint-note">{copy.auth.admin.note}</Label>
+              <Label htmlFor="mint-note">{adminCopy.note}</Label>
               <Input id="mint-note" value={note} onChange={(event) => setNote(event.target.value)} />
             </div>
           </div>
 
           <div className="auth-field">
-            <Label htmlFor="mint-until">{copy.auth.admin.redeemableUntil}</Label>
+            <Label htmlFor="mint-until">{adminCopy.redeemableUntil}</Label>
             <Input id="mint-until" type="date" value={redeemableUntil} onChange={(event) => setRedeemableUntil(event.target.value)} />
-            <p className="auth-field__hint">{copy.auth.admin.redeemableHint}</p>
+            <p className="auth-field__hint">{adminCopy.redeemableHint}</p>
           </div>
 
           <Button type="submit" disabled={minting}>
-            {minting ? copy.auth.shared.working : copy.auth.admin.submit}
+            {minting ? copy.auth.shared.working : adminCopy.submit}
           </Button>
         </form>
       </section>
 
       {batch ? (
-        <section className="account-block" aria-labelledby="batch-title">
+        <section className="account-block admin-console__panel" aria-labelledby="batch-title" hidden={activeSection !== 'cards'}>
           <div className="account-block__head">
             <h2 id="batch-title">{batch.id}</h2>
             <span className="account-block__actions">
               <Button variant="secondary" size="sm" onClick={() => window.print()}>
-                {copy.auth.admin.print}
+                {adminCopy.print}
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => downloadBlob(`${batch.id}.csv`, new Blob([batch.csv], { type: 'text/csv' }))}
               >
-                {copy.auth.admin.download}
+                {adminCopy.download}
               </Button>
             </span>
           </div>
           {/* Shown once, on the only screen that will ever have them. A batch of one — a card for
               yourself — is read from here rather than out of a spreadsheet. */}
-          <p className="auth-field__warning">{copy.auth.admin.onceWarning}</p>
+          <p className="auth-field__warning">{adminCopy.onceWarning}</p>
           <ul className="minted-list">
             {batch.cards.map((minted) => (
               <li key={minted.code}>
@@ -324,10 +451,10 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
         </section>
       ) : null}
 
-      <section className="account-block" aria-labelledby="batches-title">
-        <h2 id="batches-title">{copy.auth.admin.batchesTitle}</h2>
+        <section className="account-block admin-console__panel" aria-labelledby="batches-title" hidden={activeSection !== 'batches'}>
+        <h2 id="batches-title">{adminCopy.batchesTitle}</h2>
         {batches === null ? null : batches.length === 0 ? (
-          <p className="account-block__empty">{copy.auth.admin.batchesEmpty}</p>
+          <p className="account-block__empty">{adminCopy.batchesEmpty}</p>
         ) : (
           <ul className="batch-list">
             {batches.map((entry) => (
@@ -336,10 +463,10 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
                 <span className="batch-list__meta">{formatMoment(entry.created_at, language)}</span>
                 <span className="batch-list__meta">{[entry.channel, entry.note].filter(Boolean).join(' · ')}</span>
                 <span className="batch-list__count">
-                  {copy.auth.admin.batchProgress
+                  {adminCopy.batchProgress
                     .replace('{redeemed}', String(entry.redeemed))
                     .replace('{minted}', String(entry.minted))}
-                  {entry.revoked > 0 ? ` · ${copy.auth.admin.batchRevoked.replace('{n}', String(entry.revoked))}` : ''}
+                  {entry.revoked > 0 ? ` · ${adminCopy.batchRevoked.replace('{n}', String(entry.revoked))}` : ''}
                 </span>
                 {/* A bar rather than a percentage: the useful question is whether a channel is
                     moving cards at all, and that reads faster than a number. */}
@@ -352,8 +479,8 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
         )}
       </section>
 
-      <section className="account-block" aria-labelledby="lookup-title">
-        <h2 id="lookup-title">{copy.auth.admin.lookupTitle}</h2>
+        <section className="account-block admin-console__panel" aria-labelledby="lookup-title" hidden={activeSection !== 'lookup'}>
+        <h2 id="lookup-title">{adminCopy.lookupTitle}</h2>
         <form className="auth-form admin-lookup" onSubmit={submitLookup}>
           <Input
             value={query}
@@ -366,7 +493,7 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
             spellCheck={false}
           />
           <Button type="submit" disabled={busy || inspectCode(query) !== 'valid'}>
-            {copy.auth.admin.lookupSubmit}
+            {adminCopy.lookupSubmit}
           </Button>
         </form>
 
@@ -387,32 +514,32 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
                 <dd />
               </div>
               <div>
-                <dt>{copy.auth.admin.plan}</dt>
+                <dt>{adminCopy.plan}</dt>
                 <dd>{copy.auth.plan[card.plan]}</dd>
                 <dd />
               </div>
               <div>
-                <dt>{copy.auth.admin.statusLabel}</dt>
+                <dt>{adminCopy.statusLabel}</dt>
                 <dd>{card.status}</dd>
                 <dd />
               </div>
               <div>
-                <dt>{copy.auth.admin.usedLabel}</dt>
+                <dt>{adminCopy.usedLabel}</dt>
                 <dd>
                   {card.redeemed_at
                     ? `${formatMoment(card.redeemed_at, language)} · ${card.account_id}`
-                    : copy.auth.admin.unused}
+                    : adminCopy.unused}
                 </dd>
                 <dd />
               </div>
               <div>
-                <dt>{copy.auth.admin.createdAt}</dt>
+                <dt>{adminCopy.createdAt}</dt>
                 <dd>{formatMoment(card.created_at, language)}</dd>
                 <dd />
               </div>
               {card.note || card.channel ? (
                 <div>
-                  <dt>{copy.auth.admin.note}</dt>
+                  <dt>{adminCopy.note}</dt>
                   <dd>{[card.channel, card.note].filter(Boolean).join(' · ')}</dd>
                   <dd />
                 </div>
@@ -421,18 +548,19 @@ export function AdminPage({ copy, language }: { copy: AppCopy; language: Languag
             <span className="account-block__actions">
               {card.status === 'unused' && card.used_count === 0 ? (
                 <Button variant="destructive" size="sm" onClick={() => openCardAction('delete')} disabled={busy}>
-                  {copy.auth.admin.delete}
+                  {adminCopy.delete}
                 </Button>
               ) : null}
               {card.status === 'revoked' ? null : (
                 <Button variant="destructive" size="sm" onClick={() => openCardAction('revoke')} disabled={busy}>
-                  {copy.auth.admin.revoke}
+                  {adminCopy.revoke}
                 </Button>
               )}
             </span>
           </>
         ) : null}
-      </section>
+        </section>
+      </div>
 
       <AlertDialog
         open={cardAction !== null}

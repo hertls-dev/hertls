@@ -69,6 +69,8 @@ export interface BatchSummary {
   revoked: number;
 }
 
+export type RoleInput = 'user' | 'admin';
+
 export const adminClient = {
   async batches(): Promise<BatchSummary[]> {
     const { batches } = (await (await call('/batches')).json()) as { batches: BatchSummary[] };
@@ -95,5 +97,15 @@ export const adminClient = {
 
   async deleteUnused(code: string): Promise<void> {
     await call(`/codes/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  },
+
+  async setRole(username: string, role: RoleInput, token: string): Promise<{ username: string; role: RoleInput }> {
+    return (
+      await call(`/accounts/${encodeURIComponent(username)}/role`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+        body: JSON.stringify({ role })
+      })
+    ).json();
   }
 };

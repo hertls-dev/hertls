@@ -575,6 +575,203 @@
   }
 }
 
+/* Admin console ------------------------------------------------------------- */
+
+.admin-console {
+  min-block-size: 100dvh;
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  background: var(--color-surface-sunken);
+  color: var(--color-content);
+}
+
+.admin-console__sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border-inline-end: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-raised);
+}
+
+.admin-console__brand,
+.admin-console__operator {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.admin-console__brand span,
+.admin-console__operator span {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-console__brand strong,
+.admin-console__operator strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-console__brand small,
+.admin-console__operator small,
+.admin-console__eyebrow {
+  color: var(--color-content-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.admin-console__nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.admin-console__nav button {
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-content-secondary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.admin-console__nav button:hover,
+.admin-console__nav button.is-active {
+  border-color: var(--color-border-subtle);
+  background: var(--color-surface);
+  color: var(--color-content);
+}
+
+.admin-console__nav svg,
+.admin-console__operator svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+.admin-console__operator {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.admin-console__workspace {
+  inline-size: 100%;
+  max-inline-size: 80rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.admin-console__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.admin-console__header h1 {
+  margin: var(--space-1) 0;
+  font-size: var(--font-size-2xl);
+  line-height: var(--leading-tight);
+}
+
+.admin-console__eyebrow {
+  margin: 0;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.admin-console__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.admin-console__metrics div {
+  min-block-size: 5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
+.admin-console__metrics span {
+  color: var(--color-content-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.admin-console__metrics strong {
+  font-size: var(--font-size-xl);
+  line-height: var(--leading-tight);
+}
+
+.admin-console__panel[hidden] {
+  display: none;
+}
+
+.admin-console__panel {
+  max-inline-size: none;
+}
+
+@media (max-width: 56rem) {
+  .admin-console {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-console__sidebar {
+    position: static;
+    block-size: auto;
+    padding: var(--space-4);
+  }
+
+  .admin-console__nav {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-console__workspace {
+    padding: var(--space-4);
+  }
+
+  .admin-console__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 40rem) {
+  .admin-console__header {
+    flex-direction: column;
+  }
+
+  .admin-console__metrics,
+  .admin-console__nav {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Card admin ---------------------------------------------------------------- */
 
 .admin-form {

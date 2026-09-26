@@ -26,7 +26,9 @@ const PRICE_OPTIONS = {
   ]
 } as const;
 
-function marketFor(currency: 'USD' | 'CNY'): 'GLOBAL' | 'CHINA' {
+type Currency = keyof typeof PRICE_OPTIONS;
+
+function marketFor(currency: Currency): 'GLOBAL' | 'CHINA' {
   return currency === 'CNY' ? 'CHINA' : 'GLOBAL';
 }
 
@@ -50,12 +52,16 @@ export function PaymentPage({ copy, language }: { copy: AppCopy; language: Langu
   const navigate = useNavigate();
   const { setLanguage } = useLanguage();
   const { snapshot, loading } = useAuth();
-  const [currency, setCurrency] = useState<'USD' | 'CNY'>('USD');
-  const [priceId, setPriceId] = useState<CreatePaymentRequest['priceId']>('pro_monthly_usd');
+  const [currency, setCurrency] = useState<Currency>('USD');
+  const [priceIdByCurrency, setPriceIdByCurrency] = useState<Record<Currency, CreatePaymentRequest['priceId']>>({
+    USD: 'pro_monthly_usd',
+    CNY: 'pro_monthly_cny'
+  });
   const [methods, setMethods] = useState<AvailablePaymentMethod[]>([]);
   const [methodKey, setMethodKey] = useState('');
   const [busy, setBusy] = useState(false);
   const text = heading(language);
+  const priceId = priceIdByCurrency[currency];
 
   useEffect(() => {
     if (loading) return;
@@ -63,9 +69,6 @@ export function PaymentPage({ copy, language }: { copy: AppCopy; language: Langu
   }, [loading, navigate, snapshot]);
 
   useEffect(() => {
-    const nextPrice = PRICE_OPTIONS[currency][0].id;
-    setPriceId(nextPrice);
-    setMethodKey('');
     paymentClient
       .methods(currency, marketFor(currency))
       .then((next) => {
@@ -76,8 +79,11 @@ export function PaymentPage({ copy, language }: { copy: AppCopy; language: Langu
   }, [currency]);
 
   const selectedMethod = useMemo(
-    () => methods.find((method) => `${method.provider}:${method.method}` === methodKey) ?? null,
-    [methodKey, methods]
+    () =>
+      methods.find(
+        (method) => method.currency === currency && method.market === marketFor(currency) && `${method.provider}:${method.method}` === methodKey
+      ) ?? null,
+    [currency, methodKey, methods]
   );
 
   if (!snapshot) return null;
@@ -122,7 +128,7 @@ export function PaymentPage({ copy, language }: { copy: AppCopy; language: Langu
         <div className="admin-form__row">
           <div className="auth-field">
             <Label htmlFor="billing-currency">Currency</Label>
-            <Select value={currency} onValueChange={(value) => setCurrency(value as 'USD' | 'CNY')}>
+            <Select value={currency} onValueChange={(value) => setCurrency(value as Currency)}>
               <SelectTrigger id="billing-currency">
                 <SelectValue />
               </SelectTrigger>
@@ -135,7 +141,12 @@ export function PaymentPage({ copy, language }: { copy: AppCopy; language: Langu
 
           <div className="auth-field">
             <Label htmlFor="billing-plan">Plan</Label>
-            <Select value={priceId} onValueChange={(value) => setPriceId(value as CreatePaymentRequest['priceId'])}>
+            <Select
+              value={priceId}
+              onValueChange={(value) =>
+                setPriceIdByCurrency((current) => ({ ...current, [currency]: value as CreatePaymentRequest['priceId'] }))
+              }
+            >
               <SelectTrigger id="billing-plan">
                 <SelectValue />
               </SelectTrigger>
