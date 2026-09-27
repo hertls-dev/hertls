@@ -18,6 +18,7 @@ const ResetPage = lazy(() => import('./features/auth/ResetPage').then((module) =
 const AccountPage = lazy(() => import('./features/auth/AccountPage').then((module) => ({ default: module.AccountPage })));
 const AdminPage = lazy(() => import('./features/admin/AdminPage').then((module) => ({ default: module.AdminPage })));
 const PaymentPage = lazy(() => import('./features/payment/PaymentPage').then((module) => ({ default: module.PaymentPage })));
+const AlipayReturnPage = lazy(() => import('./features/payment/PaymentPage').then((module) => ({ default: module.AlipayReturnPage })));
 
 /**
  * Real paths rather than a view flag, because `/activate` is printed on the back of a card and a
@@ -43,6 +44,7 @@ function AppRoutes() {
         <Route path="/account" element={<AccountPage copy={copy} language={language} />} />
         <Route path="/admin" element={<AdminPage copy={copy} language={language} />} />
         <Route path="/billing" element={<PaymentPage copy={copy} language={language} />} />
+        <Route path="/billing/alipay/return" element={<AlipayReturnPage copy={copy} language={language} />} />
         <Route path="*" element={<LandingPage copy={copy} />} />
       </Routes>
     </Suspense>

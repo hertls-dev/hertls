@@ -99,6 +99,22 @@
   font-size: var(--font-size-sm);
 }
 
+.auth-page__dev-account {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-content-secondary);
+  font-size: var(--font-size-sm);
+  display: grid;
+  gap: var(--space-1);
+}
+
+.auth-page__dev-account strong {
+  color: var(--color-content);
+}
+
 .auth-page__actions {
   display: flex;
   flex-wrap: wrap;
@@ -317,6 +333,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+
+.entitlement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .entitlement__dots {
@@ -869,6 +891,77 @@
   font-size: var(--font-size-sm);
 }
 
+.billing-currency-field {
+  min-inline-size: 9rem;
+}
+
+.billing-plan-grid {
+  inline-size: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.billing-plan-card {
+  min-block-size: 13rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-content);
+  text-align: start;
+  cursor: pointer;
+}
+
+.billing-plan-card[aria-checked='true'] {
+  border-color: var(--color-primary-9);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-9) 18%, transparent);
+}
+
+.billing-plan-card__head {
+  min-block-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.billing-plan-card__head em {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--color-status-success-border);
+  border-radius: var(--radius-full);
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success-fg);
+  font-size: var(--font-size-xs);
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.billing-plan-card__price {
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+
+.billing-plan-card__period,
+.billing-plan-card__description,
+.billing-plan-card__exchange {
+  color: var(--color-content-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--leading-normal);
+}
+
+.billing-plan-card__exchange {
+  margin-block-start: auto;
+}
+
+.billing-review {
+  gap: var(--space-3);
+}
+
 /* The one screen these codes will ever appear on, so they are set to be read aloud and checked
    off a printed sheet rather than skimmed. */
 .minted-list {
@@ -948,6 +1041,14 @@
 
   .payment-method-grid {
     grid-template-columns: 1fr;
+  }
+
+  .billing-plan-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .billing-currency-field {
+    inline-size: 100%;
   }
 
   .minted-list li {

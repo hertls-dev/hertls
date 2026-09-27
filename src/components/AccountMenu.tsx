@@ -49,6 +49,7 @@ export function AccountMenu({ copy }: { copy: AppCopy }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => navigate('/account')}>{copy.auth.nav.account}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/billing')}>{copy.auth.nav.buyCard}</DropdownMenuItem>
         {/* Only the operator sees it. The server refuses everyone else regardless; this keeps the
             entrance out of the way of people it would only fail for. */}
         {snapshot.account.role === 'admin' ? (

@@ -13,6 +13,11 @@ export interface PaymentEnv extends Env {
   STRIPE_CHECKOUT_URL?: string;
   WECHAT_PAY_URL?: string;
   ALIPAY_URL?: string;
+  ALIPAY_APP_ID?: string;
+  ALIPAY_PRIVATE_KEY?: string;
+  ALIPAY_GATEWAY_URL?: string;
+  ALIPAY_RETURN_URL?: string;
+  ALIPAY_NOTIFY_URL?: string;
   UNIONPAY_URL?: string;
 }
 
@@ -33,12 +38,12 @@ interface PaymentChannelRow {
 }
 
 const PRICE_CATALOG = {
-  pro_monthly_usd: { amount: 900, currency: 'USD', plan: 'month' },
-  pro_yearly_usd: { amount: 9900, currency: 'USD', plan: 'year' },
-  pro_lifetime_usd: { amount: 29900, currency: 'USD', plan: 'lifetime' },
-  pro_monthly_cny: { amount: 6800, currency: 'CNY', plan: 'month' },
-  pro_yearly_cny: { amount: 68000, currency: 'CNY', plan: 'year' },
-  pro_lifetime_cny: { amount: 199900, currency: 'CNY', plan: 'lifetime' }
+  pro_monthly_usd: { amount: 449, currency: 'USD', plan: 'month' },
+  pro_yearly_usd: { amount: 899, currency: 'USD', plan: 'year' },
+  pro_lifetime_usd: { amount: 1499, currency: 'USD', plan: 'lifetime' },
+  pro_monthly_cny: { amount: 2990, currency: 'CNY', plan: 'month' },
+  pro_yearly_cny: { amount: 5990, currency: 'CNY', plan: 'year' },
+  pro_lifetime_cny: { amount: 9900, currency: 'CNY', plan: 'lifetime' }
 } as const;
 
 function iso(): string {
@@ -56,7 +61,7 @@ function providerConfigured(env: PaymentEnv, provider: Provider): boolean {
     case 'WECHAT_PAY':
       return Boolean(env.WECHAT_PAY_URL);
     case 'ALIPAY':
-      return Boolean(env.ALIPAY_URL);
+      return Boolean(env.ALIPAY_APP_ID && env.ALIPAY_PRIVATE_KEY && env.ALIPAY_GATEWAY_URL && env.ALIPAY_RETURN_URL && env.ALIPAY_NOTIFY_URL);
     case 'UNIONPAY':
       return Boolean(env.UNIONPAY_URL);
   }
@@ -73,6 +78,83 @@ function providerUrl(env: PaymentEnv, provider: Provider): string | null {
     case 'UNIONPAY':
       return env.UNIONPAY_URL ?? null;
   }
+}
+
+function alipayTimestamp(now = new Date()): string {
+  const china = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${china.getUTCFullYear()}-${pad(china.getUTCMonth() + 1)}-${pad(china.getUTCDate())} ${pad(china.getUTCHours())}:${pad(china.getUTCMinutes())}:${pad(china.getUTCSeconds())}`;
+}
+
+function pemBody(pem: string): ArrayBuffer {
+  const normalized = pem
+    .replace(/\\n/g, '\n')
+    .replace(/-----BEGIN [^-]+-----/g, '')
+    .replace(/-----END [^-]+-----/g, '')
+    .replace(/\s+/g, '');
+  const binary = atob(normalized);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes.buffer;
+}
+
+function signContent(fields: Record<string, string>): string {
+  return Object.keys(fields)
+    .filter((key) => fields[key] !== '' && key !== 'sign')
+    .sort()
+    .map((key) => `${key}=${fields[key]}`)
+    .join('&');
+}
+
+async function rsa2Sign(privateKeyPem: string, content: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'pkcs8',
+    pemBody(privateKeyPem),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(content));
+  const bytes = new Uint8Array(signature);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function planName(plan: string): string {
+  switch (plan) {
+    case 'month':
+      return 'Hertls 月卡';
+    case 'year':
+      return 'Hertls 年卡';
+    case 'lifetime':
+      return 'Hertls 永久卡';
+    default:
+      return 'Hertls 导出权益';
+  }
+}
+
+async function alipayPagePay(env: PaymentEnv, orderId: string, price: { amount: number; currency: string; plan: string }): Promise<{ url: string; fields: Record<string, string> } | null> {
+  if (!env.ALIPAY_APP_ID || !env.ALIPAY_PRIVATE_KEY || !env.ALIPAY_GATEWAY_URL || !env.ALIPAY_RETURN_URL || !env.ALIPAY_NOTIFY_URL) return null;
+  const fields: Record<string, string> = {
+    app_id: env.ALIPAY_APP_ID,
+    method: 'alipay.trade.page.pay',
+    format: 'json',
+    charset: 'utf-8',
+    sign_type: 'RSA2',
+    timestamp: alipayTimestamp(),
+    version: '1.0',
+    return_url: env.ALIPAY_RETURN_URL,
+    notify_url: env.ALIPAY_NOTIFY_URL,
+    biz_content: JSON.stringify({
+      out_trade_no: orderId,
+      total_amount: (price.amount / 100).toFixed(2),
+      subject: planName(price.plan),
+      product_code: 'FAST_INSTANT_TRADE_PAY'
+    })
+  };
+  fields.sign = await rsa2Sign(env.ALIPAY_PRIVATE_KEY, signContent(fields));
+  return { url: env.ALIPAY_GATEWAY_URL, fields };
 }
 
 function toChannel(env: PaymentEnv, row: PaymentChannelRow): PaymentChannel {
@@ -209,6 +291,23 @@ export async function createPayment(request: Request, env: PaymentEnv, accountId
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(paymentId, orderId, accountId, body.provider, body.method, price.amount, price.currency, 'CREATED', now, now)
   ]);
+
+  if (body.provider === 'ALIPAY') {
+    const form = await alipayPagePay(env, orderId, price);
+    if (!form) {
+      await env.DB.prepare('UPDATE payments SET status = ?, failure_code = ?, failure_message = ?, updated_at = ? WHERE id = ?')
+        .bind('FAILED', 'CONFIG_REQUIRED', 'Alipay application credentials are not configured.', iso(), paymentId)
+        .run();
+      return json({
+        orderId,
+        paymentId,
+        status: 'FAILED',
+        action: { type: 'CONFIG_REQUIRED', provider: body.provider }
+      });
+    }
+    await env.DB.prepare('UPDATE payments SET status = ?, updated_at = ? WHERE id = ?').bind('PENDING', iso(), paymentId).run();
+    return json({ orderId, paymentId, status: 'PENDING', action: { type: 'FORM_POST', url: form.url, fields: form.fields } });
+  }
 
   const url = providerUrl(env, body.provider);
   if (!url) {

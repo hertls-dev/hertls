@@ -26,6 +26,8 @@ export function LoginPage({ copy, language }: { copy: AppCopy; language: Languag
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const registering = mode === 'register';
+  const showDevTestAccount = import.meta.env.DEV && !registering;
 
   useEffect(() => {
     if (snapshot) navigate(next, { replace: true });
@@ -46,13 +48,18 @@ export function LoginPage({ copy, language }: { copy: AppCopy; language: Languag
     }
   }
 
-  const registering = mode === 'register';
-
   return (
     <AuthLayout copy={copy} title={registering ? copy.auth.login.registerTitle : copy.auth.login.title}>
       {/* Says what registering is worth, at the one moment the person is deciding whether it is
           worth it. The gate sent them here; this is the gate's other half. */}
       {fromExport ? <p className="auth-page__notice">{copy.auth.login.exportNotice}</p> : null}
+      {showDevTestAccount ? (
+        <aside className="auth-page__dev-account" aria-label={language === 'zh' ? '本地测试账号' : 'Local test account'}>
+          <strong>{language === 'zh' ? '本地测试账号' : 'Local test account'}</strong>
+          <span>{language === 'zh' ? '账号' : 'Username'}: paytest0927</span>
+          <span>{language === 'zh' ? '密码' : 'Password'}: HertlsTest2026</span>
+        </aside>
+      ) : null}
 
       <form className="auth-form" onSubmit={submit}>
         <div className="auth-field">

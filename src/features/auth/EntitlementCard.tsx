@@ -39,9 +39,14 @@ export function EntitlementCard({ access, copy, language }: { access: Access; co
           {' · '}
           {copy.auth.account.paidDaysLeft.replace('{n}', String(access.daysLeft))}
         </p>
-        <Button variant={soon ? 'default' : 'secondary'} onClick={() => navigate('/activate?from=renew')}>
-          {copy.auth.account.renew}
-        </Button>
+        <div className="entitlement__actions">
+          <Button variant={soon ? 'default' : 'secondary'} onClick={() => navigate('/billing')}>
+            {copy.auth.account.renew}
+          </Button>
+          <Button variant="ghost" onClick={() => navigate('/activate?from=renew')}>
+            {copy.auth.account.activateCta}
+          </Button>
+        </div>
       </section>
     );
   }
@@ -60,7 +65,12 @@ export function EntitlementCard({ access, copy, language }: { access: Access; co
           </span>
           {copy.auth.account.freeRemaining.replace('{n}', String(access.freeExportsLeft))}
         </p>
-        <Button onClick={() => navigate('/activate')}>{copy.auth.account.freeCta}</Button>
+        <div className="entitlement__actions">
+          <Button onClick={() => navigate('/billing')}>{copy.auth.account.buyCard}</Button>
+          <Button variant="secondary" onClick={() => navigate('/activate')}>
+            {copy.auth.account.activateCta}
+          </Button>
+        </div>
       </section>
     );
   }
@@ -81,9 +91,12 @@ export function EntitlementCard({ access, copy, language }: { access: Access; co
             : copy.auth.account.expiredPlanless.replace('{date}', formatDate(access.expiresAt!, language))}
       </h2>
       <p>{exhausted ? copy.auth.account.exhaustedDescription : copy.auth.account.expiredDescription}</p>
-      <Button onClick={() => navigate(exhausted ? '/activate' : '/activate?from=renew')}>
-        {exhausted ? copy.auth.account.activateCta : copy.auth.account.renew}
-      </Button>
+      <div className="entitlement__actions">
+        <Button onClick={() => navigate('/billing')}>{exhausted ? copy.auth.account.buyCard : copy.auth.account.renew}</Button>
+        <Button variant="secondary" onClick={() => navigate(exhausted ? '/activate' : '/activate?from=renew')}>
+          {copy.auth.account.activateCta}
+        </Button>
+      </div>
     </section>
   );
 }

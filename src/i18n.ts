@@ -22,6 +22,7 @@ export const translations = {
       nav: {
         signIn: 'Sign in',
         account: 'Account settings',
+        buyCard: 'Buy card',
         signOut: 'Sign out',
         signOutError: 'Could not sign out. Check your connection and try again.',
         menu: 'Account'
@@ -93,7 +94,8 @@ export const translations = {
         title: 'Account',
         freeTitle: 'Free plan',
         freeRemaining: '{n} free exports left',
-        freeCta: 'Enter an activation code',
+        freeCta: 'Buy a card',
+        buyCard: 'Buy card',
         paidUntil: 'Valid until {date}',
         paidDaysLeft: '{n} days left',
         renew: 'Renew',
@@ -961,6 +963,7 @@ export const translations = {
       nav: {
         signIn: '登录',
         account: '账号设置',
+        buyCard: '购买卡',
         signOut: '退出登录',
         signOutError: '退出登录失败，请检查网络后重试。',
         menu: '账号'
@@ -1032,7 +1035,8 @@ export const translations = {
         title: '账号',
         freeTitle: '免费版',
         freeRemaining: '剩余 {n} 次免费导出',
-        freeCta: '输入激活码',
+        freeCta: '购买卡',
+        buyCard: '购买卡',
         paidUntil: '有效期至 {date}',
         paidDaysLeft: '剩余 {n} 天',
         renew: '续期',

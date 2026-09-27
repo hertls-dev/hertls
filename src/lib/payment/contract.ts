@@ -64,6 +64,7 @@ export const createPaymentResponseSchema = z.object({
   status: z.enum(['CREATED', 'PENDING', 'FAILED']),
   action: z.discriminatedUnion('type', [
     z.object({ type: z.literal('REDIRECT'), url: z.string().url() }),
+    z.object({ type: z.literal('FORM_POST'), url: z.string().url(), fields: z.record(z.string(), z.string()) }),
     z.object({ type: z.literal('CONFIG_REQUIRED'), provider: paymentProviderSchema })
   ])
 });
